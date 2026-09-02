@@ -15,4 +15,11 @@
     <ProjectReference Include="..\SharedNote.Infrastructure\SharedNote.Infrastructure.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Folder Include="Controllers\" />
+    <Folder Include="Extensions\" />
+    <Folder Include="Middleware\" />
+    <Folder Include="Swagger\" />
+  </ItemGroup>
+
 </Project>

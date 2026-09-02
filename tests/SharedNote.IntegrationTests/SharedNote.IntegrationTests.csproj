@@ -22,4 +22,12 @@
     <ProjectReference Include="..\..\src\SharedNote.API\SharedNote.API.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Folder Include="Auth\" />
+    <Folder Include="Common\" />
+    <Folder Include="Notes\" />
+    <Folder Include="Sharing\" />
+    <Folder Include="Todos\" />
+  </ItemGroup>
+
 </Project>

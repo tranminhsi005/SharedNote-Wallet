@@ -23,4 +23,10 @@
     <ProjectReference Include="..\..\src\SharedNote.Domain\SharedNote.Domain.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Folder Include="Authorization\" />
+    <Folder Include="Services\" />
+    <Folder Include="Validators\" />
+  </ItemGroup>
+
 </Project>
