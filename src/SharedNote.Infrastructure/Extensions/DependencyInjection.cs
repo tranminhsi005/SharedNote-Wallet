@@ -1,7 +1,14 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+
+using SharedNote.Application.Interfaces.Auth;
+using SharedNote.Application.Interfaces.Repositories;
+
+using SharedNote.Infrastructure.Authentication;
 using SharedNote.Infrastructure.Data;
+using SharedNote.Infrastructure.Repositories;
+using SharedNote.Infrastructure.Security;
 
 namespace SharedNote.Infrastructure.Extensions;
 
@@ -12,7 +19,8 @@ public static class DependencyInjection
         IConfiguration configuration)
     {
         var connectionString =
-            configuration.GetConnectionString("DefaultConnection")
+            configuration.GetConnectionString(
+                "DefaultConnection")
             ?? throw new InvalidOperationException(
                 "Connection string 'DefaultConnection' was not found.");
 
@@ -20,6 +28,38 @@ public static class DependencyInjection
         {
             options.UseNpgsql(connectionString);
         });
+
+        services.Configure<JwtSettings>(
+            configuration.GetSection(
+                JwtSettings.SectionName));
+
+        services.AddScoped<
+            IUserRepository,
+            UserRepository>();
+
+        services.AddScoped<
+            IRefreshTokenRepository,
+            RefreshTokenRepository>();
+
+        services.AddScoped<
+            IUnitOfWork,
+            UnitOfWork>();
+
+        services.AddScoped<
+            IPasswordHasher,
+            PasswordHasherService>();
+
+        services.AddScoped<
+            IRefreshTokenService,
+            RefreshTokenService>();
+
+        services.AddScoped<
+            IJwtTokenService,
+            JwtTokenService>();
+
+        services.AddScoped<
+            INoteRepository,
+            NoteRepository>();
 
         return services;
     }
