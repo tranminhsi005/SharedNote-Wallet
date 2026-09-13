@@ -25,4 +25,31 @@ public interface INoteService
     Task DeleteAsync(
         Guid noteId,
         CancellationToken cancellationToken = default);
+
+    Task<List<TrashNoteResponse>> GetTrashAsync(
+        CancellationToken cancellationToken = default);
+
+    Task RestoreAsync(
+        Guid noteId,
+        CancellationToken cancellationToken = default);
+
+    Task PermanentDeleteAsync(
+        Guid noteId,
+        CancellationToken cancellationToken = default);
+
+    Task PinAsync(
+        Guid noteId,
+        CancellationToken cancellationToken = default);
+
+    Task UnpinAsync(
+        Guid noteId,
+        CancellationToken cancellationToken = default);
+
+    Task ArchiveAsync(
+        Guid noteId,
+        CancellationToken cancellationToken = default);
+
+    Task UnarchiveAsync(
+        Guid noteId,
+        CancellationToken cancellationToken = default);
 }

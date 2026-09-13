@@ -1,5 +1,6 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using SharedNote.Application.Interfaces.Repositories;
+using SharedNote.Application.Models.Notes;
 using SharedNote.Domain.Entities;
 using SharedNote.Infrastructure.Data;
 
@@ -9,25 +10,133 @@ public sealed class NoteRepository : INoteRepository
 {
     private readonly AppDbContext _context;
 
-    public NoteRepository(AppDbContext context)
+    public NoteRepository(
+        AppDbContext context)
     {
         _context = context;
     }
 
-    public async Task AddAsync(Note note, CancellationToken cancellationToken = default)
+    public async Task AddAsync(
+        Note note,
+        CancellationToken cancellationToken = default)
     {
-        await _context.Notes.AddAsync(note, cancellationToken);
+        await _context.Notes.AddAsync(
+            note,
+            cancellationToken);
     }
 
-    public Task<Note?> GetByIdAsync(Guid noteId, CancellationToken cancellationToken = default)
+    public Task<Note?> GetByIdAsync(
+        Guid noteId,
+        CancellationToken cancellationToken = default)
     {
         return _context.Notes
-            .FirstOrDefaultAsync(x => x.Id == noteId, cancellationToken);
+            .FirstOrDefaultAsync(
+                x => x.Id == noteId,
+                cancellationToken);
     }
 
-    public IQueryable<Note> Query()
+    public async Task<NoteQueryResult> SearchAsync(
+        NoteFilter filter,
+        CancellationToken cancellationToken = default)
     {
-        return _context.Notes.AsNoTracking();
+        var query = _context.Notes
+            .AsNoTracking()
+            .Where(x =>
+                x.OwnerId == filter.OwnerId &&
+                x.DeletedAt == null);
+
+        if (!string.IsNullOrWhiteSpace(filter.Search))
+        {
+            var search =
+                filter.Search.Trim();
+
+            query = query.Where(x =>
+                x.Title.Contains(search) ||
+                x.Content.Contains(search));
+        }
+
+        if (filter.IsPinned.HasValue)
+        {
+            query = query.Where(x =>
+                x.IsPinned == filter.IsPinned.Value);
+        }
+
+        if (filter.IsArchived.HasValue)
+        {
+            query = query.Where(x =>
+                x.IsArchived == filter.IsArchived.Value);
+        }
+
+        var sortBy =
+            filter.SortBy
+                .Trim()
+                .ToLowerInvariant();
+
+        var sortDirection =
+            filter.SortDirection
+                .Trim()
+                .ToLowerInvariant();
+
+        var descending =
+            sortDirection == "desc";
+
+        if (sortBy == "createdat")
+        {
+            query = descending
+                ? query.OrderByDescending(
+                    x => x.CreatedAt)
+                : query.OrderBy(
+                    x => x.CreatedAt);
+        }
+        else if (sortBy == "title")
+        {
+            query = descending
+                ? query.OrderByDescending(
+                    x => x.Title)
+                : query.OrderBy(
+                    x => x.Title);
+        }
+        else
+        {
+            query = descending
+                ? query.OrderByDescending(
+                    x => x.UpdatedAt)
+                : query.OrderBy(
+                    x => x.UpdatedAt);
+        }
+
+        var totalItems =
+            await query.CountAsync(
+                cancellationToken);
+
+        var items =
+            await query
+                .Skip(
+                    (filter.Page - 1) *
+                    filter.PageSize)
+                .Take(filter.PageSize)
+                .ToListAsync(
+                    cancellationToken);
+
+        return new NoteQueryResult
+        {
+            Items = items,
+            TotalItems = totalItems
+        };
+    }
+
+    public Task<List<Note>> GetTrashAsync(
+        Guid ownerId,
+        CancellationToken cancellationToken = default)
+    {
+        return _context.Notes
+            .AsNoTracking()
+            .Where(x =>
+                x.OwnerId == ownerId &&
+                x.DeletedAt != null)
+            .OrderByDescending(x => x.DeletedAt)
+            .ToListAsync(
+                cancellationToken);
     }
 
     public void Remove(Note note)

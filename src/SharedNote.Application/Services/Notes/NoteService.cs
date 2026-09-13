@@ -5,6 +5,7 @@ using SharedNote.Application.Interfaces;
 using SharedNote.Application.Interfaces.Repositories;
 using SharedNote.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
+using SharedNote.Application.Models.Notes;
 
 namespace SharedNote.Application.Services.Notes;
 
@@ -56,87 +57,64 @@ public sealed class NoteService : INoteService
     }
 
     public async Task<PagedResult<NoteListItemResponse>> GetAllAsync(
-        NoteQuery query,
-        CancellationToken cancellationToken = default)
+    NoteQuery query,
+    CancellationToken cancellationToken = default)
     {
-        var userId = GetCurrentUserId();
+        var userId =
+            GetCurrentUserId();
 
-        var page = query.Page < 1
-            ? 1
-            : query.Page;
+        var page =
+            query.Page < 1
+                ? 1
+                : query.Page;
 
-        var pageSize = query.PageSize < 1
-            ? 20
-            : Math.Min(
-                query.PageSize,
-                MaxPageSize);
+        var pageSize =
+            query.PageSize < 1
+                ? 20
+                : Math.Min(
+                    query.PageSize,
+                    MaxPageSize);
 
-        var notes = _noteRepository
-            .Query()
-            .Where(x =>
-                x.OwnerId == userId &&
-                x.DeletedAt == null);
-
-        if (!string.IsNullOrWhiteSpace(query.Search))
+        var filter = new NoteFilter
         {
-            var search =
-                query.Search.Trim();
+            OwnerId = userId,
+            Search = query.Search,
+            IsPinned = query.IsPinned,
+            IsArchived = query.IsArchived,
+            Page = page,
+            PageSize = pageSize,
+            SortBy = query.SortBy,
+            SortDirection = query.SortDirection
+        };
 
-            notes = notes.Where(x =>
-                x.Title.Contains(search) ||
-                x.Content.Contains(search));
+        var result = await _noteRepository.SearchAsync(filter, cancellationToken);
+
+        var items = new List<NoteListItemResponse>();
+
+        foreach (var note in result.Items)
+        {
+            items.Add(
+                new NoteListItemResponse
+                {
+                    Id = note.Id,
+                    OwnerId = note.OwnerId,
+                    Title = note.Title,
+                    Color = note.Color,
+                    IsPinned = note.IsPinned,
+                    IsArchived = note.IsArchived,
+                    CreatedAt = note.CreatedAt,
+                    UpdatedAt = note.UpdatedAt
+                });
         }
 
-        if (query.IsPinned.HasValue)
-        {
-            notes = notes.Where(x =>
-                x.IsPinned == query.IsPinned.Value);
-        }
-
-        if (query.IsArchived.HasValue)
-        {
-            notes = notes.Where(x =>
-                x.IsArchived == query.IsArchived.Value);
-        }
-
-        notes = ApplySorting(
-            notes,
-            query.SortBy,
-            query.SortDirection);
-
-        var totalItems =
-            await notes.CountAsync(
-                cancellationToken);
-
-        var items =
-            await notes
-                .Skip((page - 1) * pageSize)
-                .Take(pageSize)
-                .Select(x =>
-                    new NoteListItemResponse
-                    {
-                        Id = x.Id,
-                        OwnerId = x.OwnerId,
-                        Title = x.Title,
-                        Color = x.Color,
-                        IsPinned = x.IsPinned,
-                        IsArchived = x.IsArchived,
-                        CreatedAt = x.CreatedAt,
-                        UpdatedAt = x.UpdatedAt
-                    })
-                .ToListAsync(
-                    cancellationToken);
-
-        var totalPages =
-            (int)Math.Ceiling(
-                (double)totalItems / pageSize);
+        var totalPages = (int)Math.Ceiling((double)result.TotalItems / pageSize);
 
         return new PagedResult<NoteListItemResponse>
         {
             Items = items,
             Page = page,
             PageSize = pageSize,
-            TotalItems = totalItems,
+            TotalItems = result.TotalItems,
             TotalPages = totalPages
         };
     }
@@ -307,5 +285,185 @@ public sealed class NoteService : INoteService
             CreatedAt = note.CreatedAt,
             UpdatedAt = note.UpdatedAt
         };
+    }
+
+    private async Task<Note> GetOwnedNoteAsync(
+    Guid noteId,
+    CancellationToken cancellationToken)
+    {
+        var userId = GetCurrentUserId();
+
+        var note =
+            await _noteRepository.GetByIdAsync(
+                noteId,
+                cancellationToken);
+
+        if (note is null)
+        {
+            throw new NotFoundException(
+                "Note was not found.");
+        }
+
+        if (note.OwnerId != userId)
+        {
+            throw new NotFoundException(
+                "Note was not found.");
+        }
+
+        return note;
+    }
+    public async Task<List<TrashNoteResponse>> GetTrashAsync(
+    CancellationToken cancellationToken = default)
+    {
+        var userId = GetCurrentUserId();
+
+        var notes =
+            await _noteRepository.GetTrashAsync(
+                userId,
+                cancellationToken);
+
+        var result =
+            new List<TrashNoteResponse>();
+
+        foreach (var note in notes)
+        {
+            if (!note.DeletedAt.HasValue)
+            {
+                continue;
+            }
+
+            result.Add(
+                new TrashNoteResponse
+                {
+                    Id = note.Id,
+                    Title = note.Title,
+                    Color = note.Color,
+                    CreatedAt = note.CreatedAt,
+                    UpdatedAt = note.UpdatedAt,
+                    DeletedAt = note.DeletedAt.Value
+                });
+        }
+
+        return result;
+    }
+    public async Task RestoreAsync(
+    Guid noteId,
+    CancellationToken cancellationToken = default)
+    {
+        var note =
+            await GetOwnedNoteAsync(
+                noteId,
+                cancellationToken);
+
+        if (!note.DeletedAt.HasValue)
+        {
+            throw new ConflictException(
+                "Note is not in the trash.");
+        }
+
+        note.Restore();
+
+        await _unitOfWork.SaveChangesAsync(
+            cancellationToken);
+    }
+    public async Task PermanentDeleteAsync(
+    Guid noteId,
+    CancellationToken cancellationToken = default)
+    {
+        var note =
+            await GetOwnedNoteAsync(
+                noteId,
+                cancellationToken);
+
+        if (!note.DeletedAt.HasValue)
+        {
+            throw new ConflictException(
+                "Only notes in the trash can be permanently deleted.");
+        }
+
+        _noteRepository.Remove(note);
+
+        await _unitOfWork.SaveChangesAsync(
+            cancellationToken);
+    }
+    public async Task UnarchiveAsync(
+    Guid noteId,
+    CancellationToken cancellationToken = default)
+    {
+        var note =
+            await GetOwnedNoteAsync(
+                noteId,
+                cancellationToken);
+
+        if (note.DeletedAt.HasValue)
+        {
+            throw new ConflictException(
+                "Deleted note cannot be unarchived.");
+        }
+
+        note.Unarchive();
+
+        await _unitOfWork.SaveChangesAsync(
+            cancellationToken);
+    }
+    public async Task ArchiveAsync(
+    Guid noteId,
+    CancellationToken cancellationToken = default)
+    {
+        var note =
+            await GetOwnedNoteAsync(
+                noteId,
+                cancellationToken);
+
+        if (note.DeletedAt.HasValue)
+        {
+            throw new ConflictException(
+                "Deleted note cannot be archived.");
+        }
+
+        note.Archive();
+
+        await _unitOfWork.SaveChangesAsync(
+            cancellationToken);
+    }
+    public async Task UnpinAsync(
+    Guid noteId,
+    CancellationToken cancellationToken = default)
+    {
+        var note =
+            await GetOwnedNoteAsync(
+                noteId,
+                cancellationToken);
+
+        if (note.DeletedAt.HasValue)
+        {
+            throw new ConflictException(
+                "Deleted note cannot be unpinned.");
+        }
+
+        note.Unpin();
+
+        await _unitOfWork.SaveChangesAsync(
+            cancellationToken);
+    }
+    public async Task PinAsync(
+    Guid noteId,
+    CancellationToken cancellationToken = default)
+    {
+        var note =
+            await GetOwnedNoteAsync(
+                noteId,
+                cancellationToken);
+
+        if (note.DeletedAt.HasValue)
+        {
+            throw new ConflictException(
+                "Deleted note cannot be pinned.");
+        }
+
+        note.Pin();
+
+        await _unitOfWork.SaveChangesAsync(
+            cancellationToken);
     }
 }

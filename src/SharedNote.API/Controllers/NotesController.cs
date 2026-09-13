@@ -106,4 +106,86 @@ public sealed class NotesController : ControllerBase
 
         return NoContent();
     }
+
+    [HttpPost("{id:guid}/unarchive")]
+    public async Task<IActionResult> Unarchive(
+    Guid id,
+    CancellationToken cancellationToken)
+    {
+        await _noteService.UnarchiveAsync(
+            id,
+            cancellationToken);
+
+        return NoContent();
+    }
+
+    [HttpPost("{id:guid}/archive")]
+    public async Task<IActionResult> Archive(
+    Guid id,
+    CancellationToken cancellationToken)
+    {
+        await _noteService.ArchiveAsync(
+            id,
+            cancellationToken);
+
+        return NoContent();
+    }
+    [HttpPost("{id:guid}/unpin")]
+    public async Task<IActionResult> Unpin(
+    Guid id,
+    CancellationToken cancellationToken)
+    {
+        await _noteService.UnpinAsync(
+            id,
+            cancellationToken);
+
+        return NoContent();
+    }
+    [HttpPost("{id:guid}/pin")]
+    public async Task<IActionResult> Pin(
+    Guid id,
+    CancellationToken cancellationToken)
+    {
+        await _noteService.PinAsync(
+            id,
+            cancellationToken);
+
+        return NoContent();
+    }
+    [HttpDelete("{id:guid}/permanent")]
+    public async Task<IActionResult> PermanentDelete(
+    Guid id,
+    CancellationToken cancellationToken)
+    {
+        await _noteService.PermanentDeleteAsync(
+            id,
+            cancellationToken);
+
+        return NoContent();
+    }
+    [HttpPost("{id:guid}/restore")]
+    public async Task<IActionResult> Restore(
+    Guid id,
+    CancellationToken cancellationToken)
+    {
+        await _noteService.RestoreAsync(
+            id,
+            cancellationToken);
+
+        return NoContent();
+    }
+    [HttpGet("trash")]
+    public async Task<ActionResult> GetTrash(
+    CancellationToken cancellationToken)
+    {
+        var result =
+            await _noteService.GetTrashAsync(
+                cancellationToken);
+
+        return Ok(
+            new
+            {
+                data = result
+            });
+    }
 }
