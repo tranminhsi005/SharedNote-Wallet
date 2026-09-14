@@ -1,11 +1,13 @@
-﻿using SharedNote.Application.Common;
+﻿using Microsoft.EntityFrameworkCore;
+using SharedNote.Application.Authorization;
+using SharedNote.Application.Common;
 using SharedNote.Application.Common.Exceptions;
 using SharedNote.Application.DTOs.Notes;
 using SharedNote.Application.Interfaces;
 using SharedNote.Application.Interfaces.Repositories;
-using SharedNote.Domain.Entities;
-using Microsoft.EntityFrameworkCore;
+using SharedNote.Application.Models;
 using SharedNote.Application.Models.Notes;
+using SharedNote.Domain.Entities;
 
 namespace SharedNote.Application.Services.Notes;
 
@@ -16,15 +18,18 @@ public sealed class NoteService : INoteService
     private readonly INoteRepository _noteRepository;
     private readonly ICurrentUserService _currentUserService;
     private readonly IUnitOfWork _unitOfWork;
+    private readonly INoteAccessService _noteAccessService;
 
     public NoteService(
-        INoteRepository noteRepository,
-        ICurrentUserService currentUserService,
-        IUnitOfWork unitOfWork)
+    INoteRepository noteRepository,
+    ICurrentUserService currentUserService,
+    IUnitOfWork unitOfWork,
+    INoteAccessService noteAccessService)
     {
         _noteRepository = noteRepository;
         _currentUserService = currentUserService;
         _unitOfWork = unitOfWork;
+        _noteAccessService = noteAccessService;
     }
 
     public async Task<NoteResponse> CreateAsync(
@@ -78,6 +83,8 @@ public sealed class NoteService : INoteService
         var filter = new NoteFilter
         {
             OwnerId = userId,
+            UserId = userId,
+            IncludeShared = true,
             Search = query.Search,
             IsPinned = query.IsPinned,
             IsArchived = query.IsArchived,
@@ -89,21 +96,23 @@ public sealed class NoteService : INoteService
 
         var result = await _noteRepository.SearchAsync(filter, cancellationToken);
 
-        var items = new List<NoteListItemResponse>();
+        var items =
+    new List<NoteListItemResponse>();
 
-        foreach (var note in result.Items)
+        foreach (var item in result.Items)
         {
             items.Add(
                 new NoteListItemResponse
                 {
-                    Id = note.Id,
-                    OwnerId = note.OwnerId,
-                    Title = note.Title,
-                    Color = note.Color,
-                    IsPinned = note.IsPinned,
-                    IsArchived = note.IsArchived,
-                    CreatedAt = note.CreatedAt,
-                    UpdatedAt = note.UpdatedAt
+                    Id = item.Note.Id,
+                    OwnerId = item.Note.OwnerId,
+                    Title = item.Note.Title,
+                    Color = item.Note.Color,
+                    IsPinned = item.Note.IsPinned,
+                    IsArchived = item.Note.IsArchived,
+                    Permission = item.Permission,
+                    CreatedAt = item.Note.CreatedAt,
+                    UpdatedAt = item.Note.UpdatedAt
                 });
         }
 
@@ -120,10 +129,12 @@ public sealed class NoteService : INoteService
     }
 
     public async Task<NoteResponse> GetByIdAsync(
-        Guid noteId,
-        CancellationToken cancellationToken = default)
+    Guid noteId,
+    CancellationToken cancellationToken = default)
     {
-        var userId = GetCurrentUserId();
+        await _noteAccessService.EnsureReadAsync(
+            noteId,
+            cancellationToken);
 
         var note =
             await _noteRepository.GetByIdAsync(
@@ -132,12 +143,6 @@ public sealed class NoteService : INoteService
 
         if (note is null ||
             note.DeletedAt.HasValue)
-        {
-            throw new NotFoundException(
-                "Note was not found.");
-        }
-
-        if (note.OwnerId != userId)
         {
             throw new NotFoundException(
                 "Note was not found.");
@@ -147,11 +152,13 @@ public sealed class NoteService : INoteService
     }
 
     public async Task<NoteResponse> UpdateAsync(
-        Guid noteId,
-        UpdateNoteRequest request,
-        CancellationToken cancellationToken = default)
+    Guid noteId,
+    UpdateNoteRequest request,
+    CancellationToken cancellationToken = default)
     {
-        var userId = GetCurrentUserId();
+        await _noteAccessService.EnsureEditAsync(
+            noteId,
+            cancellationToken);
 
         var note =
             await _noteRepository.GetByIdAsync(
@@ -160,12 +167,6 @@ public sealed class NoteService : INoteService
 
         if (note is null ||
             note.DeletedAt.HasValue)
-        {
-            throw new NotFoundException(
-                "Note was not found.");
-        }
-
-        if (note.OwnerId != userId)
         {
             throw new NotFoundException(
                 "Note was not found.");
@@ -183,10 +184,12 @@ public sealed class NoteService : INoteService
     }
 
     public async Task DeleteAsync(
-        Guid noteId,
-        CancellationToken cancellationToken = default)
+    Guid noteId,
+    CancellationToken cancellationToken = default)
     {
-        var userId = GetCurrentUserId();
+        await _noteAccessService.EnsureManageAsync(
+            noteId,
+            cancellationToken);
 
         var note =
             await _noteRepository.GetByIdAsync(
@@ -195,12 +198,6 @@ public sealed class NoteService : INoteService
 
         if (note is null ||
             note.DeletedAt.HasValue)
-        {
-            throw new NotFoundException(
-                "Note was not found.");
-        }
-
-        if (note.OwnerId != userId)
         {
             throw new NotFoundException(
                 "Note was not found.");

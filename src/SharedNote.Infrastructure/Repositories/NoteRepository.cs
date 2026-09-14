@@ -1,7 +1,9 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using SharedNote.Application.Interfaces.Repositories;
+using SharedNote.Application.Models;
 using SharedNote.Application.Models.Notes;
 using SharedNote.Domain.Entities;
+using SharedNote.Domain.Enums;
 using SharedNote.Infrastructure.Data;
 
 namespace SharedNote.Infrastructure.Repositories;
@@ -40,10 +42,17 @@ public sealed class NoteRepository : INoteRepository
         CancellationToken cancellationToken = default)
     {
         var query = _context.Notes
-            .AsNoTracking()
-            .Where(x =>
-                x.OwnerId == filter.OwnerId &&
-                x.DeletedAt == null);
+             .AsNoTracking()
+             .Where(x =>
+                 x.DeletedAt == null &&
+                 (
+                     x.OwnerId == filter.UserId ||
+                     (
+                         filter.IncludeShared &&
+                         x.Shares.Any(s =>
+                             s.UserId == filter.UserId)
+                     )
+                 ));
 
         if (!string.IsNullOrWhiteSpace(filter.Search))
         {
@@ -110,13 +119,29 @@ public sealed class NoteRepository : INoteRepository
                 cancellationToken);
 
         var items =
-            await query
-                .Skip(
-                    (filter.Page - 1) *
-                    filter.PageSize)
-                .Take(filter.PageSize)
-                .ToListAsync(
-                    cancellationToken);
+    await query
+        .Skip(
+            (filter.Page - 1) *
+            filter.PageSize)
+        .Take(filter.PageSize)
+        .Select(x =>
+            new NoteListItemData
+            {
+                Note = x,
+
+                Permission =
+                    x.OwnerId == filter.UserId
+                        ? null
+                        : x.Shares
+                            .Where(s =>
+                                s.UserId ==
+                                filter.UserId)
+                            .Select(s =>
+                                (NotePermission?)s.Permission)
+                            .FirstOrDefault()
+            })
+        .ToListAsync(
+            cancellationToken);
 
         return new NoteQueryResult
         {

@@ -65,6 +65,10 @@ public static class DependencyInjection
             ITodoRepository,
             TodoRepository>();
 
+        services.AddScoped<
+            INoteShareRepository,
+            NoteShareRepository>();
+
         return services;
     }
 }

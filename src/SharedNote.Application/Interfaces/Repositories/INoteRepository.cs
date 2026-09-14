@@ -1,4 +1,5 @@
-﻿using SharedNote.Application.Models.Notes;
+﻿using SharedNote.Application.Models;
+using SharedNote.Application.Models.Notes;
 using SharedNote.Domain.Entities;
 
 namespace SharedNote.Application.Interfaces.Repositories;

@@ -53,6 +53,13 @@ public sealed class GlobalExceptionHandler : IExceptionHandler
                 exception.Message
             ),
 
+            ForbiddenException =>
+            (
+                StatusCodes.Status403Forbidden,
+                "Forbidden",
+                exception.Message
+            ),
+
             _ =>
             (
                 StatusCodes.Status500InternalServerError,

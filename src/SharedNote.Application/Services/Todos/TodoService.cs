@@ -1,4 +1,5 @@
-﻿using SharedNote.Application.Common.Exceptions;
+﻿using SharedNote.Application.Authorization;
+using SharedNote.Application.Common.Exceptions;
 using SharedNote.Application.DTOs.Todos;
 using SharedNote.Application.Interfaces;
 using SharedNote.Application.Interfaces.Repositories;
@@ -10,17 +11,20 @@ public sealed class TodoService : ITodoService
 {
     private readonly ITodoRepository _todoRepository;
     private readonly INoteRepository _noteRepository;
+    private readonly INoteAccessService _noteAccessService;
     private readonly ICurrentUserService _currentUserService;
     private readonly IUnitOfWork _unitOfWork;
 
     public TodoService(
         ITodoRepository todoRepository,
         INoteRepository noteRepository,
+        INoteAccessService noteAccessService,
         ICurrentUserService currentUserService,
         IUnitOfWork unitOfWork)
     {
         _todoRepository = todoRepository;
         _noteRepository = noteRepository;
+        _noteAccessService = noteAccessService;
         _currentUserService = currentUserService;
         _unitOfWork = unitOfWork;
     }
@@ -30,12 +34,23 @@ public sealed class TodoService : ITodoService
         CreateTodoRequest request,
         CancellationToken cancellationToken = default)
     {
-        var userId = GetCurrentUserId();
+        GetCurrentUserId();
 
-        await GetOwnedActiveNoteAsync(
+        await _noteAccessService.EnsureEditAsync(
             noteId,
-            userId,
             cancellationToken);
+
+        var note =
+            await _noteRepository.GetByIdAsync(
+                noteId,
+                cancellationToken);
+
+        if (note is null ||
+            note.DeletedAt.HasValue)
+        {
+            throw new NotFoundException(
+                "Note was not found.");
+        }
 
         var todo = new Todo(
             noteId,
@@ -60,11 +75,10 @@ public sealed class TodoService : ITodoService
         TodoQuery query,
         CancellationToken cancellationToken = default)
     {
-        var userId = GetCurrentUserId();
+        GetCurrentUserId();
 
-        await GetOwnedActiveNoteAsync(
+        await _noteAccessService.EnsureReadAsync(
             noteId,
-            userId,
             cancellationToken);
 
         var todos =
@@ -106,13 +120,16 @@ public sealed class TodoService : ITodoService
         Guid todoId,
         CancellationToken cancellationToken = default)
     {
-        var userId = GetCurrentUserId();
+        GetCurrentUserId();
 
         var todo =
-            await GetOwnedTodoAsync(
+            await GetTodoAsync(
                 todoId,
-                userId,
                 cancellationToken);
+
+        await _noteAccessService.EnsureReadAsync(
+            todo.NoteId,
+            cancellationToken);
 
         return MapToResponse(todo);
     }
@@ -122,13 +139,16 @@ public sealed class TodoService : ITodoService
         UpdateTodoRequest request,
         CancellationToken cancellationToken = default)
     {
-        var userId = GetCurrentUserId();
+        GetCurrentUserId();
 
         var todo =
-            await GetOwnedTodoAsync(
+            await GetTodoAsync(
                 todoId,
-                userId,
                 cancellationToken);
+
+        await _noteAccessService.EnsureEditAsync(
+            todo.NoteId,
+            cancellationToken);
 
         todo.Update(
             request.Title.Trim(),
@@ -147,13 +167,16 @@ public sealed class TodoService : ITodoService
         Guid todoId,
         CancellationToken cancellationToken = default)
     {
-        var userId = GetCurrentUserId();
+        GetCurrentUserId();
 
         var todo =
-            await GetOwnedTodoAsync(
+            await GetTodoAsync(
                 todoId,
-                userId,
                 cancellationToken);
+
+        await _noteAccessService.EnsureEditAsync(
+            todo.NoteId,
+            cancellationToken);
 
         _todoRepository.Remove(todo);
 
@@ -165,13 +188,16 @@ public sealed class TodoService : ITodoService
         Guid todoId,
         CancellationToken cancellationToken = default)
     {
-        var userId = GetCurrentUserId();
+        GetCurrentUserId();
 
         var todo =
-            await GetOwnedTodoAsync(
+            await GetTodoAsync(
                 todoId,
-                userId,
                 cancellationToken);
+
+        await _noteAccessService.EnsureEditAsync(
+            todo.NoteId,
+            cancellationToken);
 
         todo.Complete();
 
@@ -183,13 +209,16 @@ public sealed class TodoService : ITodoService
         Guid todoId,
         CancellationToken cancellationToken = default)
     {
-        var userId = GetCurrentUserId();
+        GetCurrentUserId();
 
         var todo =
-            await GetOwnedTodoAsync(
+            await GetTodoAsync(
                 todoId,
-                userId,
                 cancellationToken);
+
+        await _noteAccessService.EnsureEditAsync(
+            todo.NoteId,
+            cancellationToken);
 
         todo.Uncomplete();
 
@@ -197,35 +226,8 @@ public sealed class TodoService : ITodoService
             cancellationToken);
     }
 
-    private async Task<Note> GetOwnedActiveNoteAsync(
-        Guid noteId,
-        Guid userId,
-        CancellationToken cancellationToken)
-    {
-        var note =
-            await _noteRepository.GetByIdAsync(
-                noteId,
-                cancellationToken);
-
-        if (note is null ||
-            note.OwnerId != userId)
-        {
-            throw new NotFoundException(
-                "Note was not found.");
-        }
-
-        if (note.DeletedAt.HasValue)
-        {
-            throw new ConflictException(
-                "Cannot access Todo of a deleted note.");
-        }
-
-        return note;
-    }
-
-    private async Task<Todo> GetOwnedTodoAsync(
+    private async Task<Todo> GetTodoAsync(
         Guid todoId,
-        Guid userId,
         CancellationToken cancellationToken)
     {
         var todo =
@@ -234,24 +236,6 @@ public sealed class TodoService : ITodoService
                 cancellationToken);
 
         if (todo is null)
-        {
-            throw new NotFoundException(
-                "Todo was not found.");
-        }
-
-        var note =
-            await _noteRepository.GetByIdAsync(
-                todo.NoteId,
-                cancellationToken);
-
-        if (note is null ||
-            note.OwnerId != userId)
-        {
-            throw new NotFoundException(
-                "Todo was not found.");
-        }
-
-        if (note.DeletedAt.HasValue)
         {
             throw new NotFoundException(
                 "Todo was not found.");

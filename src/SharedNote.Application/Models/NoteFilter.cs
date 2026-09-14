@@ -1,8 +1,12 @@
-﻿namespace SharedNote.Application.Models.Notes;
+﻿namespace SharedNote.Application.Models;
 
 public sealed class NoteFilter
 {
     public Guid OwnerId { get; init; }
+
+    public Guid UserId { get; init; }
+
+    public bool IncludeShared { get; init; }
 
     public string? Search { get; init; }
 

@@ -4,6 +4,8 @@ using SharedNote.Application.Services.Auth;
 using SharedNote.Application.Services.Notes;
 using SharedNote.Application.Services.Users;
 using SharedNote.Application.Services.Todos;
+using SharedNote.Application.Authorization;
+using SharedNote.Application.Services.Sharing;
 
 namespace SharedNote.Application.Extensions;
 
@@ -21,6 +23,10 @@ public static class DependencyInjection
         services.AddScoped<INoteService, NoteService>();
 
         services.AddScoped<ITodoService, TodoService>();
+
+        services.AddScoped<INoteAccessService, NoteAccessService>();
+
+        services.AddScoped<ISharingService, SharingService>();
 
         return services;
     }

@@ -1,4 +1,6 @@
-﻿namespace SharedNote.Application.DTOs.Notes;
+﻿using SharedNote.Domain.Enums;
+
+namespace SharedNote.Application.DTOs.Notes;
 
 public sealed class NoteListItemResponse
 {
@@ -13,6 +15,8 @@ public sealed class NoteListItemResponse
     public bool IsPinned { get; init; }
 
     public bool IsArchived { get; init; }
+
+    public NotePermission? Permission { get; init; }
 
     public DateTime CreatedAt { get; init; }
 
