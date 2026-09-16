@@ -2,46 +2,50 @@
 
 namespace SharedNote.Domain.Entities;
 
-public class AuditLog
+public sealed class AuditLog
 {
     public Guid Id { get; private set; }
 
-    public Guid? UserId { get; private set; }
-
-    public string EntityType { get; private set; } = null!;
-
-    public Guid EntityId { get; private set; }
+    public Guid UserId { get; private set; }
 
     public AuditAction Action { get; private set; }
 
-    public string? OldValue { get; private set; }
+    public string EntityType { get; private set; }
 
-    public string? NewValue { get; private set; }
+    public Guid EntityId { get; private set; }
+
+    public Guid? NoteId { get; private set; }
+
+    public string? Details { get; private set; }
 
     public DateTime CreatedAt { get; private set; }
 
-    public User? User { get; private set; }
-
     private AuditLog()
     {
+        EntityType = string.Empty;
     }
 
     public AuditLog(
-        Guid? userId,
+        Guid userId,
+        AuditAction action,
         string entityType,
         Guid entityId,
-        AuditAction action,
-        string? oldValue,
-        string? newValue)
+        Guid? noteId,
+        string? details)
     {
         Id = Guid.NewGuid();
 
         UserId = userId;
-        EntityType = entityType;
-        EntityId = entityId;
+
         Action = action;
-        OldValue = oldValue;
-        NewValue = newValue;
+
+        EntityType = entityType;
+
+        EntityId = entityId;
+
+        NoteId = noteId;
+
+        Details = details;
 
         CreatedAt = DateTime.UtcNow;
     }

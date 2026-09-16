@@ -7,7 +7,8 @@ namespace SharedNote.Infrastructure.Configurations;
 public class AuditLogConfiguration
     : IEntityTypeConfiguration<AuditLog>
 {
-    public void Configure(EntityTypeBuilder<AuditLog> builder)
+    public void Configure(
+        EntityTypeBuilder<AuditLog> builder)
     {
         builder.ToTable("audit_logs");
 
@@ -20,10 +21,6 @@ public class AuditLogConfiguration
         builder.Property(x => x.Action)
             .HasConversion<int>()
             .IsRequired();
-
-        builder.Property(x => x.OldValue);
-
-        builder.Property(x => x.NewValue);
 
         builder.Property(x => x.CreatedAt)
             .IsRequired();

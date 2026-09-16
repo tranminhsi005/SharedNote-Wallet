@@ -69,6 +69,18 @@ public static class DependencyInjection
             INoteShareRepository,
             NoteShareRepository>();
 
+        services.AddScoped<
+            ICommentRepository,
+            CommentRepository>();
+
+        services.AddScoped<
+            IAuditLogRepository,
+            AuditLogRepository>();
+
+        services.AddScoped<
+            INotificationRepository,
+            NotificationRepository>();
+
         return services;
     }
 }

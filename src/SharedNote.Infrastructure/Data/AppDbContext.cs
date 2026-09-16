@@ -29,6 +29,14 @@ public class AppDbContext : DbContext
 
     public DbSet<NoteVersion> NoteVersions => Set<NoteVersion>();
 
+    public DbSet<Wallet> Wallets => Set<Wallet>();
+
+    public DbSet<WalletMember> WalletMembers => Set<WalletMember>();
+
+    public DbSet<WalletCategory> WalletCategories => Set<WalletCategory>();
+
+    public DbSet<WalletTransaction> WalletTransactions => Set<WalletTransaction>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);

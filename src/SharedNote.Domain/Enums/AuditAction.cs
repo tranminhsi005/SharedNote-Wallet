@@ -2,15 +2,23 @@
 
 public enum AuditAction
 {
-    NoteCreated = 1,
-    NoteUpdated = 2,
-    NoteDeleted = 3,
-    NoteRestored = 4,
-    NoteShared = 5,
-    PermissionChanged = 6,
-    ShareRevoked = 7,
-    TodoCreated = 8,
-    TodoCompleted = 9,
-    CommentCreated = 10,
-    VersionRestored = 11
+    CreateNote = 1,
+    UpdateNote = 2,
+    DeleteNote = 3,
+    RestoreNote = 4,
+    PermanentDeleteNote = 5,
+
+    ShareNote = 10,
+    ChangePermission = 11,
+    RevokeShare = 12,
+
+    CreateTodo = 20,
+    UpdateTodo = 21,
+    DeleteTodo = 22,
+    CompleteTodo = 23,
+    UncompleteTodo = 24,
+
+    CreateComment = 30,
+    UpdateComment = 31,
+    DeleteComment = 32
 }

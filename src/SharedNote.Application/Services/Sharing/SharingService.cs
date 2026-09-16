@@ -2,6 +2,7 @@
 using SharedNote.Application.Common.Exceptions;
 using SharedNote.Application.DTOs.Sharing;
 using SharedNote.Application.Interfaces.Repositories;
+using SharedNote.Application.Services.Notifications;
 using SharedNote.Domain.Entities;
 using SharedNote.Domain.Enums;
 
@@ -14,19 +15,22 @@ public sealed class SharingService : ISharingService
     private readonly IUserRepository _userRepository;
     private readonly INoteAccessService _noteAccessService;
     private readonly IUnitOfWork _unitOfWork;
+    private readonly INotificationWriter _notificationWriter;
 
     public SharingService(
         INoteRepository noteRepository,
         INoteShareRepository noteShareRepository,
         IUserRepository userRepository,
         INoteAccessService noteAccessService,
-        IUnitOfWork unitOfWork)
+        IUnitOfWork unitOfWork,
+        INotificationWriter notificationWriter)
     {
         _noteRepository = noteRepository;
         _noteShareRepository = noteShareRepository;
         _userRepository = userRepository;
         _noteAccessService = noteAccessService;
         _unitOfWork = unitOfWork;
+        _notificationWriter = notificationWriter;
     }
 
     public async Task<SharedUserResponse> ShareAsync(
@@ -85,8 +89,13 @@ public sealed class SharingService : ISharingService
             target.Id,
             request.Permission);
 
-        await _noteShareRepository.AddAsync(
-            share,
+        await _noteShareRepository.AddAsync(share, cancellationToken);
+
+        await _notificationWriter.NotifyAsync(
+            target.Id,
+            NotificationType.NoteShared,
+            "Note shared with you",
+            "Someone shared a note with you.",
             cancellationToken);
 
         await _unitOfWork.SaveChangesAsync(
@@ -158,6 +167,13 @@ public sealed class SharingService : ISharingService
 
         share.ChangePermission(permission);
 
+        await _notificationWriter.NotifyAsync(
+            userId,
+            NotificationType.PermissionChanged,
+            "Note permission changed",
+            "Your permission for a shared note has been changed.",
+            cancellationToken);
+
         await _unitOfWork.SaveChangesAsync(
             cancellationToken);
 
@@ -197,6 +213,12 @@ public sealed class SharingService : ISharingService
             throw new NotFoundException(
                 "Share was not found.");
         }
+        await _notificationWriter.NotifyAsync(
+            userId,
+            NotificationType.ShareRevoked,
+            "Note access revoked",
+            "Your access to a shared note has been revoked.",
+            cancellationToken);
 
         _noteShareRepository.Remove(
             share);

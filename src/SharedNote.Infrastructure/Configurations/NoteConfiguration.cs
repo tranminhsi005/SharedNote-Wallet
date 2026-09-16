@@ -63,7 +63,7 @@ public class NoteConfiguration
             .OnDelete(DeleteBehavior.Cascade);
 
         builder.HasMany(x => x.Comments)
-            .WithOne(x => x.Note)
+            .WithOne()
             .HasForeignKey(x => x.NoteId)
             .OnDelete(DeleteBehavior.Cascade);
 

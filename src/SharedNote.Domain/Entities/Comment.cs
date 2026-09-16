@@ -1,6 +1,6 @@
 ﻿namespace SharedNote.Domain.Entities;
 
-public class Comment
+public sealed class Comment
 {
     public Guid Id { get; private set; }
 
@@ -8,7 +8,7 @@ public class Comment
 
     public Guid UserId { get; private set; }
 
-    public string Content { get; private set; } = null!;
+    public string Content { get; private set; }
 
     public DateTime CreatedAt { get; private set; }
 
@@ -16,12 +16,9 @@ public class Comment
 
     public DateTime? DeletedAt { get; private set; }
 
-    public Note Note { get; private set; } = null!;
-
-    public User User { get; private set; } = null!;
-
     private Comment()
     {
+        Content = string.Empty;
     }
 
     public Comment(
@@ -32,27 +29,28 @@ public class Comment
         Id = Guid.NewGuid();
 
         NoteId = noteId;
+
         UserId = userId;
+
         Content = content;
 
         CreatedAt = DateTime.UtcNow;
+
         UpdatedAt = DateTime.UtcNow;
     }
 
-    public void Update(string content)
+    public void Update(
+        string content)
     {
         Content = content;
+
         UpdatedAt = DateTime.UtcNow;
     }
 
     public void SoftDelete()
     {
-        if (DeletedAt.HasValue)
-        {
-            return;
-        }
-
         DeletedAt = DateTime.UtcNow;
+
         UpdatedAt = DateTime.UtcNow;
     }
 }

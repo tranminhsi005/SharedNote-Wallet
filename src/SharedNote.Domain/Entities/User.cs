@@ -39,6 +39,12 @@ public class User
 
     public ICollection<NoteVersion> NoteVersions { get; private set; }
 
+    public ICollection<Wallet> Wallets { get; private set; } = new List<Wallet>();
+
+    public ICollection<WalletMember> WalletMembers { get; private set; } = new List<WalletMember>();
+
+    public ICollection<WalletTransaction> WalletTransactions { get; private set; } = new List<WalletTransaction>();
+
     private User()
     {
         RefreshTokens = new List<RefreshToken>();
