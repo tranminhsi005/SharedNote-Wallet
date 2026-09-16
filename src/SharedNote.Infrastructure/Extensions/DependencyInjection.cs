@@ -33,53 +33,33 @@ public static class DependencyInjection
             configuration.GetSection(
                 JwtSettings.SectionName));
 
-        services.AddScoped<
-            IUserRepository,
-            UserRepository>();
+        services.AddScoped<IUserRepository, UserRepository>();
 
-        services.AddScoped<
-            IRefreshTokenRepository,
-            RefreshTokenRepository>();
+        services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
 
-        services.AddScoped<
-            IUnitOfWork,
-            UnitOfWork>();
+        services.AddScoped<IUnitOfWork, UnitOfWork>();
 
-        services.AddScoped<
-            IPasswordHasher,
-            PasswordHasherService>();
+        services.AddScoped<IPasswordHasher, PasswordHasherService>();
 
-        services.AddScoped<
-            IRefreshTokenService,
-            RefreshTokenService>();
+        services.AddScoped<IRefreshTokenService, RefreshTokenService>();
 
-        services.AddScoped<
-            IJwtTokenService,
-            JwtTokenService>();
+        services.AddScoped<IJwtTokenService, JwtTokenService>();
 
-        services.AddScoped<
-            INoteRepository,
-            NoteRepository>();
+        services.AddScoped<INoteRepository, NoteRepository>();
 
-        services.AddScoped<
-            ITodoRepository,
-            TodoRepository>();
+        services.AddScoped<ITodoRepository, TodoRepository>();
 
-        services.AddScoped<
-            INoteShareRepository,
-            NoteShareRepository>();
+        services.AddScoped<INoteShareRepository, NoteShareRepository>();
 
-        services.AddScoped<
-            ICommentRepository,
-            CommentRepository>();
+        services.AddScoped<ICommentRepository, CommentRepository>();
 
-        services.AddScoped<
-            IAuditLogRepository,
-            AuditLogRepository>();
+        services.AddScoped<IAuditLogRepository, AuditLogRepository>();
 
-        services.AddScoped<
-            INotificationRepository,
-            NotificationRepository>();
+        services.AddScoped<INotificationRepository, NotificationRepository>();
+
+        services.AddScoped<IWalletRepository, WalletRepository>();
+
+        services.AddScoped<IWalletMemberRepository, WalletMemberRepository>();
 
         return services;
     }
