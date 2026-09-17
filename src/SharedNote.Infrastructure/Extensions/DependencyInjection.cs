@@ -61,6 +61,8 @@ public static class DependencyInjection
 
         services.AddScoped<IWalletMemberRepository, WalletMemberRepository>();
 
+        services.AddScoped<IWalletCategoryRepository, WalletCategoryRepository>();
+
         return services;
     }
 }

@@ -11,6 +11,7 @@ using SharedNote.Application.Services.Audit;
 using SharedNote.Application.Services.Notifications;
 using SharedNote.Application.Authorization.Wallets;
 using SharedNote.Application.Services.Wallets;
+using SharedNote.Application.Services.WalletCategories;
 
 namespace SharedNote.Application.Extensions;
 
@@ -46,6 +47,8 @@ public static class DependencyInjection
         services.AddScoped<IWalletService, WalletService>();
 
         services.AddScoped<IWalletMemberService, WalletMemberService>();
+
+        services.AddScoped<IWalletCategoryService, WalletCategoryService>();
 
         return services;
     }
