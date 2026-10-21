@@ -1,0 +1,38 @@
+import { useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Link, useParams } from 'react-router-dom';
+import { api } from '../../lib/apiClient';
+import type { AuditLog, Transfer, Wallet, WalletMember } from '../../lib/types';
+import { date, money } from '../../lib/format';
+import { AssetIcon, Button, Card, Empty, ErrorBox, Loading, PageHeader } from '../../components/ui';
+
+const unwrap = (response: any) => Array.isArray(response.data) ? response.data : response.data?.data ?? response.data?.items ?? [];
+const roleName = (role: number) => role === 1 ? 'Owner' : role === 2 ? 'Editor' : 'Viewer';
+const actionName = (action: string) => ({ CREATE_WALLET: 'Tạo ví', UPDATE_WALLET: 'Cập nhật ví', DELETE_WALLET: 'Xóa ví', ADD_MEMBER: 'Thêm thành viên', REMOVE_MEMBER: 'Xóa thành viên', CHANGE_MEMBER_ROLE: 'Đổi quyền thành viên', CREATE_TRANSACTION: 'Tạo giao dịch', UPDATE_TRANSACTION: 'Cập nhật giao dịch', DELETE_TRANSACTION: 'Xóa giao dịch', CREATE_TRANSFER: 'Chuyển tiền' }[action] || action);
+const entityName = (entity: string) => ({ Wallet: 'Ví', WalletMember: 'Thành viên', WalletTransaction: 'Giao dịch', WalletTransfer: 'Chuyển tiền' }[entity] || entity);
+
+export function WalletSettingsPage() {
+  const { walletId } = useParams();
+  const [tab, setTab] = useState<'members' | 'transfers' | 'audit'>('members');
+  const [email, setEmail] = useState('');
+  const [role, setRole] = useState('2');
+  const queryClient = useQueryClient();
+  const wallet = useQuery({ queryKey: ['wallets', walletId], queryFn: async () => { const response = await api.get<any>(`/wallets/${walletId}`); return response.data.data ?? response.data; } });
+  const members = useQuery({ queryKey: ['members', walletId], queryFn: async () => unwrap(await api.get(`/wallets/${walletId}/members`)), enabled: tab === 'members' });
+  const transfers = useQuery({ queryKey: ['transfers', walletId], queryFn: async () => unwrap(await api.get(`/wallets/${walletId}/transfers`)), enabled: tab === 'transfers' });
+  const audit = useQuery({ queryKey: ['audit', walletId], queryFn: async () => unwrap(await api.get(`/wallets/${walletId}/audit-logs`, { params: { page: 1, pageSize: 100 } })), enabled: tab === 'audit' });
+  const canManage = (wallet.data as Wallet | undefined)?.canManage === true;
+  const mutation = useMutation({ mutationFn: async () => api.post(`/wallets/${walletId}/members`, { usernameOrEmail: email, role: Number(role) }), onSuccess: () => { setEmail(''); queryClient.invalidateQueries({ queryKey: ['members', walletId] }); } });
+  const remove = async (path: string) => { if (!canManage) return; await api.delete(path); queryClient.invalidateQueries({ queryKey: ['members', walletId] }); };
+  if (wallet.isLoading) return <div className="content"><Loading /></div>;
+  if (wallet.isError || !wallet.data) return <div className="content"><ErrorBox /></div>;
+  const currentWallet = wallet.data as Wallet;
+  const tabs: Array<['members' | 'transfers' | 'audit', string]> = [['members', 'Thành viên'], ['transfers', 'Lịch sử chuyển tiền'], ...(canManage ? [['audit', 'Nhật ký hoạt động'] as ['audit', string]] : [])];
+  return <div className="content">
+    <PageHeader eyebrow={currentWallet.name} title="Quản lý ví" action={<Link to={`/wallets/${walletId}`} className="btn btn-ghost">Quay lại ví</Link>} />
+    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 18 }}>{tabs.map(([id, label]) => <button key={id} className={`btn ${tab === id ? 'btn-secondary' : 'btn-ghost'}`} onClick={() => setTab(id)}>{label}</button>)}</div>
+    {tab === 'members' && <div className="grid two-grid"><Card><h2 className="h2">Chia sẻ ví</h2><div className="form-grid" style={{ marginTop: 16 }}><input className="input" placeholder="Username hoặc email" value={email} onChange={event => setEmail(event.target.value)} /><label><span className="label">Quyền truy cập</span><select className="select" value={role} onChange={event => setRole(event.target.value)}><option value="2">Editor</option><option value="3">Viewer</option></select></label><Button disabled={!email || !canManage} onClick={() => mutation.mutate()}><AssetIcon name="share.png" size={15} /> Chia sẻ ví</Button></div></Card><Card>{members.isLoading ? <Loading /> : <div className="list">{members.data?.map((member: WalletMember) => <div className="list-row" key={member.userId}><div className="grow"><strong>{member.fullName || member.username}</strong><small className="muted" style={{ display: 'block' }}>{member.username}</small></div><span className="badge">{roleName(member.role)}</span><button className="icon-btn" disabled={!canManage} onClick={() => void remove(`/wallets/${walletId}/members/${member.userId}`)}><AssetIcon name="delete.png" size={15} /></button></div>)}</div>}</Card></div>}
+    {tab === 'transfers' && <Card><h2 className="h2">Lịch sử chuyển tiền</h2>{transfers.isLoading ? <Loading /> : transfers.data?.length ? <div className="table-wrap" style={{ marginTop: 14 }}><table className="table"><thead><tr><th>Thời gian</th><th>Người thực hiện</th><th>Từ ví</th><th>Đến ví</th><th>Số tiền</th><th>Mô tả</th></tr></thead><tbody>{transfers.data.map((transfer: Transfer) => <tr key={transfer.id}><td>{date(transfer.transferDate)}</td><td>{transfer.createdByName || 'Không xác định'}</td><td>{transfer.fromWalletName || transfer.fromWalletId}</td><td>{transfer.toWalletName || transfer.toWalletId}</td><td className="accent">{money(transfer.amount, currentWallet.currency)}</td><td>{transfer.description || '—'}</td></tr>)}</tbody></table></div> : <Empty title="Chưa có lịch sử chuyển tiền" />}</Card>}
+    {tab === 'audit' && <Card><h2 className="h2">Nhật ký hoạt động</h2>{audit.isLoading ? <Loading /> : audit.data?.length ? <div className="table-wrap" style={{ marginTop: 14 }}><table className="table"><thead><tr><th>Thời gian</th><th>Người thực hiện</th><th>Hoạt động</th><th>Đối tượng</th></tr></thead><tbody>{audit.data.map((entry: AuditLog) => <tr key={entry.id}><td>{date(entry.createdAt)}</td><td>{entry.userName || 'Không xác định'}</td><td className="accent">{actionName(entry.action)}</td><td>{entityName(entry.entityType)}</td></tr>)}</tbody></table></div> : <Empty title="Chưa có nhật ký hoạt động" />}</Card>}
+  </div>;
+}

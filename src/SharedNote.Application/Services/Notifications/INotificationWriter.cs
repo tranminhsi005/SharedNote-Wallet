@@ -9,5 +9,7 @@ public interface INotificationWriter
         NotificationType type,
         string title,
         string message,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default,
+        Guid? noteId = null,
+        Guid? commentId = null);
 }

@@ -1,10 +1,16 @@
 ﻿namespace SharedNote.Application.DTOs.Wallets;
 
+using SharedNote.Domain.Enums;
+
 public sealed class WalletResponse
 {
     public Guid Id { get; init; }
 
     public Guid OwnerId { get; init; }
+
+    public WalletMemberRole Role { get; init; }
+
+    public bool CanManage { get; init; }
 
     public string Name { get; init; } = string.Empty;
 

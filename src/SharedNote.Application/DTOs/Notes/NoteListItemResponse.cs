@@ -10,6 +10,8 @@ public sealed class NoteListItemResponse
 
     public string Title { get; init; } = string.Empty;
 
+    public string Content { get; init; } = string.Empty;
+
     public string? Color { get; init; }
 
     public bool IsPinned { get; init; }
@@ -17,6 +19,12 @@ public sealed class NoteListItemResponse
     public bool IsArchived { get; init; }
 
     public NotePermission? Permission { get; init; }
+
+    public bool IsOwner { get; init; }
+
+    public bool CanEdit { get; init; }
+
+    public bool CanManage { get; init; }
 
     public DateTime CreatedAt { get; init; }
 

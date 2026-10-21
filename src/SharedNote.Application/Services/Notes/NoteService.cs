@@ -8,6 +8,7 @@ using SharedNote.Application.Interfaces.Repositories;
 using SharedNote.Application.Models;
 using SharedNote.Application.Models.Notes;
 using SharedNote.Domain.Entities;
+using SharedNote.Domain.Enums;
 
 namespace SharedNote.Application.Services.Notes;
 
@@ -107,10 +108,14 @@ public sealed class NoteService : INoteService
                     Id = item.Note.Id,
                     OwnerId = item.Note.OwnerId,
                     Title = item.Note.Title,
+                    Content = item.Note.Content,
                     Color = item.Note.Color,
                     IsPinned = item.Note.IsPinned,
                     IsArchived = item.Note.IsArchived,
                     Permission = item.Permission,
+                    IsOwner = item.Permission is null,
+                    CanEdit = item.Permission is null || item.Permission == NotePermission.Editor,
+                    CanManage = item.Permission is null,
                     CreatedAt = item.Note.CreatedAt,
                     UpdatedAt = item.Note.UpdatedAt
                 });
@@ -132,7 +137,8 @@ public sealed class NoteService : INoteService
     Guid noteId,
     CancellationToken cancellationToken = default)
     {
-        await _noteAccessService.EnsureReadAsync(
+        var access =
+            await _noteAccessService.CheckAsync(
             noteId,
             cancellationToken);
 
@@ -148,7 +154,7 @@ public sealed class NoteService : INoteService
                 "Note was not found.");
         }
 
-        return MapToResponse(note);
+        return MapToResponse(note, access);
     }
 
     public async Task<NoteResponse> UpdateAsync(
@@ -268,12 +274,18 @@ public sealed class NoteService : INoteService
     }
 
     private static NoteResponse MapToResponse(
-        Note note)
+    Note note,
+    NoteAccessResult? access = null)
     {
         return new NoteResponse
         {
             Id = note.Id,
             OwnerId = note.OwnerId,
+            Permission = access?.Permission,
+            IsOwner = access?.IsOwner ?? true,
+            CanManage = access?.CanManage ?? true,
+            CanEdit = access?.CanEdit ?? true,
+            CanComment = access?.CanComment ?? true,
             Title = note.Title,
             Content = note.Content,
             Color = note.Color,
@@ -305,6 +317,26 @@ public sealed class NoteService : INoteService
         {
             throw new NotFoundException(
                 "Note was not found.");
+        }
+
+        return note;
+    }
+
+    private async Task<Note> GetAccessibleNoteAsync(
+        Guid noteId,
+        CancellationToken cancellationToken)
+    {
+        await _noteAccessService.EnsureReadAsync(
+            noteId,
+            cancellationToken);
+
+        var note = await _noteRepository.GetByIdAsync(
+            noteId,
+            cancellationToken);
+
+        if (note is null || note.DeletedAt.HasValue)
+        {
+            throw new NotFoundException("Note was not found.");
         }
 
         return note;
@@ -428,7 +460,7 @@ public sealed class NoteService : INoteService
     CancellationToken cancellationToken = default)
     {
         var note =
-            await GetOwnedNoteAsync(
+            await GetAccessibleNoteAsync(
                 noteId,
                 cancellationToken);
 
@@ -448,7 +480,7 @@ public sealed class NoteService : INoteService
     CancellationToken cancellationToken = default)
     {
         var note =
-            await GetOwnedNoteAsync(
+            await GetAccessibleNoteAsync(
                 noteId,
                 cancellationToken);
 

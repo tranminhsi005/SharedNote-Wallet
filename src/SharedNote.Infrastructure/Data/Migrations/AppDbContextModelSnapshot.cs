@@ -45,9 +45,6 @@ namespace SharedNote.Infrastructure.Data.Migrations
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
 
-                    b.Property<Guid?>("NoteId")
-                        .HasColumnType("uuid");
-
                     b.Property<Guid>("UserId")
                         .HasColumnType("uuid");
 
@@ -75,6 +72,9 @@ namespace SharedNote.Infrastructure.Data.Migrations
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?> ("CommentId")
+                        .HasColumnType("uuid");
 
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("timestamp with time zone");
@@ -244,6 +244,9 @@ namespace SharedNote.Infrastructure.Data.Migrations
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<Guid?>("CommentId")
+                        .HasColumnType("uuid");
+
                     b.Property<bool>("IsRead")
                         .HasColumnType("boolean");
 
@@ -251,6 +254,9 @@ namespace SharedNote.Infrastructure.Data.Migrations
                         .IsRequired()
                         .HasMaxLength(1000)
                         .HasColumnType("character varying(1000)");
+
+                    b.Property<Guid?>("NoteId")
+                        .HasColumnType("uuid");
 
                     b.Property<string>("Title")
                         .IsRequired()
@@ -482,6 +488,10 @@ namespace SharedNote.Infrastructure.Data.Migrations
                     b.Property<DateTime>("UpdatedAt")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<Guid>("Version")
+                        .IsConcurrencyToken()
+                        .HasColumnType("uuid");
+
                     b.HasKey("Id");
 
                     b.HasIndex("IsActive");
@@ -491,44 +501,55 @@ namespace SharedNote.Infrastructure.Data.Migrations
                     b.ToTable("wallets", (string)null);
                 });
 
-            modelBuilder.Entity("SharedNote.Domain.Entities.WalletCategory", b =>
+            modelBuilder.Entity("SharedNote.Domain.Entities.WalletAuditLog", b =>
                 {
                     b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
-                    b.Property<DateTime>("CreatedAt")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<string>("Description")
-                        .HasMaxLength(500)
-                        .HasColumnType("character varying(500)");
-
-                    b.Property<bool>("IsActive")
-                        .HasColumnType("boolean");
-
-                    b.Property<string>("Name")
+                    b.Property<string>("Action")
                         .IsRequired()
                         .HasMaxLength(100)
                         .HasColumnType("character varying(100)");
 
-                    b.Property<int>("Type")
-                        .HasColumnType("integer");
-
-                    b.Property<DateTime>("UpdatedAt")
+                    b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("EntityId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("EntityType")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<string>("NewValue")
+                        .HasColumnType("jsonb");
+
+                    b.Property<string>("OldValue")
+                        .HasColumnType("jsonb");
+
+                    b.Property<Guid?>("UserId")
+                        .HasColumnType("uuid");
 
                     b.Property<Guid>("WalletId")
                         .HasColumnType("uuid");
 
                     b.HasKey("Id");
 
+                    b.HasIndex("Action");
+
+                    b.HasIndex("CreatedAt");
+
+                    b.HasIndex("UserId");
+
                     b.HasIndex("WalletId");
 
-                    b.HasIndex("WalletId", "Name")
-                        .IsUnique();
+                    b.HasIndex("EntityType", "EntityId");
 
-                    b.ToTable("wallet_categories", (string)null);
+                    b.ToTable("wallet_audit_logs", (string)null);
                 });
+
 
             modelBuilder.Entity("SharedNote.Domain.Entities.WalletMember", b =>
                 {
@@ -571,9 +592,6 @@ namespace SharedNote.Infrastructure.Data.Migrations
                         .HasPrecision(19, 4)
                         .HasColumnType("numeric(19,4)");
 
-                    b.Property<Guid?>("CategoryId")
-                        .HasColumnType("uuid");
-
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");
 
@@ -598,8 +616,6 @@ namespace SharedNote.Infrastructure.Data.Migrations
 
                     b.HasKey("Id");
 
-                    b.HasIndex("CategoryId");
-
                     b.HasIndex("CreatedByUserId");
 
                     b.HasIndex("TransactionDate");
@@ -607,6 +623,48 @@ namespace SharedNote.Infrastructure.Data.Migrations
                     b.HasIndex("WalletId");
 
                     b.ToTable("wallet_transactions", (string)null);
+                });;
+
+            modelBuilder.Entity("SharedNote.Domain.Entities.WalletTransfer", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("Amount")
+                        .HasPrecision(19, 4)
+                        .HasColumnType("numeric(19,4)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("CreatedByUserId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(1000)
+                        .HasColumnType("character varying(1000)");
+
+                    b.Property<Guid>("FromWalletId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("ToWalletId")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("TransferDate")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedByUserId");
+
+                    b.HasIndex("FromWalletId");
+
+                    b.HasIndex("ToWalletId");
+
+                    b.HasIndex("TransferDate");
+
+                    b.ToTable("wallet_transfers", (string)null);
                 });
 
             modelBuilder.Entity("SharedNote.Domain.Entities.AuditLog", b =>
@@ -743,14 +801,20 @@ namespace SharedNote.Infrastructure.Data.Migrations
                         .IsRequired();
                 });
 
-            modelBuilder.Entity("SharedNote.Domain.Entities.WalletCategory", b =>
+            modelBuilder.Entity("SharedNote.Domain.Entities.WalletAuditLog", b =>
                 {
+                    b.HasOne("SharedNote.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
                     b.HasOne("SharedNote.Domain.Entities.Wallet", null)
                         .WithMany()
                         .HasForeignKey("WalletId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
+
 
             modelBuilder.Entity("SharedNote.Domain.Entities.WalletMember", b =>
                 {
@@ -769,11 +833,6 @@ namespace SharedNote.Infrastructure.Data.Migrations
 
             modelBuilder.Entity("SharedNote.Domain.Entities.WalletTransaction", b =>
                 {
-                    b.HasOne("SharedNote.Domain.Entities.WalletCategory", null)
-                        .WithMany()
-                        .HasForeignKey("CategoryId")
-                        .OnDelete(DeleteBehavior.SetNull);
-
                     b.HasOne("SharedNote.Domain.Entities.User", null)
                         .WithMany("WalletTransactions")
                         .HasForeignKey("CreatedByUserId")
@@ -783,6 +842,27 @@ namespace SharedNote.Infrastructure.Data.Migrations
                     b.HasOne("SharedNote.Domain.Entities.Wallet", null)
                         .WithMany()
                         .HasForeignKey("WalletId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("SharedNote.Domain.Entities.WalletTransfer", b =>
+                {
+                    b.HasOne("SharedNote.Domain.Entities.User", null)
+                        .WithMany()
+                        .HasForeignKey("CreatedByUserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SharedNote.Domain.Entities.Wallet", null)
+                        .WithMany()
+                        .HasForeignKey("FromWalletId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("SharedNote.Domain.Entities.Wallet", null)
+                        .WithMany()
+                        .HasForeignKey("ToWalletId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });
@@ -831,3 +911,4 @@ namespace SharedNote.Infrastructure.Data.Migrations
         }
     }
 }
+

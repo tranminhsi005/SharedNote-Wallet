@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 using SharedNote.Domain.Entities;
 
@@ -55,6 +55,10 @@ public sealed class WalletConfiguration
         builder.Property(x => x.UpdatedAt)
             .IsRequired();
 
+        builder.Property(x => x.Version)
+            .IsRequired()
+            .IsConcurrencyToken();
+
         builder.HasIndex(x => x.OwnerId);
 
         builder.HasIndex(x => x.IsActive);
@@ -69,10 +73,6 @@ public sealed class WalletConfiguration
             .HasForeignKey(x => x.WalletId)
             .OnDelete(DeleteBehavior.Cascade);
 
-        builder.HasMany<WalletCategory>()
-            .WithOne()
-            .HasForeignKey(x => x.WalletId)
-            .OnDelete(DeleteBehavior.Restrict);
 
         builder.HasMany<WalletTransaction>()
             .WithOne()

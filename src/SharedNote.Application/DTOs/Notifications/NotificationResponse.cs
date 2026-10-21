@@ -12,6 +12,10 @@ public sealed class NotificationResponse
 
     public string Message { get; init; } = string.Empty;
 
+    public Guid? NoteId { get; init; }
+
+    public Guid? CommentId { get; init; }
+
     public bool IsRead { get; init; }
 
     public DateTime CreatedAt { get; init; }

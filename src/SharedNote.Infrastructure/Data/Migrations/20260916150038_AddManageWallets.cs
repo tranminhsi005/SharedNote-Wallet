@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using Microsoft.EntityFrameworkCore.Migrations;
 
 #nullable disable
@@ -40,30 +40,6 @@ namespace SharedNote.Infrastructure.Data.Migrations
                 });
 
             migrationBuilder.CreateTable(
-                name: "wallet_categories",
-                columns: table => new
-                {
-                    Id = table.Column<Guid>(type: "uuid", nullable: false),
-                    WalletId = table.Column<Guid>(type: "uuid", nullable: false),
-                    Name = table.Column<string>(type: "character varying(100)", maxLength: 100, nullable: false),
-                    Type = table.Column<int>(type: "integer", nullable: false),
-                    Description = table.Column<string>(type: "character varying(500)", maxLength: 500, nullable: true),
-                    IsActive = table.Column<bool>(type: "boolean", nullable: false),
-                    CreatedAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: false),
-                    UpdatedAt = table.Column<DateTime>(type: "timestamp with time zone", nullable: false)
-                },
-                constraints: table =>
-                {
-                    table.PrimaryKey("PK_wallet_categories", x => x.Id);
-                    table.ForeignKey(
-                        name: "FK_wallet_categories_wallets_WalletId",
-                        column: x => x.WalletId,
-                        principalTable: "wallets",
-                        principalColumn: "Id",
-                        onDelete: ReferentialAction.Restrict);
-                });
-
-            migrationBuilder.CreateTable(
                 name: "wallet_members",
                 columns: table => new
                 {
@@ -97,7 +73,6 @@ namespace SharedNote.Infrastructure.Data.Migrations
                 {
                     Id = table.Column<Guid>(type: "uuid", nullable: false),
                     WalletId = table.Column<Guid>(type: "uuid", nullable: false),
-                    CategoryId = table.Column<Guid>(type: "uuid", nullable: true),
                     CreatedByUserId = table.Column<Guid>(type: "uuid", nullable: false),
                     Type = table.Column<int>(type: "integer", nullable: false),
                     Amount = table.Column<decimal>(type: "numeric(19,4)", precision: 19, scale: 4, nullable: false),
@@ -116,29 +91,12 @@ namespace SharedNote.Infrastructure.Data.Migrations
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Restrict);
                     table.ForeignKey(
-                        name: "FK_wallet_transactions_wallet_categories_CategoryId",
-                        column: x => x.CategoryId,
-                        principalTable: "wallet_categories",
-                        principalColumn: "Id",
-                        onDelete: ReferentialAction.SetNull);
-                    table.ForeignKey(
                         name: "FK_wallet_transactions_wallets_WalletId",
                         column: x => x.WalletId,
                         principalTable: "wallets",
                         principalColumn: "Id",
                         onDelete: ReferentialAction.Restrict);
                 });
-
-            migrationBuilder.CreateIndex(
-                name: "IX_wallet_categories_WalletId",
-                table: "wallet_categories",
-                column: "WalletId");
-
-            migrationBuilder.CreateIndex(
-                name: "IX_wallet_categories_WalletId_Name",
-                table: "wallet_categories",
-                columns: new[] { "WalletId", "Name" },
-                unique: true);
 
             migrationBuilder.CreateIndex(
                 name: "IX_wallet_members_UserId",
@@ -155,11 +113,6 @@ namespace SharedNote.Infrastructure.Data.Migrations
                 table: "wallet_members",
                 columns: new[] { "WalletId", "UserId" },
                 unique: true);
-
-            migrationBuilder.CreateIndex(
-                name: "IX_wallet_transactions_CategoryId",
-                table: "wallet_transactions",
-                column: "CategoryId");
 
             migrationBuilder.CreateIndex(
                 name: "IX_wallet_transactions_CreatedByUserId",
@@ -195,9 +148,6 @@ namespace SharedNote.Infrastructure.Data.Migrations
 
             migrationBuilder.DropTable(
                 name: "wallet_transactions");
-
-            migrationBuilder.DropTable(
-                name: "wallet_categories");
 
             migrationBuilder.DropTable(
                 name: "wallets");

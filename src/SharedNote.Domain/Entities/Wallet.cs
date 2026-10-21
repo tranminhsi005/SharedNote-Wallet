@@ -25,12 +25,14 @@ public sealed class Wallet
     public DateTime CreatedAt { get; private set; }
 
     public DateTime UpdatedAt { get; private set; }
+    public Guid Version { get; private set; }
 
     private Wallet()
     {
         Name = string.Empty;
         Type = string.Empty;
         Currency = string.Empty;
+        Version = Guid.NewGuid();
     }
 
     public Wallet(
@@ -75,29 +77,92 @@ public sealed class Wallet
     string? description)
     {
         Name = name;
-
         Type = type;
-
         Currency = currency;
-
         AllowNegativeBalance = allowNegativeBalance;
-
         Description = description;
 
         UpdatedAt = DateTime.UtcNow;
+        Version = Guid.NewGuid();
     }
 
     public void Deactivate()
     {
         IsActive = false;
-
         UpdatedAt = DateTime.UtcNow;
+        Version = Guid.NewGuid();
     }
 
     public void Activate()
     {
         IsActive = true;
-
         UpdatedAt = DateTime.UtcNow;
+        Version = Guid.NewGuid();
+    }
+    public void ApplyIncome(decimal amount)
+    {
+        if (amount <= 0)
+        {
+            throw new ArgumentException("Amount must be greater than 0.");
+        }
+
+        CurrentBalance += amount;
+        Version = Guid.NewGuid();
+    }
+
+    public void ApplyExpense(decimal amount)
+    {
+        if (amount <= 0)
+        {
+            throw new ArgumentException("Amount must be greater than 0.");
+        }
+
+        CurrentBalance -= amount;
+        Version = Guid.NewGuid();
+    }
+    public void ReverseIncome(decimal amount)
+    {
+        if (amount <= 0)
+        {
+            throw new ArgumentException("Amount must be greater than 0.");
+        }
+
+        CurrentBalance -= amount;
+        Version = Guid.NewGuid();
+    }
+
+    public void ReverseExpense(decimal amount)
+    {
+        if (amount <= 0)
+        {
+            throw new ArgumentException("Amount must be greater than 0.");
+        }
+
+        CurrentBalance += amount;
+        Version = Guid.NewGuid();
+    }
+
+    public void ApplyTransferOut(decimal amount)
+    {
+        if (amount <= 0)
+        {
+            throw new ArgumentException(
+                "Amount must be greater than 0.");
+        }
+
+        CurrentBalance -= amount;
+        Version = Guid.NewGuid();
+    }
+
+    public void ApplyTransferIn(decimal amount)
+    {
+        if (amount <= 0)
+        {
+            throw new ArgumentException(
+                "Amount must be greater than 0.");
+        }
+
+        CurrentBalance += amount;
+        Version = Guid.NewGuid();
     }
 }

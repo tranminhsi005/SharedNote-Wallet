@@ -25,6 +25,10 @@ public class NotificationConfiguration
             .IsRequired()
             .HasMaxLength(1000);
 
+        builder.Property(x => x.NoteId);
+
+        builder.Property(x => x.CommentId);
+
         builder.Property(x => x.IsRead)
             .IsRequired();
 

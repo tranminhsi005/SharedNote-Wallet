@@ -1,0 +1,11 @@
+{
+    "schema_version": 2,
+    "commit": "dd9dc38b97e5ea387e670f00e19a63281ec5401f",
+    "indexed_at": "2026-10-15T16:11:22Z",
+    "project": "SharedNote",
+    "nodes": 2374,
+    "edges": 7477,
+    "original_size": 5701632,
+    "compressed_size": 857100,
+    "compression_level": 9
+}

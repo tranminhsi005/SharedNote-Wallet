@@ -55,4 +55,10 @@ public sealed class WalletRepository
             .ToListAsync(
                 cancellationToken);
     }
+
+    public async Task<Wallet?> GetByIdForUpdateAsync(Guid id)
+    {
+        return await _context.Wallets
+            .FirstOrDefaultAsync(x => x.Id == id);
+    }
 }

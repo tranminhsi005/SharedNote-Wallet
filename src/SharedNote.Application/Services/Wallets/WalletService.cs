@@ -1,33 +1,38 @@
 ﻿using SharedNote.Application.Authorization.Wallets;
 using SharedNote.Application.Common.Exceptions;
+using SharedNote.Application.Constants;
 using SharedNote.Application.DTOs.Wallets;
 using SharedNote.Application.Interfaces;
 using SharedNote.Application.Interfaces.Repositories;
+using SharedNote.Application.Interfaces.Services;
 using SharedNote.Domain.Entities;
+using SharedNote.Domain.Enums;
 
 namespace SharedNote.Application.Services.Wallets;
 
-public sealed class WalletService
-    : IWalletService
+public sealed class WalletService : IWalletService
 {
     private readonly IWalletRepository _walletRepository;
     private readonly IWalletMemberRepository _memberRepository;
     private readonly ICurrentUserService _currentUserService;
     private readonly IWalletAccessService _walletAccessService;
     private readonly IUnitOfWork _unitOfWork;
+    private readonly IWalletAuditLogService _auditLogService;
 
     public WalletService(
         IWalletRepository walletRepository,
         IWalletMemberRepository memberRepository,
         ICurrentUserService currentUserService,
         IWalletAccessService walletAccessService,
-        IUnitOfWork unitOfWork)
+        IUnitOfWork unitOfWork,
+        IWalletAuditLogService auditLogService)
     {
         _walletRepository = walletRepository;
         _memberRepository = memberRepository;
         _currentUserService = currentUserService;
         _walletAccessService = walletAccessService;
         _unitOfWork = unitOfWork;
+        _auditLogService = auditLogService;
     }
 
     public async Task<WalletResponse> CreateAsync(
@@ -36,33 +41,65 @@ public sealed class WalletService
     {
         var userId = GetCurrentUserId();
 
-        var wallet = new Wallet(
-            userId,
-            request.Name.Trim(),
-            request.Type.Trim(),
-            request.Currency.Trim().ToUpperInvariant(),
-            request.InitialBalance,
-            request.AllowNegativeBalance,
-            NormalizeNullable(request.Description));
+        await using var dbTransaction =
+            await _unitOfWork.BeginTransactionAsync();
 
-        await _walletRepository.AddAsync(
-            wallet,
-            cancellationToken);
+        try
+        {
+            var wallet = new Wallet(
+                userId,
+                request.Name.Trim(),
+                request.Type.Trim(),
+                request.Currency.Trim().ToUpperInvariant(),
+                request.InitialBalance,
+                request.AllowNegativeBalance,
+                NormalizeNullable(request.Description));
 
-        var ownerMember =
-            new WalletMember(
+            await _walletRepository.AddAsync(
+                wallet,
+                cancellationToken);
+
+            var ownerMember = new WalletMember(
                 wallet.Id,
                 userId,
-                Domain.Enums.WalletMemberRole.Owner);
+                WalletMemberRole.Owner);
 
-        await _memberRepository.AddAsync(
-            ownerMember,
-            cancellationToken);
+            await _memberRepository.AddAsync(
+                ownerMember,
+                cancellationToken);
 
-        await _unitOfWork.SaveChangesAsync(
-            cancellationToken);
+            await _auditLogService.LogAsync(
+                wallet.Id,
+                WalletAuditActions.CreateWallet,
+                WalletAuditEntityTypes.Wallet,
+                wallet.Id,
+                null,
+                new
+                {
+                    wallet.Id,
+                    wallet.OwnerId,
+                    wallet.Name,
+                    wallet.Type,
+                    wallet.Currency,
+                    wallet.InitialBalance,
+                    wallet.CurrentBalance,
+                    wallet.AllowNegativeBalance,
+                    wallet.Description,
+                    wallet.IsActive
+                });
 
-        return MapToResponse(wallet);
+            await _unitOfWork.SaveChangesAsync(
+                cancellationToken);
+
+            await dbTransaction.CommitAsync();
+
+            return MapToResponse(wallet);
+        }
+        catch
+        {
+            await dbTransaction.RollbackAsync();
+            throw;
+        }
     }
 
     public async Task<List<WalletResponse>> GetAllAsync(
@@ -75,11 +112,15 @@ public sealed class WalletService
                 userId,
                 cancellationToken);
 
-        var result =
-            new List<WalletResponse>();
+        var result = new List<WalletResponse>();
 
         foreach (var wallet in wallets)
         {
+            if (!wallet.IsActive)
+            {
+                continue;
+            }
+
             result.Add(
                 MapToResponse(wallet));
         }
@@ -91,7 +132,8 @@ public sealed class WalletService
         Guid walletId,
         CancellationToken cancellationToken = default)
     {
-        await _walletAccessService.EnsureReadAsync(
+        var role =
+            await _walletAccessService.GetRoleAsync(
             walletId,
             cancellationToken);
 
@@ -107,7 +149,7 @@ public sealed class WalletService
                 "Wallet was not found.");
         }
 
-        return MapToResponse(wallet);
+        return MapToResponse(wallet, role);
     }
 
     public async Task<WalletResponse> UpdateAsync(
@@ -119,55 +161,146 @@ public sealed class WalletService
             walletId,
             cancellationToken);
 
-        var wallet =
-            await _walletRepository.GetByIdAsync(
-                walletId,
+        await using var dbTransaction =
+            await _unitOfWork.BeginTransactionAsync();
+
+        try
+        {
+            var wallet =
+                await _walletRepository.GetByIdForUpdateAsync(
+                    walletId);
+
+            if (wallet is null ||
+                !wallet.IsActive)
+            {
+                throw new NotFoundException(
+                    "Wallet was not found.");
+            }
+
+            var oldValue = new
+            {
+                wallet.Id,
+                wallet.OwnerId,
+                wallet.Name,
+                wallet.Type,
+                wallet.Currency,
+                wallet.InitialBalance,
+                wallet.CurrentBalance,
+                wallet.AllowNegativeBalance,
+                wallet.Description,
+                wallet.IsActive
+            };
+
+            wallet.Update(
+                request.Name.Trim(),
+                request.Type.Trim(),
+                request.Currency.Trim().ToUpperInvariant(),
+                request.AllowNegativeBalance,
+                NormalizeNullable(request.Description));
+
+            var newValue = new
+            {
+                wallet.Id,
+                wallet.OwnerId,
+                wallet.Name,
+                wallet.Type,
+                wallet.Currency,
+                wallet.InitialBalance,
+                wallet.CurrentBalance,
+                wallet.AllowNegativeBalance,
+                wallet.Description,
+                wallet.IsActive
+            };
+
+            await _auditLogService.LogAsync(
+                wallet.Id,
+                WalletAuditActions.UpdateWallet,
+                WalletAuditEntityTypes.Wallet,
+                wallet.Id,
+                oldValue,
+                newValue);
+
+            await _unitOfWork.SaveChangesAsync(
                 cancellationToken);
 
-        if (wallet is null ||
-            !wallet.IsActive)
-        {
-            throw new NotFoundException(
-                "Wallet was not found.");
+            await dbTransaction.CommitAsync();
+
+            return MapToResponse(wallet);
         }
-
-        wallet.Update(
-            request.Name.Trim(),
-            request.Type.Trim(),
-            request.Currency.Trim().ToUpperInvariant(),
-            request.AllowNegativeBalance,
-            NormalizeNullable(request.Description));
-
-        await _unitOfWork.SaveChangesAsync(
-            cancellationToken);
-
-        return MapToResponse(wallet);
+        catch
+        {
+            await dbTransaction.RollbackAsync();
+            throw;
+        }
     }
 
     public async Task DeleteAsync(
         Guid walletId,
         CancellationToken cancellationToken = default)
     {
-        await _walletAccessService.EnsureManageAsync(
-            walletId,
-            cancellationToken);
-
-        var wallet =
+        var existingWallet =
             await _walletRepository.GetByIdAsync(
                 walletId,
                 cancellationToken);
 
-        if (wallet is null ||
-            !wallet.IsActive)
+        if (existingWallet is null ||
+            !existingWallet.IsActive)
         {
-            throw new NotFoundException(
-                "Wallet was not found.");
+            return;
         }
 
-        wallet.Deactivate();
-
-        await _unitOfWork.SaveChangesAsync(
+        await _walletAccessService.EnsureManageAsync(
+            walletId,
             cancellationToken);
+
+        await using var dbTransaction =
+            await _unitOfWork.BeginTransactionAsync();
+
+        try
+        {
+            var wallet =
+                await _walletRepository.GetByIdForUpdateAsync(
+                    walletId);
+
+            if (wallet is null ||
+                !wallet.IsActive)
+            {
+                throw new NotFoundException(
+                    "Wallet was not found.");
+            }
+
+            var oldValue = new
+            {
+                wallet.Id,
+                wallet.IsActive
+            };
+
+            wallet.Deactivate();
+
+            var newValue = new
+            {
+                wallet.Id,
+                wallet.IsActive
+            };
+
+            await _auditLogService.LogAsync(
+                wallet.Id,
+                WalletAuditActions.DeleteWallet,
+                WalletAuditEntityTypes.Wallet,
+                wallet.Id,
+                oldValue,
+                newValue);
+
+            await _unitOfWork.SaveChangesAsync(
+                cancellationToken);
+
+            await dbTransaction.CommitAsync();
+        }
+        catch
+        {
+            await dbTransaction.RollbackAsync();
+            throw;
+        }
     }
 
     private Guid GetCurrentUserId()
@@ -178,8 +311,7 @@ public sealed class WalletService
                 "Authentication is required.");
         }
 
-        var userId =
-            _currentUserService.UserId;
+        var userId = _currentUserService.UserId;
 
         if (!userId.HasValue)
         {
@@ -202,12 +334,15 @@ public sealed class WalletService
     }
 
     private static WalletResponse MapToResponse(
-        Wallet wallet)
+        Wallet wallet,
+        WalletMemberRole? role = null)
     {
         return new WalletResponse
         {
             Id = wallet.Id,
             OwnerId = wallet.OwnerId,
+            Role = role ?? WalletMemberRole.Owner,
+            CanManage = role is null || role == WalletMemberRole.Owner,
             Name = wallet.Name,
             Type = wallet.Type,
             Currency = wallet.Currency,

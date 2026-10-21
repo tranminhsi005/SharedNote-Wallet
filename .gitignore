@@ -482,3 +482,10 @@ $RECYCLE.BIN/
 
 # Vim temporary swap files
 *.swp
+
+# Environment files and secrets
+.env.*
+!.env.example
+
+# Temporary publish output
+/publish-check/

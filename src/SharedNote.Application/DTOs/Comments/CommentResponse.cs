@@ -14,6 +14,10 @@ public sealed class CommentResponse
 
     public string Content { get; init; } = string.Empty;
 
+    public bool CanEdit { get; init; }
+
+    public bool CanDelete { get; init; }
+
     public DateTime CreatedAt { get; init; }
 
     public DateTime UpdatedAt { get; init; }

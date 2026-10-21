@@ -22,14 +22,18 @@ public sealed class NotificationWriter
         NotificationType type,
         string title,
         string message,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        Guid? noteId = null,
+        Guid? commentId = null)
     {
         var notification =
             new Notification(
                 userId,
                 type,
                 title,
-                message);
+                message,
+                noteId,
+                commentId);
 
         await _notificationRepository.AddAsync(
             notification,

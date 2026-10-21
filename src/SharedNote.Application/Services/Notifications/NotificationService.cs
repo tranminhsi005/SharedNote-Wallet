@@ -51,6 +51,8 @@ public sealed class NotificationService
                     Type = notification.Type,
                     Title = notification.Title,
                     Message = notification.Message,
+                    NoteId = notification.NoteId,
+                    CommentId = notification.CommentId,
                     IsRead = notification.IsRead,
                     CreatedAt = notification.CreatedAt
                 });

@@ -15,4 +15,6 @@ public interface IWalletRepository
     Task<List<Wallet>> GetAccessibleAsync(
         Guid userId,
         CancellationToken cancellationToken = default);
+
+    Task<Wallet?> GetByIdForUpdateAsync(Guid id);
 }

@@ -1,0 +1,218 @@
+import { useEffect, useState } from "react";
+import { AnimatePresence, motion } from "framer-motion";
+import {
+  Navigate,
+  Outlet,
+  Route,
+  Routes,
+  useLocation,
+  useNavigate,
+  Link,
+} from "react-router-dom";
+import {
+  Bell,
+  ChevronLeft,
+  ChevronRight,
+  FileText,
+  LayoutDashboard,
+  LogOut,
+  Menu,
+  WalletCards,
+  X,
+} from "lucide-react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { api } from "../lib/apiClient";
+import { authStorage } from "../lib/authStorage";
+import { initials } from "../lib/format";
+import type { User } from "../lib/types";
+import { AssetIcon } from "../components/ui";
+import { LoginPage, RegisterPage } from "../features/auth/pages";
+import { DashboardAllWalletsPage as DashboardPage } from "../features/dashboard/DashboardAllWalletsPage";
+import { NotesPage, NoteDetailPage, TrashPage } from "../features/notes/pages";
+import { WalletsPage, WalletDetailPage } from "../features/wallets/pages";
+import { WalletSettingsPage } from "../features/wallets/WalletSettingsPage";
+import { ProfilePage } from "../features/profile/ProfilePage";
+import { NotificationsPage } from "../features/notifications/NotificationsPage";
+
+const nav = [
+  { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
+  { to: "/notes", label: "Ghi chú", icon: FileText },
+  { to: "/wallets", label: "Ví cá nhân", icon: WalletCards },
+  { to: "/notifications", label: "Thông báo", icon: Bell },
+];
+function AuthGuard() {
+  return authStorage.get() ? <Outlet /> : <Navigate to="/login" replace />;
+}
+function PageMotion() {
+  const location = useLocation();
+  return (
+    <AnimatePresence mode="wait">
+      <motion.div
+        key={location.pathname}
+        initial={{ opacity: 0, y: 28 }}
+        animate={{ opacity: 1, y: 0 }}
+        exit={{ opacity: 0, y: -18 }}
+        transition={{ duration: 0.55, ease: [0.16, 1, 0.3, 1] }}
+      >
+        <Outlet />
+      </motion.div>
+    </AnimatePresence>
+  );
+}
+function Shell() {
+  const [collapsed, setCollapsed] = useState(false);
+  const [mobile, setMobile] = useState(false);
+  const loc = useLocation();
+  const navg = useNavigate();
+  const queryClient = useQueryClient();
+  const { data: user } = useQuery({
+    queryKey: ["me"],
+    queryFn: async () => (await api.get<{ data: User }>("/users/me")).data.data,
+    enabled: !!authStorage.get(),
+    retry: false,
+  });
+  const logout = async () => {
+    try {
+      await api.post("/auth/logout", {
+        refreshToken: authStorage.get()?.refreshToken,
+      });
+    } catch {}
+    authStorage.clear();
+    queryClient.clear();
+    navg("/login");
+  };
+  useEffect(() => setMobile(false), [loc.pathname]);
+  return (
+    <div className="app">
+      <button
+        className="icon-btn mobile-toggle"
+        onClick={() => setMobile(true)}
+        aria-label="Mở menu"
+      >
+        <Menu size={20} />
+      </button>
+      {mobile && <div className="overlay" onClick={() => setMobile(false)} />}
+      <aside
+        className={`sidebar ${collapsed ? "collapsed" : ""} ${mobile ? "mobile-open" : ""}`}
+      >
+        <Link className="sidebar-brand" to="/dashboard">
+          <span className="brand-mark">S</span>
+          <span className="brand-copy">
+            <strong>SharedNote</strong>
+            <small className="muted">Workspace</small>
+          </span>
+          <button
+            className="icon-btn"
+            onClick={(e) => {
+              e.preventDefault();
+              setCollapsed(!collapsed);
+            }}
+            aria-label="Thu gọn sidebar"
+          >
+            {collapsed ? <ChevronRight size={18} /> : <ChevronLeft size={18} />}
+          </button>
+        </Link>
+        <nav className="nav">
+          {nav.map(({ to, label, icon: Icon }) => (
+            <Link
+              key={to}
+              className={`nav-link ${loc.pathname.startsWith(to) && !(to === "/notes" && loc.pathname === "/notes/trash") ? "active" : ""}`}
+              to={to}
+            >
+              {loc.pathname.startsWith(to) && !(to === "/notes" && loc.pathname === "/notes/trash") && (
+                <motion.span
+                  layoutId="nav-active-pill"
+                  className="nav-active-pill"
+                  initial={{ scaleX: 0.96, scaleY: 1 }}
+                  animate={{ scaleX: [0.96, 1.08, 0.97, 1], scaleY: 1 }}
+                  transition={{
+                    layout: { type: "spring", stiffness: 235, damping: 22, mass: 0.82 },
+                    default: { duration: 0.72, times: [0, 0.48, 0.7, 1], ease: [0.22, 0.8, 0.32, 1] },
+                  }}
+                />
+              )}
+              <Icon size={19} />
+              <span className="nav-label">{label}</span>
+            </Link>
+          ))}
+          <Link
+            className={`nav-link ${loc.pathname === "/profile" ? "active" : ""}`}
+            to="/profile"
+          >
+            {loc.pathname === "/profile" && (
+              <motion.span
+                layoutId="nav-active-pill"
+                className="nav-active-pill"
+                initial={{ scaleX: 0.96, scaleY: 1 }}
+                animate={{ scaleX: [0.96, 1.08, 0.97, 1], scaleY: 1 }}
+                transition={{
+                  layout: { type: "spring", stiffness: 235, damping: 22, mass: 0.82 },
+                  default: { duration: 0.72, times: [0, 0.48, 0.7, 1], ease: [0.22, 0.8, 0.32, 1] },
+                }}
+              />
+            )}
+            <span className="nav-avatar">
+              {initials(user?.fullName || user?.username || "U")}
+            </span>
+            <span className="nav-label">Hồ sơ</span>
+          </Link>
+          <Link
+            className={`nav-link ${loc.pathname === "/notes/trash" ? "active" : ""}`}
+            to="/notes/trash"
+          >
+            {loc.pathname === "/notes/trash" && (
+              <motion.span
+                layoutId="nav-active-pill"
+                className="nav-active-pill"
+                initial={{ scaleX: 0.96, scaleY: 1 }}
+                animate={{ scaleX: [0.96, 1.08, 0.97, 1], scaleY: 1 }}
+                transition={{
+                  layout: { type: "spring", stiffness: 235, damping: 22, mass: 0.82 },
+                  default: { duration: 0.72, times: [0, 0.48, 0.7, 1], ease: [0.22, 0.8, 0.32, 1] },
+                }}
+              />
+            )}
+            <AssetIcon name="delete.png" size={17} />
+            <span className="nav-label">Thùng rác</span>
+          </Link>
+        </nav>
+      </aside>
+      <button
+        className="logout-float-btn"
+        onClick={logout}
+        aria-label="Đăng xuất"
+        title="Đăng xuất"
+      >
+        <LogOut size={18} />
+      </button>
+      <main className={`main ${collapsed ? "expanded" : ""}`}>
+        <PageMotion />
+      </main>
+    </div>
+  );
+}
+export function App() {
+  return (
+    <Routes>
+      <Route path="/login" element={<LoginPage />} />
+      <Route path="/register" element={<RegisterPage />} />
+      <Route element={<AuthGuard />}>
+        <Route element={<Shell />}>
+          <Route index element={<Navigate to="/dashboard" replace />} />
+          <Route element={<PageMotion />}>
+            <Route path="dashboard" element={<DashboardPage />} />
+            <Route path="notes" element={<NotesPage />} />
+            <Route path="notes/:noteId" element={<NoteDetailPage />} />
+            <Route path="notes/trash" element={<TrashPage />} />
+            <Route path="wallets" element={<WalletsPage />} />
+            <Route path="wallets/:walletId" element={<WalletDetailPage />} />
+            <Route path="wallets/:walletId/settings" element={<WalletSettingsPage />} />
+            <Route path="notifications" element={<NotificationsPage />} />
+            <Route path="profile" element={<ProfilePage />} />
+          </Route>
+        </Route>
+      </Route>
+      <Route path="*" element={<Navigate to="/" replace />} />
+    </Routes>
+  );
+}

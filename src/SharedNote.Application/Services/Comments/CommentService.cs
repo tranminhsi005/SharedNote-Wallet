@@ -102,18 +102,18 @@ public sealed class CommentService : ICommentService
             await _notificationWriter.NotifyAsync(
                 note.OwnerId,
                 NotificationType.CommentAdded,
-                "New comment",
-                user.Username + " commented on your note.",
-                cancellationToken);
+                "Bình luận mới",
+                user.Username + " đã bình luận trên ghi chú của bạn.",
+                cancellationToken,
+                note.Id,
+                comment.Id);
         }
 
 
         await _unitOfWork.SaveChangesAsync(
             cancellationToken);
 
-        return MapToResponse(
-            comment,
-            user);
+        return MapToResponse(comment, user, true, true);
     }
 
     public async Task<List<CommentResponse>> GetByNoteIdAsync(
@@ -132,6 +132,11 @@ public sealed class CommentService : ICommentService
         var result =
             new List<CommentResponse>();
 
+        var currentUserId = GetCurrentUserId();
+        var access = await _noteAccessService.CheckAsync(
+            noteId,
+            cancellationToken);
+
         foreach (var comment in comments)
         {
             var user =
@@ -147,7 +152,9 @@ public sealed class CommentService : ICommentService
             result.Add(
                 MapToResponse(
                     comment,
-                    user));
+                    user,
+                    comment.UserId == currentUserId || access.IsOwner,
+                    comment.UserId == currentUserId || access.IsOwner));
         }
 
         return result;
@@ -174,9 +181,7 @@ public sealed class CommentService : ICommentService
         var isCommentOwner =
             comment.UserId == currentUserId;
 
-        var canManageOthers =
-            access.IsOwner ||
-            access.Permission == NotePermission.Editor;
+        var canManageOthers = access.IsOwner;
 
         if (!isCommentOwner &&
             !canManageOthers)
@@ -210,9 +215,7 @@ public sealed class CommentService : ICommentService
                 "User was not found.");
         }
 
-        return MapToResponse(
-            comment,
-            user);
+        return MapToResponse(comment, user, true, true);
     }
 
     public async Task DeleteAsync(
@@ -235,9 +238,7 @@ public sealed class CommentService : ICommentService
         var isCommentOwner =
             comment.UserId == currentUserId;
 
-        var canManageOthers =
-            access.IsOwner ||
-            access.Permission == NotePermission.Editor;
+        var canManageOthers = access.IsOwner;
 
         if (!isCommentOwner &&
             !canManageOthers)
@@ -301,7 +302,9 @@ public sealed class CommentService : ICommentService
 
     private static CommentResponse MapToResponse(
         Comment comment,
-        Domain.Entities.User user)
+        Domain.Entities.User user,
+        bool canEdit,
+        bool canDelete)
     {
         return new CommentResponse
         {
@@ -311,6 +314,8 @@ public sealed class CommentService : ICommentService
             Username = user.Username,
             FullName = user.FullName,
             Content = comment.Content,
+            CanEdit = canEdit,
+            CanDelete = canDelete,
             CreatedAt = comment.CreatedAt,
             UpdatedAt = comment.UpdatedAt
         };

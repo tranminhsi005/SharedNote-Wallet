@@ -1,0 +1,872 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TaskWallet — Cuberto Design System</title>
+
+  <!-- Tailwind CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            bg: "#000000",
+            card: "#111111",
+            border: "#222222",
+            muted: "#7e7e7e",
+            accent: "#C6FF3D",
+          },
+          fontFamily: {
+            sans: ['"Plus Jakarta Sans"', "sans-serif"],
+          },
+          keyframes: {
+            slideInRight: {
+              "0%": { opacity: "0", transform: "translateX(40px)" },
+              "100%": { opacity: "1", transform: "translateX(0)" },
+            },
+            slideInLeft: {
+              "0%": { opacity: "0", transform: "translateX(-40px)" },
+              "100%": { opacity: "1", transform: "translateX(0)" },
+            },
+            scaleIn: {
+              "0%": { opacity: "0", transform: "scale(0.95)" },
+              "100%": { opacity: "1", transform: "scale(1)" },
+            },
+          },
+          animation: {
+            slideInRight: "slideInRight 0.6s cubic-bezier(0.34, 1.56, 0.64, 1)",
+            slideInLeft: "slideInLeft 0.6s cubic-bezier(0.34, 1.56, 0.64, 1)",
+            scaleIn: "scaleIn 0.5s cubic-bezier(0.34, 1.56, 0.64, 1)",
+          },
+        },
+      },
+    };
+  </script>
+
+  <!-- Font -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
+    rel="stylesheet"
+  />
+
+  <!-- Vue 3 CDN -->
+  <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+  <!-- GSAP CDN -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/gsap/3.12.5/gsap.min.js"></script>
+
+  <style>
+    /* ---------- RESPONSIVE CUSTOM CURSOR ---------- */
+    @media (hover: hover) and (pointer: fine) {
+      * {
+        cursor: none !important;
+      }
+      #cursor-dot,
+      #cursor-magnifier {
+        display: flex !important;
+      }
+    }
+
+    @media (hover: none) or (pointer: coarse) {
+      #cursor-dot,
+      #cursor-magnifier {
+        display: none !important;
+      }
+    }
+
+    html,
+    body {
+      background: #000000;
+      font-family: "Plus Jakarta Sans", sans-serif;
+      overflow-x: hidden;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    ::-webkit-scrollbar {
+      width: 6px;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #222222;
+      border-radius: 10px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+
+    /* ---------- CUSTOM CURSOR: DOT NHỎ ---------- */
+    #cursor-dot {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 12px;
+      height: 12px;
+      background: #ffffff;
+      border-radius: 50%;
+      pointer-events: none;
+      z-index: 9999;
+      transform: translate(-50%, -50%);
+      transition: opacity 0.3s ease, width 0.2s ease, height 0.2s ease;
+      display: none;
+      box-shadow: 0 0 20px rgba(255, 255, 255, 0.3);
+    }
+
+    /* ---------- CUSTOM CURSOR: MAGNIFYING GLASS 70px ---------- */
+    #cursor-magnifier {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 70px;
+      height: 70px;
+      border-radius: 50%;
+      background: #ffffff;
+      mix-blend-mode: difference;
+      pointer-events: none;
+      z-index: 9998;
+      transform: translate(-50%, -50%) scale(0);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      opacity: 0.15;
+      transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    /* ---------- TÂM CHẤM NHỎ TẠI GIỮA KÍNH LÚP ---------- */
+    #cursor-magnifier::after {
+      content: "";
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: #000000;
+    }
+
+    /* Ẩn dot khi magnifier active */
+    body.cursor-active #cursor-dot {
+      opacity: 0;
+    }
+
+    /* ---------- SELECTION COLOR ---------- */
+    ::selection {
+      background: #c6ff3d;
+      color: #000000;
+    }
+
+    /* ---------- INPUT STYLES ---------- */
+    input[type="text"],
+    input[type="number"],
+    input[type="date"],
+    textarea {
+      background: transparent;
+      transition: all 0.3s ease;
+    }
+    input::placeholder,
+    textarea::placeholder {
+      color: #555;
+    }
+
+    /* ---------- SMOOTH TRANSITIONS ---------- */
+    .sidebar-transition {
+      transition: all 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .main-transition {
+      transition: all 0.5s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    /* ---------- SMOOTH HOVER EFFECTS ---------- */
+    .interactive-hover {
+      transition: all 0.3s ease;
+      position: relative;
+    }
+
+    .interactive-hover:hover {
+      border-color: #ffffff !important;
+      transform: translateY(-2px);
+    }
+
+    .interactive-hover:active {
+      transform: translateY(0px);
+    }
+
+    /* ---------- NAV ITEMS ---------- */
+    .nav-item {
+      position: relative;
+      transition: all 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .nav-item.active {
+      background: #ffffff;
+      color: #000000;
+    }
+    .nav-item.active .nav-dot {
+      background: #000000;
+    }
+
+    /* ---------- STAGGER ANIMATION HELPERS ---------- */
+    .stagger-item {
+      /* GSAP handles animations via JavaScript */
+    }
+
+    /* ---------- TAB CONTENT FADE TRANSITION ---------- */
+    section {
+      /* GSAP handles animations via JavaScript */
+    }
+
+    .content-wrapper {
+      min-height: 100%;
+    }
+
+    /* ---------- BUTTON INTERACTIONS ---------- */
+    button {
+      position: relative;
+      overflow: hidden;
+    }
+
+    button::before {
+      content: "";
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 0;
+      height: 0;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.1);
+      transform: translate(-50%, -50%);
+      transition: width 0.6s, height 0.6s;
+    }
+
+    button:active::before {
+      width: 300px;
+      height: 300px;
+    }
+
+    /* ---------- SMOOTH CARD TRANSITIONS ---------- */
+    .card-item {
+      transition: all 0.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .card-item:hover {
+      border-color: rgba(255, 255, 255, 0.5) !important;
+    }
+  </style>
+</head>
+<body class="bg-bg text-white antialiased">
+  <!-- CUSTOM CURSOR ELEMENTS -->
+  <div id="cursor-dot"></div>
+  <div id="cursor-magnifier"></div>
+
+  <div id="app"></div>
+
+  <script>
+    const { createApp, ref, reactive, computed, onMounted, nextTick, watch } = Vue;
+
+    createApp({
+      template: `
+      <div class="flex h-screen bg-bg">
+        <!-- SIDEBAR -->
+        <aside class="sidebar-transition fixed left-0 top-0 h-full flex flex-col border-r border-border"
+          :style="{ width: isSidebarOpen ? '256px' : '80px' }"
+          :class="isSidebarOpen ? 'px-6' : 'px-4'">
+
+          <!-- LOGO -->
+          <div class="flex items-center gap-3 py-8 px-4 rounded-xl hover:bg-card/50 transition-colors cursor-pointer">
+            <div class="w-10 h-10 rounded-lg bg-accent flex items-center justify-center text-black font-bold shrink-0">
+              T
+            </div>
+            <div v-if="isSidebarOpen" class="min-w-0">
+              <p class="font-bold text-white truncate">TaskWallet</p>
+              <p class="text-xs text-muted truncate">v1.0.0</p>
+            </div>
+          </div>
+
+          <!-- NAV ITEMS -->
+          <nav class="flex-1 mt-8 space-y-2">
+            <button v-for="tab in tabs" :key="tab.id"
+              @click="activeTab = tab.id"
+              class="nav-item interactive-hover w-full flex items-center gap-4 px-4 py-3 rounded-xl text-sm font-medium"
+              :class="activeTab === tab.id ? 'bg-white text-black' : 'text-muted hover:text-white hover:bg-card/50'">
+              <svg class="w-5 h-5 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <path :d="tab.icon" />
+              </svg>
+              <span v-if="isSidebarOpen" class="truncate">{{ tab.label }}</span>
+              <div v-if="activeTab === tab.id" class="nav-dot ml-auto w-2 h-2 rounded-full"></div>
+            </button>
+          </nav>
+
+          <!-- PROFILE CARD -->
+          <div class="border-t border-border py-6 px-4">
+            <div class="flex items-center gap-3">
+              <div class="w-10 h-10 rounded-full bg-accent/10 border border-accent/20 flex items-center justify-center text-sm font-bold text-accent shrink-0">
+                {{ profile.fullName.charAt(0) }}
+              </div>
+              <div v-if="isSidebarOpen" class="min-w-0">
+                <p class="font-semibold text-white text-sm truncate">{{ profile.fullName }}</p>
+                <p class="text-xs text-muted truncate">Developer</p>
+              </div>
+            </div>
+          </div>
+        </aside>
+
+        <!-- MAIN CONTENT -->
+        <main class="main-transition flex-1 overflow-hidden"
+          :style="{ marginLeft: isSidebarOpen ? '256px' : '80px' }">
+
+          <!-- SCROLLABLE CONTENT -->
+          <div class="h-full overflow-y-auto px-8 lg:px-14 py-10">
+
+            <!-- DASHBOARD SECTION -->
+            <section v-if="activeTab === 'dashboard'" class="space-y-10">
+              <header class="space-y-2">
+                <p class="text-muted text-sm stagger-item">Tổng quan hệ thống</p>
+                <h1 class="text-5xl font-extrabold tracking-tight stagger-item">Dashboard</h1>
+              </header>
+
+              <!-- STATS GRID -->
+              <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                <div class="stagger-item card-item interactive-hover bg-card border border-border rounded-2xl p-6 hover:border-white/30">
+                  <p class="text-muted text-xs mb-3 font-medium">Số dư hiện tại</p>
+                  <p class="text-3xl font-bold">{{ fmt(wallet.balance) }}</p>
+                  <p class="text-xs text-muted mt-2">VND</p>
+                </div>
+                <div class="stagger-item card-item interactive-hover bg-card border border-border rounded-2xl p-6 hover:border-accent/50">
+                  <p class="text-muted text-xs mb-3 font-medium">Tổng thu nhập</p>
+                  <p class="text-3xl font-bold text-accent">+{{ fmt(totalIncome) }}</p>
+                  <p class="text-xs text-accent/70 mt-2">Tháng này</p>
+                </div>
+                <div class="stagger-item card-item interactive-hover bg-card border border-border rounded-2xl p-6 hover:border-red-400/50">
+                  <p class="text-muted text-xs mb-3 font-medium">Tổng chi phí</p>
+                  <p class="text-3xl font-bold text-red-400">-{{ fmt(totalExpense) }}</p>
+                  <p class="text-xs text-red-400/70 mt-2">Tháng này</p>
+                </div>
+                <div class="stagger-item card-item interactive-hover bg-card border border-border rounded-2xl p-6 hover:border-white/30">
+                  <p class="text-muted text-xs mb-3 font-medium">Task trễ hạn</p>
+                  <p class="text-3xl font-bold" :class="overdueCount ? 'text-red-400' : 'text-white'">{{ overdueCount }}</p>
+                  <p class="text-xs text-muted mt-2">Cần xử lý</p>
+                </div>
+              </div>
+
+              <!-- RECENT ACTIVITY -->
+              <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+                <!-- TASKS -->
+                <div class="stagger-item card-item bg-card border border-border rounded-2xl p-6">
+                  <div class="flex items-center justify-between mb-6">
+                    <p class="font-semibold text-lg">Công việc ưu tiên</p>
+                    <span class="text-xs bg-accent/10 text-accent px-3 py-1 rounded-full">{{ doneCount }}/{{ tasks.length }}</span>
+                  </div>
+                  <div class="space-y-3">
+                    <div v-for="(t, idx) in tasks.slice(0,4)" :key="t.id" 
+                      class="flex items-center justify-between text-sm p-3 rounded-lg hover:bg-black/30 transition-colors"
+                      :style="{ animationDelay: (idx * 0.05) + 's' }">
+                      <span :class="t.done ? 'line-through text-muted' : 'text-white'" class="truncate pr-4">{{ t.title }}</span>
+                      <span class="text-xs shrink-0" :class="isOverdue(t) ? 'text-red-400 font-medium' : 'text-muted'">{{ t.due || '—' }}</span>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- TRANSACTIONS -->
+                <div class="stagger-item card-item bg-card border border-border rounded-2xl p-6">
+                  <p class="font-semibold text-lg mb-6">Giao dịch gần đây</p>
+                  <div class="space-y-3">
+                    <div v-for="(tx, idx) in walletTx.slice(0,4)" :key="tx.id" 
+                      class="flex items-center justify-between text-sm p-3 rounded-lg hover:bg-black/30 transition-colors"
+                      :style="{ animationDelay: (idx * 0.05) + 's' }">
+                      <div class="flex items-center gap-3 flex-1">
+                        <span class="w-2 h-2 rounded-full shrink-0" :class="tx.type === 'income' ? 'bg-accent' : 'bg-red-400'"></span>
+                        <span class="truncate">{{ tx.content }}</span>
+                      </div>
+                      <span class="font-medium shrink-0 ml-4" :class="tx.type === 'income' ? 'text-accent' : 'text-red-400'">
+                        {{ tx.type === 'income' ? '+' : '-' }}{{ fmt(tx.amount) }}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <!-- TASKS SECTION -->
+            <section v-if="activeTab === 'tasks'" class="space-y-8">
+              <header class="space-y-2">
+                <p class="text-muted text-sm stagger-item">Tiến độ: {{ doneCount }}/{{ tasks.length }} hoàn thành</p>
+                <h1 class="text-5xl font-extrabold tracking-tight stagger-item">Quản lý Công việc</h1>
+              </header>
+
+              <!-- INPUT FORM -->
+              <div class="stagger-item flex flex-col sm:flex-row gap-3">
+                <input v-model="newTaskTitle" @keyup.enter="addTask" 
+                  placeholder="Thêm công việc mới..."
+                  class="interactive-hover flex-1 bg-card border border-border rounded-xl px-4 py-3 text-sm outline-none focus:border-white/40 focus:bg-card/80" />
+                <input v-model="newTaskDue" type="date"
+                  class="interactive-hover bg-card border border-border rounded-xl px-4 py-3 text-sm outline-none focus:border-white/40 text-muted" />
+                <button @click="addTask" class="interactive-hover bg-accent text-black font-semibold rounded-xl px-6 py-3 text-sm hover:shadow-lg hover:shadow-accent/30">
+                  Thêm Task
+                </button>
+              </div>
+
+              <!-- TASK LIST -->
+              <div class="space-y-2">
+                <div v-for="(t, idx) in tasks" :key="t.id"
+                  class="stagger-item task-row interactive-hover flex items-center gap-4 bg-card border border-border rounded-xl px-5 py-4 hover:border-white/30"
+                  :style="{ animationDelay: (idx * 0.03) + 's' }">
+                  <button @click="toggleTask(t)" 
+                    class="interactive-hover w-5 h-5 rounded-full border-2 shrink-0 flex items-center justify-center transition-all duration-300"
+                    :class="t.done ? 'bg-accent border-accent shadow-lg shadow-accent/30' : 'border-muted hover:border-white'">
+                    <svg v-if="t.done" class="w-3 h-3 text-black" viewBox="0 0 20 20" fill="currentColor">
+                      <path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd" />
+                    </svg>
+                  </button>
+                  <div class="flex-1">
+                    <p :class="t.done ? 'line-through text-muted' : 'text-white'">{{ t.title }}</p>
+                  </div>
+                  <span v-if="isOverdue(t)" class="text-xs px-3 py-1 rounded-full bg-red-400/10 text-red-400 font-medium shrink-0">Quá hạn</span>
+                  <span class="text-xs text-muted w-24 text-right shrink-0">{{ t.due || '—' }}</span>
+                  <button @click="removeTask(t.id)" class="interactive-hover text-muted hover:text-red-400 text-xs shrink-0">Xóa</button>
+                </div>
+              </div>
+            </section>
+
+            <!-- WALLET SECTION -->
+            <section v-if="activeTab === 'wallet'" class="space-y-8">
+              <header class="space-y-2">
+                <p class="text-muted text-sm stagger-item">Số dư tài khoản</p>
+                <h1 class="text-5xl font-extrabold tracking-tight stagger-item">{{ fmt(wallet.balance) }}</h1>
+              </header>
+
+              <!-- WALLET CARD -->
+              <div class="stagger-item bg-card border border-border rounded-2xl p-6 space-y-6">
+                <!-- TAB SWITCH -->
+                <div class="flex gap-2 bg-black/40 p-1.5 rounded-xl border border-border w-fit">
+                  <button @click="txType = 'income'" 
+                    class="interactive-hover px-6 py-2.5 rounded-lg text-sm font-bold transition-all duration-300"
+                    :class="txType === 'income' ? 'bg-accent text-black shadow-lg shadow-accent/30' : 'bg-transparent text-muted hover:text-white'">
+                    Thu nhập (+)
+                  </button>
+                  <button @click="txType = 'expense'" 
+                    class="interactive-hover px-6 py-2.5 rounded-lg text-sm font-bold transition-all duration-300"
+                    :class="txType === 'expense' ? 'bg-white text-black shadow-lg shadow-white/20' : 'bg-transparent text-muted hover:text-white'">
+                    Khoản chi (-)
+                  </button>
+                </div>
+
+                <!-- INPUT FORM -->
+                <div class="flex flex-col sm:flex-row gap-3">
+                  <input v-model="txContent" 
+                    :placeholder="txType === 'income' ? 'VD: Dự án Freelance...' : 'VD: VPS, Hosting...'"
+                    class="interactive-hover flex-1 bg-black border border-border rounded-xl px-4 py-3 text-sm outline-none focus:border-white/40" />
+                  <input v-model="txAmount" type="number" placeholder="Số tiền"
+                    class="interactive-hover w-full sm:w-40 bg-black border border-border rounded-xl px-4 py-3 text-sm outline-none focus:border-white/40" />
+                  <button @click="addTx" 
+                    class="interactive-hover font-semibold rounded-xl px-6 py-3 text-sm transition-all duration-300"
+                    :class="txType === 'income' ? 'bg-accent text-black hover:shadow-lg hover:shadow-accent/30' : 'bg-white text-black hover:shadow-lg hover:shadow-white/20'">
+                    Ghi {{ txType === 'income' ? 'Thu' : 'Chi' }}
+                  </button>
+                </div>
+              </div>
+
+              <!-- TRANSACTION LIST -->
+              <div class="space-y-2">
+                <div v-for="(tx, idx) in walletTx" :key="tx.id"
+                  class="stagger-item tx-row interactive-hover flex items-center gap-4 bg-card border border-border rounded-xl px-5 py-4 hover:border-white/30"
+                  :style="{ animationDelay: (idx * 0.03) + 's' }">
+                  <span class="w-2 h-2 rounded-full shrink-0" :class="tx.type === 'income' ? 'bg-accent' : 'bg-red-400'"></span>
+                  <div class="flex-1">
+                    <p class="text-white">{{ tx.content }}</p>
+                    <p class="text-xs text-muted">{{ tx.date }}</p>
+                  </div>
+                  <span class="font-semibold shrink-0" :class="tx.type === 'income' ? 'text-accent' : 'text-red-400'">
+                    {{ tx.type === 'income' ? '+' : '-' }}{{ fmt(tx.amount) }}
+                  </span>
+                </div>
+              </div>
+            </section>
+
+            <!-- PROFILE SECTION -->
+            <section v-if="activeTab === 'profile'" class="space-y-8">
+              <header class="space-y-2">
+                <p class="text-muted text-sm stagger-item">Cài đặt tài khoản</p>
+                <h1 class="text-5xl font-extrabold tracking-tight stagger-item">Hồ sơ cá nhân</h1>
+              </header>
+
+              <div class="stagger-item bg-card border border-border rounded-2xl p-8 max-w-2xl">
+                <!-- PROFILE HEADER -->
+                <div class="flex items-center gap-6 mb-8 pb-8 border-b border-border">
+                  <div class="interactive-hover w-24 h-24 rounded-full bg-accent/10 border border-accent/20 flex items-center justify-center text-3xl font-bold text-accent">
+                    {{ profile.fullName.charAt(0) }}
+                  </div>
+                  <div>
+                    <p class="font-semibold text-2xl">{{ profile.fullName }}</p>
+                    <p class="text-muted">Backend Developer</p>
+                  </div>
+                </div>
+
+                <!-- FORM FIELDS -->
+                <div class="space-y-6">
+                  <div>
+                    <label class="text-xs text-muted mb-2 block font-medium">Họ và tên</label>
+                    <input v-model="profile.fullName" 
+                      class="interactive-hover w-full bg-black border border-border rounded-xl px-4 py-3 text-sm outline-none focus:border-white/40" />
+                  </div>
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-6">
+                    <div>
+                      <label class="text-xs text-muted mb-2 block font-medium">Ngày sinh</label>
+                      <input v-model="profile.dob" type="date" 
+                        class="interactive-hover w-full bg-black border border-border rounded-xl px-4 py-3 text-sm outline-none focus:border-white/40" />
+                    </div>
+                    <div>
+                      <label class="text-xs text-muted mb-2 block font-medium">Số điện thoại</label>
+                      <input v-model="profile.phone" 
+                        class="interactive-hover w-full bg-black border border-border rounded-xl px-4 py-3 text-sm outline-none focus:border-white/40" />
+                    </div>
+                  </div>
+                  <div>
+                    <label class="text-xs text-muted mb-2 block font-medium">Địa chỉ</label>
+                    <input v-model="profile.address" 
+                      class="interactive-hover w-full bg-black border border-border rounded-xl px-4 py-3 text-sm outline-none focus:border-white/40" />
+                  </div>
+                  <button class="interactive-hover w-full bg-accent text-black font-semibold rounded-xl py-3 text-sm hover:shadow-lg hover:shadow-accent/30 transition-all">
+                    Lưu thay đổi
+                  </button>
+                </div>
+              </div>
+            </section>
+
+          </div>
+        </main>
+      </div>
+      `,
+      setup() {
+        const activeTab = ref("dashboard");
+        const isSidebarOpen = ref(true);
+        const txType = ref("income");
+
+        // Watch activeTab for smooth transition
+        watch(activeTab, (newTab, oldTab) => {
+          nextTick(() => {
+            // Find section by matching activeTab
+            const allSections = document.querySelectorAll("main section");
+            let activeSection = null;
+
+            // Determine which section should be visible based on activeTab
+            allSections.forEach((section, idx) => {
+              if (section.offsetParent !== null) { // offsetParent !== null means element is visible
+                activeSection = section;
+              }
+            });
+
+            if (!activeSection) {
+              // Fallback: get the section that's visible (using getComputedStyle)
+              allSections.forEach((section) => {
+                if (getComputedStyle(section).display !== "none") {
+                  activeSection = section;
+                }
+              });
+            }
+
+            if (activeSection) {
+              // Animate section in with slide + fade
+              gsap.fromTo(
+                activeSection,
+                {
+                  opacity: 0,
+                  y: 50,
+                },
+                {
+                  opacity: 1,
+                  y: 0,
+                  duration: 0.8,
+                  ease: "power2.out",
+                }
+              );
+
+              // Animate header
+              const header = activeSection.querySelector("header");
+              if (header) {
+                gsap.fromTo(
+                  header,
+                  {
+                    opacity: 0,
+                    y: 30,
+                  },
+                  {
+                    opacity: 1,
+                    y: 0,
+                    duration: 0.6,
+                    ease: "power2.out",
+                  }
+                );
+              }
+
+              // Animate stagger items with nice stagger delay
+              const staggerItems = activeSection.querySelectorAll(".stagger-item");
+              gsap.fromTo(
+                staggerItems,
+                {
+                  opacity: 0,
+                  x: 50,
+                },
+                {
+                  opacity: 1,
+                  x: 0,
+                  duration: 0.7,
+                  ease: "back.out(1.3)",
+                  stagger: 0.08,
+                  delay: 0.15,
+                }
+              );
+            }
+          });
+        });
+
+        const tabs = [
+          {
+            id: "dashboard",
+            label: "Dashboard",
+            icon: "M4 13h6V4H4v9zm0 7h6v-5H4v5zm10 0h6V11h-6v9zm0-16v5h6V4h-6z",
+          },
+          {
+            id: "tasks",
+            label: "Công việc",
+            icon: "M9 11l3 3L22 4M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11",
+          },
+          {
+            id: "wallet",
+            label: "Ví cá nhân",
+            icon: "M21 12V7H5a2 2 0 010-4h14v4M3 5v14a2 2 0 002 2h16v-5M18 12a2 2 0 100 4 2 2 0 000-4z",
+          },
+          {
+            id: "profile",
+            label: "Hồ sơ",
+            icon: "M12 4a4 4 0 110 8 4 4 0 010-8zM6 20h12a2 2 0 012-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2z",
+          },
+        ];
+
+        const wallet = reactive({
+          balance: 50000000,
+        });
+
+        let taskId = 5;
+        let walletTxId = 5;
+
+        const tasks = reactive([
+          { id: 1, title: "Setup hosting", due: "2024-01-20", done: false },
+          { id: 2, title: "Database migration", due: "2024-01-22", done: false },
+          { id: 3, title: "API documentation", due: "2024-01-18", done: true },
+          { id: 4, title: "Security audit", due: "2024-01-25", done: false },
+        ]);
+
+        const walletTx = reactive([
+          {
+            id: 1,
+            type: "income",
+            content: "Dự án Freelance",
+            amount: 5000000,
+            date: "2024-01-16",
+          },
+          {
+            id: 2,
+            type: "expense",
+            content: "VPS Hosting",
+            amount: 500000,
+            date: "2024-01-15",
+          },
+          {
+            id: 3,
+            type: "income",
+            content: "Tư vấn kỹ thuật",
+            amount: 2000000,
+            date: "2024-01-14",
+          },
+          {
+            id: 4,
+            type: "expense",
+            content: "Xăng xe",
+            amount: 300000,
+            date: "2024-01-13",
+          },
+        ]);
+
+        const profile = reactive({
+          fullName: "Nguyễn Văn A",
+          dob: "1995-05-15",
+          phone: "0901234567",
+          address: "123 Đường ABC, TP. HCM",
+          role: "Backend Developer",
+        });
+
+        const newTaskTitle = ref("");
+        const newTaskDue = ref("");
+        const txContent = ref("");
+        const txAmount = ref("");
+
+        const fmt = (n) => {
+          return new Intl.NumberFormat("vi-VN", {
+            style: "currency",
+            currency: "VND",
+            minimumFractionDigits: 0,
+          }).format(n);
+        };
+
+        const totalIncome = computed(() =>
+          walletTx
+            .filter((tx) => tx.type === "income")
+            .reduce((sum, tx) => sum + tx.amount, 0)
+        );
+
+        const totalExpense = computed(() =>
+          walletTx
+            .filter((tx) => tx.type === "expense")
+            .reduce((sum, tx) => sum + tx.amount, 0)
+        );
+
+        const doneCount = computed(() =>
+          tasks.filter((t) => t.done).length
+        );
+
+        const overdueCount = computed(() =>
+          tasks.filter(
+            (t) =>
+              !t.done && t.due && new Date(t.due) < new Date()
+          ).length
+        );
+
+        const isOverdue = (task) =>
+          !task.done && task.due && new Date(task.due) < new Date();
+
+        const addTask = () => {
+          if (newTaskTitle.value.trim()) {
+            tasks.push({
+              id: ++taskId,
+              title: newTaskTitle.value,
+              due: newTaskDue.value || null,
+              done: false,
+            });
+            newTaskTitle.value = "";
+            newTaskDue.value = "";
+          }
+        };
+
+        const toggleTask = (task) => {
+          task.done = !task.done;
+        };
+
+        const removeTask = (id) => {
+          const idx = tasks.findIndex((t) => t.id === id);
+          if (idx > -1) tasks.splice(idx, 1);
+        };
+
+        const addTx = () => {
+          if (txContent.value.trim() && txAmount.value) {
+            const amount = parseFloat(txAmount.value);
+            walletTx.unshift({
+              id: ++walletTxId,
+              type: txType.value,
+              content: txContent.value,
+              amount: amount,
+              date: new Date().toLocaleDateString("vi-VN"),
+            });
+            if (txType.value === "income") {
+              wallet.balance += amount;
+            } else {
+              wallet.balance -= amount;
+            }
+            txContent.value = "";
+            txAmount.value = "";
+          }
+        };
+
+        onMounted(() => {
+          // Custom cursor magnifying glass 70px
+          const dotEl = document.getElementById("cursor-dot");
+          const magnifierEl = document.getElementById("cursor-magnifier");
+          const body = document.body;
+
+          document.addEventListener("mousemove", (e) => {
+            const x = e.clientX;
+            const y = e.clientY;
+
+            // Update dot position
+            gsap.to(dotEl, {
+              x: x,
+              y: y,
+              duration: 0.1,
+              overwrite: "auto",
+            });
+
+            // Update magnifier position
+            gsap.to(magnifierEl, {
+              x: x,
+              y: y,
+              duration: 0.25,
+              overwrite: "auto",
+            });
+
+            // Check if hovering interactive element
+            const target = e.target;
+            const interactiveEl = target.closest(".interactive-hover");
+
+            if (interactiveEl) {
+              body.classList.add("cursor-active");
+              
+              // Scale magnifier up
+              gsap.to(magnifierEl, {
+                scale: 1,
+                duration: 0.5,
+                ease: "back.out(1.2)",
+                overwrite: "auto",
+              });
+            } else {
+              body.classList.remove("cursor-active");
+              gsap.to(magnifierEl, {
+                scale: 0,
+                duration: 0.4,
+                ease: "power2.out",
+                overwrite: "auto",
+              });
+            }
+          });
+
+          // Hide cursor when mouse leave window
+          document.addEventListener("mouseleave", () => {
+            gsap.to([dotEl, magnifierEl], {
+              opacity: 0,
+              duration: 0.2,
+            });
+          });
+
+          document.addEventListener("mouseenter", () => {
+            gsap.to([dotEl, magnifierEl], {
+              opacity: 1,
+              duration: 0.2,
+            });
+          });
+        });
+
+        return {
+          activeTab,
+          isSidebarOpen,
+          tabs,
+          tasks,
+          wallet,
+          walletTx,
+          profile,
+          newTaskTitle,
+          newTaskDue,
+          txContent,
+          txAmount,
+          txType,
+          fmt,
+          totalIncome,
+          totalExpense,
+          doneCount,
+          overdueCount,
+          isOverdue,
+          addTask,
+          toggleTask,
+          removeTask,
+          addTx,
+        };
+      },
+    }).mount("#app");
+  </script>
+</body>
+</html>

@@ -1,4 +1,5 @@
 ﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -26,7 +27,10 @@ public static class DependencyInjection
 
         services.AddDbContext<AppDbContext>(options =>
         {
-            options.UseNpgsql(connectionString);
+            options
+                .UseNpgsql(connectionString)
+                .ConfigureWarnings(warnings =>
+                    warnings.Ignore(RelationalEventId.PendingModelChangesWarning));
         });
 
         services.Configure<JwtSettings>(
@@ -61,8 +65,15 @@ public static class DependencyInjection
 
         services.AddScoped<IWalletMemberRepository, WalletMemberRepository>();
 
-        services.AddScoped<IWalletCategoryRepository, WalletCategoryRepository>();
+        services.AddScoped<IWalletTransactionRepository, WalletTransactionRepository>();
+
+        services.AddScoped<IWalletTransferRepository, WalletTransferRepository>();
+
+        services.AddScoped<IWalletStatisticsRepository, WalletStatisticsRepository>();
+
+        services.AddScoped<IWalletAuditLogRepository, WalletAuditLogRepository>();
 
         return services;
     }
 }
+

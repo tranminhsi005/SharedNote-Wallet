@@ -1,17 +1,19 @@
-﻿using FluentValidation;
+using FluentValidation;
 using Microsoft.Extensions.DependencyInjection;
-using SharedNote.Application.Services.Auth;
-using SharedNote.Application.Services.Notes;
-using SharedNote.Application.Services.Users;
-using SharedNote.Application.Services.Todos;
 using SharedNote.Application.Authorization;
-using SharedNote.Application.Services.Sharing;
-using SharedNote.Application.Services.Comments;
-using SharedNote.Application.Services.Audit;
-using SharedNote.Application.Services.Notifications;
 using SharedNote.Application.Authorization.Wallets;
+using SharedNote.Application.Interfaces.Repositories;
+using SharedNote.Application.Interfaces.Services;
+using SharedNote.Application.Services.Audit;
+using SharedNote.Application.Services.Auth;
+using SharedNote.Application.Services.Comments;
+using SharedNote.Application.Services.Notes;
+using SharedNote.Application.Services.Notifications;
+using SharedNote.Application.Services.Sharing;
+using SharedNote.Application.Services.Todos;
+using SharedNote.Application.Services.Users;
 using SharedNote.Application.Services.Wallets;
-using SharedNote.Application.Services.WalletCategories;
+using SharedNote.Application.Services.WalletsAuditLogs;
 
 namespace SharedNote.Application.Extensions;
 
@@ -48,7 +50,13 @@ public static class DependencyInjection
 
         services.AddScoped<IWalletMemberService, WalletMemberService>();
 
-        services.AddScoped<IWalletCategoryService, WalletCategoryService>();
+        services.AddScoped<IWalletTransactionService, WalletTransactionService>();
+
+        services.AddScoped<IWalletTransferService, WalletTransferService>();
+
+        services.AddScoped<IWalletStatisticsService, WalletStatisticsService>();
+
+        services.AddScoped<IWalletAuditLogService, WalletAuditLogService>();
 
         return services;
     }

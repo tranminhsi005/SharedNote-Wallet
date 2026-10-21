@@ -1,0 +1,459 @@
+import { useState } from "react";
+import { motion } from "framer-motion";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  ArrowDownRight,
+  ArrowLeftRight,
+  ArrowUpRight,
+  Edit3,
+  Plus,
+  Settings,
+  Wallet as WalletIcon,
+} from "lucide-react";
+import { Link, useNavigate, useParams } from "react-router-dom";
+import { api } from "../../lib/apiClient";
+import type {
+  ApiResponse,
+  Page,
+  Statistics,
+  Transaction,
+  Wallet,
+} from "../../lib/types";
+import { date, money } from "../../lib/format";
+import {
+  Button,
+  Card,
+  Empty,
+  ErrorBox,
+  Loading,
+  PageHeader,
+} from "../../components/ui";
+import { AssetIcon } from "../../components/ui";
+export function WalletsPage() {
+  const q = useQuery({
+    queryKey: ["wallets"],
+    queryFn: async () => {
+      const r = await api.get<Wallet[] | ApiResponse<Wallet[]>>("/wallets");
+      return Array.isArray(r.data) ? r.data : r.data.data;
+    },
+  });
+  const [show, setShow] = useState(false);
+  const [form, setForm] = useState({
+    name: "Ví cá nhân",
+    type: "Personal",
+    currency: "VND",
+    initialBalance: "0",
+    allowNegativeBalance: false,
+    description: "",
+  });
+  const qc = useQueryClient();
+  const create = useMutation({
+    mutationFn: () =>
+      api.post("/wallets", {
+        ...form,
+        initialBalance: Number(form.initialBalance),
+      }),
+    onSuccess: () => {
+      setShow(false);
+      qc.invalidateQueries({ queryKey: ["wallets"] });
+    },
+  });
+  return (
+    <div className="content wallets-v1">
+      <PageHeader
+        eyebrow=""
+        title="Ví cá nhân"
+        action={
+          <Button onClick={() => setShow(true)}>
+            <AssetIcon name="add.png" size={16} /> Tạo ví
+          </Button>
+        }
+      />
+      {q.isLoading ? (
+        <Loading />
+      ) : q.isError ? (
+        <ErrorBox onRetry={() => q.refetch()} />
+      ) : q.data?.length ? (
+        <div
+          className="grid wallets-grid"
+          style={{ gridTemplateColumns: "repeat(auto-fill,minmax(280px,1fr))" }}
+        >
+          {q.data.map((w) => (
+            <Link
+              to={`/wallets/${w.id}`}
+              key={w.id}
+              style={{ textDecoration: "none", color: "#fff" }}
+            >
+              <Card className="interactive">
+                <WalletIcon className="accent" />
+                <p className="muted" style={{ marginBottom: 6 }}>
+                  {w.type} · {w.currency}
+                </p>
+                <h2 className="h2">{w.name}</h2>
+                <p className="stat-value" style={{ marginTop: 22 }}>
+                  {money(w.currentBalance, w.currency)}
+                </p>
+                <small className="muted">Cập nhật {date(w.updatedAt)}</small>
+              </Card>
+            </Link>
+          ))}
+        </div>
+      ) : (
+        <Card>
+          <Empty title="Chưa có ví">
+            Tạo ví đầu tiên để theo dõi tài chính.
+          </Empty>
+        </Card>
+      )}
+      {show && (
+        <div
+          className="overlay"
+          style={{ display: "grid", placeItems: "center" }}
+        >
+          <Card style={{ width: "min(520px,calc(100% - 32px))" }}>
+            <h2 className="h2">Tạo ví mới</h2>
+            <div className="form-grid" style={{ marginTop: 18 }}>
+              <input
+                className="input"
+                placeholder="Tên ví"
+                value={form.name}
+                onChange={(e) => setForm({ ...form, name: e.target.value })}
+              />
+              <div className="two-grid grid">
+                <input
+                  className="input"
+                  placeholder="Loại ví"
+                  value={form.type}
+                  onChange={(e) => setForm({ ...form, type: e.target.value })}
+                />
+                <input
+                  className="input"
+                  placeholder="Tiền tệ"
+                  value={form.currency}
+                  onChange={(e) =>
+                    setForm({ ...form, currency: e.target.value })
+                  }
+                />
+              </div>
+              <input
+                className="input"
+                type="number"
+                placeholder="Số dư ban đầu"
+                value={form.initialBalance}
+                onChange={(e) =>
+                  setForm({ ...form, initialBalance: e.target.value })
+                }
+              />
+              <textarea
+                className="textarea"
+                placeholder="Mô tả ví (không bắt buộc)"
+                value={form.description}
+                onChange={(e) => setForm({ ...form, description: e.target.value })}
+              />
+              <div className="form-actions">
+                <Button variant="ghost" onClick={() => setShow(false)}>
+                  Hủy
+                </Button>
+                <Button onClick={() => create.mutate()}>Tạo ví</Button>
+              </div>
+            </div>
+          </Card>
+        </div>
+      )}
+    </div>
+  );
+}
+export function WalletDetailPage() {
+  const { walletId } = useParams();
+  const navigate = useNavigate();
+  const [type, setType] = useState("1");
+  const [description, setDescription] = useState("");
+  const [amount, setAmount] = useState("");
+  const [toWalletId, setToWalletId] = useState("");
+  const [transferAmount, setTransferAmount] = useState("");
+  const [transferDescription, setTransferDescription] = useState("");
+  const [editOpen, setEditOpen] = useState(false);
+  const [editForm, setEditForm] = useState({ name: "", type: "", currency: "", allowNegativeBalance: false, description: "" });
+  const qc = useQueryClient();
+  const removeWallet = useMutation({
+    mutationFn: () => api.delete(`/wallets/${walletId}`),
+    onSuccess: () => {
+      qc.removeQueries({ queryKey: ["wallets", walletId] });
+      qc.removeQueries({ queryKey: ["stats", walletId] });
+      qc.removeQueries({ queryKey: ["tx", walletId] });
+      qc.removeQueries({ queryKey: ["categories", walletId] });
+      qc.removeQueries({ queryKey: ["members", walletId] });
+      qc.removeQueries({ queryKey: ["transfers", walletId] });
+      qc.removeQueries({ queryKey: ["audit", walletId] });
+      qc.invalidateQueries({ queryKey: ["wallets"], exact: true });
+      navigate("/wallets", { replace: true });
+    },
+  });
+  const isDeleting = removeWallet.isPending;
+  const wallet = useQuery({
+    queryKey: ["wallets", walletId],
+    queryFn: async () => {
+      const r = await api.get<ApiResponse<Wallet>>(`/wallets/${walletId}`);
+      return r.data.data;
+    },
+    enabled: !!walletId && !isDeleting,
+    retry: false,
+  });
+  const wallets = useQuery({
+    queryKey: ["wallets"],
+    queryFn: async () => {
+      const r = await api.get<Wallet[] | ApiResponse<Wallet[]>>("/wallets");
+      return Array.isArray(r.data) ? r.data : r.data.data;
+    },
+  });
+  const stats = useQuery({
+    queryKey: ["stats", walletId],
+    queryFn: async () => {
+      const r = await api.get<Statistics | ApiResponse<Statistics>>(
+        `/wallets/${walletId}/statistics`,
+      );
+      const raw: any = r.data;
+      return raw.data?.currentBalance === undefined ? raw : raw.data;
+    },
+    enabled: !!walletId && !isDeleting,
+    retry: false,
+  });
+  const tx = useQuery({
+    queryKey: ["tx", walletId],
+    queryFn: async () => {
+      const r = await api.get<Page<Transaction>>(
+        `/wallets/${walletId}/transactions`,
+        { params: { page: 1, pageSize: 30 } },
+      );
+      return r.data;
+    },
+    enabled: !!walletId && !isDeleting,
+    retry: false,
+  });
+  const add = useMutation({
+    mutationFn: () =>
+      api.post(`/wallets/${walletId}/transactions`, {
+        type: Number(type),
+        amount: Number(amount),
+        description,
+        transactionDate: new Date().toISOString(),
+      }),
+    onSuccess: async () => {
+      setAmount("");
+      setDescription("");
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ["wallets"] }),
+        qc.invalidateQueries({ queryKey: ["wallets", walletId] }),
+        qc.invalidateQueries({ queryKey: ["stats", walletId] }),
+        qc.invalidateQueries({ queryKey: ["statistics", walletId] }),
+        qc.invalidateQueries({ queryKey: ["tx", walletId] }),
+        qc.invalidateQueries({ queryKey: ["transactions", walletId] }),
+      ]);
+      await Promise.all([
+        wallet.refetch(),
+        stats.refetch(),
+        tx.refetch(),
+      ]);
+    },
+  });
+  const transfer = useMutation({
+    mutationFn: () => api.post("/wallet-transfers", {
+      fromWalletId: walletId,
+      toWalletId,
+      amount: Number(transferAmount),
+      description: transferDescription || null,
+      transferDate: new Date().toISOString(),
+    }),
+    onSuccess: async () => {
+      const destId = toWalletId;
+      setToWalletId(""); setTransferAmount(""); setTransferDescription("");
+      await Promise.all([
+        qc.invalidateQueries({ queryKey: ["wallets"] }),
+        qc.invalidateQueries({ queryKey: ["wallets", walletId] }),
+        destId ? qc.invalidateQueries({ queryKey: ["wallets", destId] }) : Promise.resolve(),
+        qc.invalidateQueries({ queryKey: ["stats", walletId] }),
+        qc.invalidateQueries({ queryKey: ["statistics", walletId] }),
+        destId ? qc.invalidateQueries({ queryKey: ["stats", destId] }) : Promise.resolve(),
+        destId ? qc.invalidateQueries({ queryKey: ["statistics", destId] }) : Promise.resolve(),
+        qc.invalidateQueries({ queryKey: ["tx", walletId] }),
+        qc.invalidateQueries({ queryKey: ["transactions", walletId] }),
+      ]);
+      await Promise.all([
+        wallet.refetch(),
+        stats.refetch(),
+        tx.refetch(),
+      ]);
+    },
+  });
+  const updateWallet = useMutation({
+    mutationFn: () => api.put(`/wallets/${walletId}`, editForm),
+    onSuccess: async () => {
+      setEditOpen(false);
+      await wallet.refetch();
+      qc.invalidateQueries({ queryKey: ["wallets"] });
+    },
+  });
+  if (wallet.isLoading)
+    return (
+      <div className="content">
+        <Loading />
+      </div>
+    );
+  if (wallet.isError || !wallet.data)
+    return (
+      <div className="content">
+        <ErrorBox />
+      </div>
+    );
+  const w = wallet.data;
+  return (
+    <div className="content wallet-detail-v1">
+      <PageHeader
+        eyebrow={`Ví cá nhân / ${w.name} - ${w.currency}`}
+        title={money(w.currentBalance, w.currency)}
+        action={
+          <div style={{ display: "flex", gap: 8 }}>
+            <Link to="/wallets" className="btn btn-ghost">Các ví</Link>
+            {w.canManage && <button className="icon-btn" aria-label="Chỉnh sửa ví" onClick={() => { setEditForm({ name: w.name, type: w.type, currency: w.currency, allowNegativeBalance: w.allowNegativeBalance, description: w.description || "" }); setEditOpen(true); }}><AssetIcon name="edit.png" size={17} /></button>}
+            {w.canManage && <button className="icon-btn" aria-label="Xóa ví" title="Xóa ví" disabled={removeWallet.isPending} onClick={() => { if (window.confirm(`Bạn có chắc muốn xóa ví "${w.name}" không?`)) removeWallet.mutate(); }}><AssetIcon name="delete.png" size={17} /></button>}
+          </div>
+        }
+      />
+      <div className="grid stats-grid" style={{ marginBottom: 16 }}>
+        <Card>
+          <p className="stat-label">Tổng thu</p>
+          <p className="stat-value accent">
+            {money(stats.data?.totalIncome || 0, w.currency)}
+          </p>
+        </Card>
+        <Card>
+          <p className="stat-label">Tổng chi</p>
+          <p className="stat-value danger">
+            {money(stats.data?.totalExpense || 0, w.currency)}
+          </p>
+        </Card>
+        <Card>
+          <p className="stat-label">Biến động ròng</p>
+          <p className="stat-value">
+            {money(stats.data?.netChange || 0, w.currency)}
+          </p>
+        </Card>
+        <Card>
+          <p className="stat-label">Số giao dịch</p>
+          <p className="stat-value">{stats.data?.transactionCount || 0}</p>
+        </Card>
+      </div>
+      <div className="grid two-grid">
+        <Card className="wallet-card-action">
+          <h2 className="h2">Thêm giao dịch</h2>
+          <div className="form-grid" style={{ marginTop: 18 }}>
+            <div className="tx-type-toggle">
+              <button
+                className={`tx-type-btn ${type === "1" ? "active-income" : ""}`}
+                onClick={() => setType("1")}
+              >
+                {type === "1" && (
+                  <motion.span
+                    layoutId="tx-active-pill"
+                    className="tx-pill tx-pill-income"
+                    initial={{ scaleX: 0.96, scaleY: 1 }}
+                    animate={{ scaleX: [0.96, 1.08, 0.97, 1], scaleY: 1 }}
+                    transition={{
+                      layout: { type: "spring", stiffness: 235, damping: 22, mass: 0.82 },
+                      default: { duration: 0.72, times: [0, 0.48, 0.7, 1], ease: [0.22, 0.8, 0.32, 1] },
+                    }}
+                  />
+                )}
+                <span className="tx-btn-label"><ArrowUpRight size={15} /> Thu nhập</span>
+              </button>
+              <button
+                className={`tx-type-btn ${type === "2" ? "active-expense" : ""}`}
+                onClick={() => setType("2")}
+              >
+                {type === "2" && (
+                  <motion.span
+                    layoutId="tx-active-pill"
+                    className="tx-pill tx-pill-expense"
+                    initial={{ scaleX: 0.96, scaleY: 1 }}
+                    animate={{ scaleX: [0.96, 1.08, 0.97, 1], scaleY: 1 }}
+                    transition={{
+                      layout: { type: "spring", stiffness: 235, damping: 22, mass: 0.82 },
+                      default: { duration: 0.72, times: [0, 0.48, 0.7, 1], ease: [0.22, 0.8, 0.32, 1] },
+                    }}
+                  />
+                )}
+                <span className="tx-btn-label"><ArrowDownRight size={15} /> Chi phí</span>
+              </button>
+            </div>
+            <input
+              className="input"
+              placeholder="Nội dung giao dịch"
+              value={description}
+              onChange={(e) => setDescription(e.target.value)}
+            />
+            {add.error && <div className="inline-error">Số dư hiện tại không đủ để tạo khoản chi này.</div>}
+            <input
+              className="input"
+              type="number"
+              placeholder="Số tiền"
+              value={amount}
+              onChange={(e) => setAmount(e.target.value)}
+            />
+            <Button
+              disabled={!amount || !description || add.isPending}
+              onClick={() => add.mutate()}
+            >
+              <AssetIcon name="add.png" size={16} /> Lưu giao dịch
+            </Button>
+          </div>
+        </Card>
+        <Card className="wallet-card-tx-history" style={{ display: "flex", flexDirection: "column" }}>
+          <div style={{ display: "flex", justifyContent: "space-between" }}>
+            <h2 className="h2">Lịch sử giao dịch</h2>
+            <Link to={`/wallets/${walletId}/settings`} className="icon-btn" aria-label="Quản lý ví"><Settings size={18} /></Link>
+          </div>
+          {tx.isLoading ? (
+            <Loading />
+          ) : tx.data?.items.length ? (
+            <div className="list transaction-list" style={{ marginTop: 14, overflowY: "auto", flex: 1, minHeight: 0 }}>
+              {tx.data.items.map((t) => (
+                <div className="list-row" key={t.id}>
+                  <span className={`dot ${t.type === 2 ? "danger" : ""}`} />
+                  <div className="grow">
+                    <strong>{t.description || "Giao dịch"}</strong>
+                    <small className="muted" style={{ display: "block" }}>
+                      {date(t.transactionDate)} · {t.createdByName || "Không xác định"}
+                    </small>
+                  </div>
+                  <strong className={t.type === 1 ? "accent" : "danger"}>
+                    {t.type === 1 ? "+" : "-"}
+                    {money(t.amount, w.currency)}
+                  </strong>
+                </div>
+              ))}
+            </div>
+          ) : (
+            <Empty title="Chưa có giao dịch" />
+          )}
+        </Card>
+      </div>
+      <Card style={{ marginTop: 16 }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+          <div><h2 className="h2"><ArrowLeftRight size={17} /> Chuyển tiền giữa các ví</h2><p className="muted" style={{ fontSize: 13 }}>Chỉ chuyển giữa các ví cùng loại tiền tệ.</p></div>
+        </div>
+        {transfer.error && <div className="inline-error" style={{ marginTop: 14 }}>Số dư ví nguồn không đủ để chuyển số tiền này.</div>}
+        <div className="form-grid transfer-grid" style={{ marginTop: 16 }}>
+          <select className="select" value={toWalletId} onChange={e => setToWalletId(e.target.value)}>
+            <option value="">Ví đích</option>
+            {wallets.data?.filter(x => x.id !== walletId && x.currency === w.currency).map(x => <option value={x.id} key={x.id}>{x.name} · {x.currency}</option>)}
+          </select>
+          <input className="input" type="number" min="0.01" placeholder={`Số tiền (${w.currency})`} value={transferAmount} onChange={e => setTransferAmount(e.target.value)} />
+          <input className="input" placeholder="Mô tả (không bắt buộc)" value={transferDescription} onChange={e => setTransferDescription(e.target.value)} />
+          <Button disabled={!toWalletId || !transferAmount || Number(transferAmount) <= 0 || transfer.isPending} onClick={() => transfer.mutate()}>{transfer.isPending ? "Đang chuyển..." : "Chuyển tiền"}</Button>
+        </div>
+        {wallets.data && wallets.data.filter(x => x.id !== walletId && x.currency === w.currency).length === 0 && <small className="muted" style={{ display: "block", marginTop: 12 }}>Bạn cần có một ví khác cùng {w.currency} để thực hiện chuyển tiền.</small>}
+      </Card>
+      {editOpen && <div className="overlay" style={{ display: "grid", placeItems: "center" }}><Card style={{ width: "min(560px,calc(100% - 32px))" }}><h2 className="h2">Chỉnh sửa ví</h2><div className="form-grid" style={{ marginTop: 18 }}><label><span className="label">Tên ví</span><input className="input" value={editForm.name} onChange={e => setEditForm({ ...editForm, name: e.target.value })} /></label><label><span className="label">Loại ví</span><input className="input" value={editForm.type} onChange={e => setEditForm({ ...editForm, type: e.target.value })} /></label><label><span className="label">Tiền tệ</span><input className="input" value={editForm.currency} onChange={e => setEditForm({ ...editForm, currency: e.target.value })} /></label><label><span className="label">Mô tả</span><textarea className="textarea" value={editForm.description} onChange={e => setEditForm({ ...editForm, description: e.target.value })} /></label><label style={{ display: "flex", gap: 10, alignItems: "center" }}><input type="checkbox" checked={editForm.allowNegativeBalance} onChange={e => setEditForm({ ...editForm, allowNegativeBalance: e.target.checked })} /> Cho phép số dư âm</label><div className="form-actions"><Button variant="ghost" onClick={() => setEditOpen(false)}>Hủy</Button><Button disabled={updateWallet.isPending || !editForm.name.trim() || !editForm.type.trim() || !editForm.currency.trim()} onClick={() => updateWallet.mutate()}>{updateWallet.isPending ? "Đang lưu..." : "Lưu thay đổi"}</Button></div></div></Card></div>}
+    </div>
+  );
+}

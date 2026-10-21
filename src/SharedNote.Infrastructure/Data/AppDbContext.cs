@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using SharedNote.Domain.Entities;
 
 namespace SharedNote.Infrastructure.Data;
@@ -33,9 +33,11 @@ public class AppDbContext : DbContext
 
     public DbSet<WalletMember> WalletMembers => Set<WalletMember>();
 
-    public DbSet<WalletCategory> WalletCategories => Set<WalletCategory>();
-
     public DbSet<WalletTransaction> WalletTransactions => Set<WalletTransaction>();
+
+    public DbSet<WalletTransfer> WalletTransfers { get; set; }
+
+    public DbSet<WalletAuditLog> WalletAuditLogs { get; set; }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

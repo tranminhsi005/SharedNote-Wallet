@@ -94,9 +94,10 @@ public sealed class SharingService : ISharingService
         await _notificationWriter.NotifyAsync(
             target.Id,
             NotificationType.NoteShared,
-            "Note shared with you",
-            "Someone shared a note with you.",
-            cancellationToken);
+            "Ghi chú được chia sẻ",
+            "Một người dùng đã chia sẻ ghi chú với bạn.",
+            cancellationToken,
+            noteId);
 
         await _unitOfWork.SaveChangesAsync(
             cancellationToken);
@@ -170,8 +171,8 @@ public sealed class SharingService : ISharingService
         await _notificationWriter.NotifyAsync(
             userId,
             NotificationType.PermissionChanged,
-            "Note permission changed",
-            "Your permission for a shared note has been changed.",
+            "Quyền ghi chú đã thay đổi",
+            "Quyền truy cập ghi chú được chia sẻ của bạn đã thay đổi.",
             cancellationToken);
 
         await _unitOfWork.SaveChangesAsync(
@@ -216,8 +217,8 @@ public sealed class SharingService : ISharingService
         await _notificationWriter.NotifyAsync(
             userId,
             NotificationType.ShareRevoked,
-            "Note access revoked",
-            "Your access to a shared note has been revoked.",
+            "Đã thu hồi quyền truy cập",
+            "Quyền truy cập ghi chú được chia sẻ của bạn đã bị thu hồi.",
             cancellationToken);
 
         _noteShareRepository.Remove(
