@@ -1,6 +1,7 @@
-using System.Text;
+﻿using System.Text;
 
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
 
@@ -11,9 +12,65 @@ using SharedNote.Application.Extensions;
 using SharedNote.Application.Interfaces;
 
 using SharedNote.Infrastructure.Authentication;
+using SharedNote.Infrastructure.Data;
 using SharedNote.Infrastructure.Extensions;
 
 var builder = WebApplication.CreateBuilder(args);
+
+const string FrontendCorsPolicy = "FrontendCors";
+
+// =====================================================
+// 1. CORS
+// =====================================================
+
+var allowedOrigins = new List<string>();
+
+// Chỉ cho phép các địa chỉ local trong Development.
+if (builder.Environment.IsDevelopment())
+{
+    allowedOrigins.Add("http://localhost:5173");
+    allowedOrigins.Add("https://localhost:5173");
+    allowedOrigins.Add("http://127.0.0.1:5173");
+    allowedOrigins.Add("https://127.0.0.1:5173");
+}
+
+// Domain frontend production được cấu hình bằng:
+// Frontend__Origin trên Render.
+var frontendOrigin =
+    builder.Configuration["Frontend:Origin"];
+
+if (!string.IsNullOrWhiteSpace(frontendOrigin))
+{
+    allowedOrigins.Add(
+        frontendOrigin.Trim().TrimEnd('/'));
+}
+
+// Loại bỏ origin trùng nhau.
+allowedOrigins = allowedOrigins
+    .Distinct(StringComparer.OrdinalIgnoreCase)
+    .ToList();
+
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy(
+        FrontendCorsPolicy,
+        policy =>
+        {
+            if (allowedOrigins.Count > 0)
+            {
+                policy.WithOrigins(
+                    allowedOrigins.ToArray());
+            }
+
+            policy
+                .AllowAnyHeader()
+                .AllowAnyMethod();
+        });
+});
+
+// =====================================================
+// 2. Controllers và Validation
+// =====================================================
 
 builder.Services.AddControllers(options =>
 {
@@ -22,9 +79,18 @@ builder.Services.AddControllers(options =>
 
 builder.Services.AddScoped<ValidationFilter>();
 
+// =====================================================
+// 3. Exception Handling
+// =====================================================
+
 builder.Services.AddProblemDetails();
 
-builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
+builder.Services.AddExceptionHandler<
+    GlobalExceptionHandler>();
+
+// =====================================================
+// 4. Swagger / OpenAPI
+// =====================================================
 
 builder.Services.AddEndpointsApiExplorer();
 
@@ -59,18 +125,21 @@ builder.Services.AddSwaggerGen(options =>
             {
                 new OpenApiSecurityScheme
                 {
-                    Reference =
-                        new OpenApiReference
-                        {
-                            Type =
-                                ReferenceType.SecurityScheme,
-                            Id = "Bearer"
-                        }
+                    Reference = new OpenApiReference
+                    {
+                        Type =
+                            ReferenceType.SecurityScheme,
+                        Id = "Bearer"
+                    }
                 },
                 Array.Empty<string>()
             }
         });
 });
+
+// =====================================================
+// 5. Application và Infrastructure
+// =====================================================
 
 builder.Services.AddApplication();
 
@@ -82,6 +151,10 @@ builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<
     ICurrentUserService,
     CurrentUserService>();
+
+// =====================================================
+// 6. JWT Configuration
+// =====================================================
 
 var jwtSettings =
     builder.Configuration
@@ -116,26 +189,18 @@ if (string.IsNullOrWhiteSpace(jwtSettings.Audience))
 
 const string signingKeyId = "SharedNote-HS256-V1";
 
-var jwtKey =
-    new SymmetricSecurityKey(
-        Encoding.UTF8.GetBytes(
-            jwtSettings.SecretKey))
-    {
-        KeyId = signingKeyId
-    };
+var jwtKey = new SymmetricSecurityKey(
+    Encoding.UTF8.GetBytes(
+        jwtSettings.SecretKey))
+{
+    KeyId = signingKeyId
+};
 
-Console.WriteLine(
-    $"JWT VALIDATION KEY HASH: {Convert.ToHexString(
-        System.Security.Cryptography.SHA256.HashData(
-            Encoding.UTF8.GetBytes(
-                jwtSettings.SecretKey)))}");
+// Không ghi JWT secret, hash của secret hoặc token ra console.
 
-Console.WriteLine(
-    $"JWT ISSUER: {jwtSettings.Issuer}");
-
-Console.WriteLine(
-    $"JWT AUDIENCE: {jwtSettings.Audience}");
-
+// =====================================================
+// 7. Authentication
+// =====================================================
 
 builder.Services
     .AddAuthentication(options =>
@@ -183,31 +248,28 @@ builder.Services
         {
             OnAuthenticationFailed = context =>
             {
-                Console.WriteLine(
-                    "========== JWT AUTH FAILED ==========");
+                var logger = context.HttpContext
+                    .RequestServices
+                    .GetRequiredService<ILoggerFactory>()
+                    .CreateLogger("SharedNote.Jwt");
 
-                Console.WriteLine(
-                    $"Exception: {context.Exception.GetType().FullName}");
-
-                Console.WriteLine(
-                    $"Message: {context.Exception.Message}");
-
-                Console.WriteLine(
-                    "======================================");
+                // Chỉ ghi loại lỗi, không ghi token.
+                logger.LogWarning(
+                    "JWT authentication failed. Error type: {ErrorType}",
+                    context.Exception.GetType().Name);
 
                 return Task.CompletedTask;
             },
 
             OnTokenValidated = context =>
             {
-                Console.WriteLine(
-                    "========== JWT TOKEN VALIDATED ==========");
+                var logger = context.HttpContext
+                    .RequestServices
+                    .GetRequiredService<ILoggerFactory>()
+                    .CreateLogger("SharedNote.Jwt");
 
-                Console.WriteLine(
-                    $"User: {context.Principal?.Identity?.Name}");
-
-                Console.WriteLine(
-                    "=========================================");
+                logger.LogDebug(
+                    "JWT token validated successfully.");
 
                 return Task.CompletedTask;
             }
@@ -216,9 +278,48 @@ builder.Services
 
 builder.Services.AddAuthorization();
 
+// =====================================================
+// 8. Build Application
+// =====================================================
+
 var app = builder.Build();
 
+// =====================================================
+// 9. Database Migration
+// =====================================================
+
+// Chỉ chạy tự động khi được bật rõ ràng bằng cấu hình.
+// Mặc định tắt để tránh ứng dụng production tự sửa schema
+// mỗi lần khởi động.
+
+var applyMigrationsOnStartup =
+    builder.Configuration.GetValue<bool>(
+        "Database:ApplyMigrationsOnStartup");
+
+if (applyMigrationsOnStartup)
+{
+    await using var migrationScope =
+        app.Services.CreateAsyncScope();
+
+    var db = migrationScope.ServiceProvider
+        .GetRequiredService<AppDbContext>();
+
+    await db.Database.MigrateAsync();
+}
+
+// =====================================================
+// 10. Exception Handler
+// =====================================================
+
 app.UseExceptionHandler();
+
+// =====================================================
+// 11. Swagger
+// =====================================================
+
+// Swagger chỉ bật trong Development.
+// Có thể kiểm thử production qua endpoint health
+// hoặc công cụ API riêng.
 
 if (app.Environment.IsDevelopment())
 {
@@ -232,13 +333,66 @@ if (app.Environment.IsDevelopment())
 
         options.RoutePrefix = "swagger";
     });
+
+    // Render kết thúc HTTPS tại reverse proxy.
+    // Chỉ dùng HTTPS redirection của ứng dụng local.
+    app.UseHttpsRedirection();
 }
 
-app.UseHttpsRedirection();
+// =====================================================
+// 12. CORS, Authentication và Authorization
+// =====================================================
+
+app.UseCors(FrontendCorsPolicy);
 
 app.UseAuthentication();
 
 app.UseAuthorization();
+
+// =====================================================
+// 13. Health Check
+// =====================================================
+
+// Kiểm tra ứng dụng đã chạy hay chưa.
+// Render sẽ dùng endpoint này để Health Check.
+app.MapGet("/health", () =>
+    Results.Ok(new { status = "healthy" }))
+    .AllowAnonymous();
+
+// Kiểm tra riêng kết nối database.
+app.MapGet("/ready", async Task<IResult> (
+    AppDbContext db,
+    CancellationToken cancellationToken) =>
+{
+    try
+    {
+        bool connected = await db.Database.CanConnectAsync(
+            cancellationToken);
+
+        if (connected)
+        {
+            return Results.Ok(new
+            {
+                status = "ready",
+                database = "connected"
+            });
+        }
+
+        return Results.Problem(
+            statusCode: StatusCodes.Status503ServiceUnavailable,
+            title: "Database unavailable");
+    }
+    catch
+    {
+        return Results.Problem(
+            statusCode: StatusCodes.Status503ServiceUnavailable,
+            title: "Database unavailable");
+    }
+}).AllowAnonymous();
+
+// =====================================================
+// 14. Map API Controllers
+// =====================================================
 
 app.MapControllers();
 
