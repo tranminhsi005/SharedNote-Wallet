@@ -1,8 +1,8 @@
-import { FormEvent, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { useQueryClient } from "@tanstack/react-query";
-import { LogIn, UserPlus } from "lucide-react";
+import { CheckCircle, LogIn, UserPlus } from "lucide-react";
 import { api } from "../../lib/apiClient";
 import { authStorage } from "../../lib/authStorage";
 import type { ApiResponse, AuthResponse } from "../../lib/types";
@@ -74,18 +74,43 @@ const slideTransition = {
 };
 
 /* ─── Login form ─────────────────────────────────────────── */
-function LoginForm({ onSwitch }: { onSwitch: () => void }) {
-  const [form, setForm] = useState({ usernameOrEmail: "", password: "" });
+function LoginForm({
+  onSwitch,
+  initialUsername = "",
+  successNotice = "",
+}: {
+  onSwitch: () => void;
+  initialUsername?: string;
+  successNotice?: string;
+}) {
+  const [form, setForm] = useState({
+    usernameOrEmail: initialUsername,
+    password: "",
+  });
   const [error, setError] = useState("");
+  const [success, setSuccess] = useState(successNotice);
   const [busy, setBusy] = useState(false);
   const nav = useNavigate();
   const loc = useLocation();
   const queryClient = useQueryClient();
 
+  useEffect(() => {
+    if (initialUsername) {
+      setForm((prev) => ({ ...prev, usernameOrEmail: initialUsername }));
+    }
+  }, [initialUsername]);
+
+  useEffect(() => {
+    if (successNotice) {
+      setSuccess(successNotice);
+    }
+  }, [successNotice]);
+
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     setBusy(true);
     setError("");
+    setSuccess("");
     try {
       const r = await api.post<ApiResponse<AuthResponse>>("/auth/login", form);
       queryClient.clear();
@@ -100,6 +125,12 @@ function LoginForm({ onSwitch }: { onSwitch: () => void }) {
 
   return (
     <form className="auth-form form-grid" onSubmit={submit} autoComplete="on">
+      {success && (
+        <div className="success-message">
+          <CheckCircle size={16} style={{ flexShrink: 0 }} />
+          <span>{success}</span>
+        </div>
+      )}
       <label>
         <span className="label">Username hoặc email</span>
         <input
@@ -140,18 +171,34 @@ function LoginForm({ onSwitch }: { onSwitch: () => void }) {
 }
 
 /* ─── Register form ──────────────────────────────────────── */
-function RegisterForm({ onSwitch }: { onSwitch: () => void }) {
+function RegisterForm({
+  onSwitch,
+  onSuccess,
+}: {
+  onSwitch: () => void;
+  onSuccess?: (username: string) => void;
+}) {
   const [form, setForm] = useState({ username: "", email: "", password: "" });
   const [error, setError] = useState("");
+  const [success, setSuccess] = useState("");
   const [busy, setBusy] = useState(false);
-  const nav = useNavigate();
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     setBusy(true);
+    setError("");
+    setSuccess("");
     try {
       await api.post("/auth/register", form);
-      nav("/login");
+      const registeredUser = form.username;
+      setSuccess("Đăng ký tài khoản thành công! Đang chuyển sang đăng nhập...");
+      setTimeout(() => {
+        if (onSuccess) {
+          onSuccess(registeredUser);
+        } else {
+          onSwitch();
+        }
+      }, 1200);
     } catch (e: any) {
       setError(e.response?.data?.detail || "Đăng ký thất bại.");
     } finally {
@@ -161,6 +208,12 @@ function RegisterForm({ onSwitch }: { onSwitch: () => void }) {
 
   return (
     <form className="auth-form form-grid" onSubmit={submit}>
+      {success && (
+        <div className="success-message">
+          <CheckCircle size={16} style={{ flexShrink: 0 }} />
+          <span>{success}</span>
+        </div>
+      )}
       <label>
         <span className="label">Username</span>
         <input
@@ -195,8 +248,8 @@ function RegisterForm({ onSwitch }: { onSwitch: () => void }) {
         />
       </label>
       {error && <div className="error">{error}</div>}
-      <Button disabled={busy} style={{ marginTop: 4 }}>
-        {busy ? "Đang tạo..." : "Tạo tài khoản"}
+      <Button disabled={busy || !!success} style={{ marginTop: 4 }}>
+        {busy ? "Đang tạo..." : success ? "Đã đăng ký thành công" : "Tạo tài khoản"}
       </Button>
       <p className="muted" style={{ textAlign: "center", fontSize: 13, margin: 0 }}>
         Đã có tài khoản?{" "}
@@ -212,10 +265,18 @@ function RegisterForm({ onSwitch }: { onSwitch: () => void }) {
 function AuthPage({ initial }: { initial: "login" | "register" }) {
   const [tab, setTab] = useState<"login" | "register">(initial);
   const [dir, setDir] = useState(0);
+  const [registeredUsername, setRegisteredUsername] = useState("");
+  const [successNotice, setSuccessNotice] = useState("");
 
   const handleSwitch = (next: "login" | "register") => {
     setDir(next === "register" ? 1 : -1);
     setTab(next);
+  };
+
+  const handleRegisterSuccess = (username: string) => {
+    setRegisteredUsername(username);
+    setSuccessNotice("Đăng ký tài khoản thành công! Vui lòng đăng nhập để bắt đầu.");
+    handleSwitch("login");
   };
 
   return (
@@ -275,9 +336,22 @@ function AuthPage({ initial }: { initial: "login" | "register" }) {
                   : "Ghi chú, công việc và tài chính — mọi thứ một nơi."}
               </p>
               {tab === "login" ? (
-                <LoginForm onSwitch={() => handleSwitch("register")} />
+                <LoginForm
+                  onSwitch={() => {
+                    setSuccessNotice("");
+                    handleSwitch("register");
+                  }}
+                  initialUsername={registeredUsername}
+                  successNotice={successNotice}
+                />
               ) : (
-                <RegisterForm onSwitch={() => handleSwitch("login")} />
+                <RegisterForm
+                  onSwitch={() => {
+                    setSuccessNotice("");
+                    handleSwitch("login");
+                  }}
+                  onSuccess={handleRegisterSuccess}
+                />
               )}
             </motion.div>
           </AnimatePresence>

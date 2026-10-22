@@ -670,6 +670,19 @@ button:disabled {
   padding: 14px;
   font-size: 13px;
 }
+.success-message {
+  border: 1px solid rgba(52, 211, 153, 0.4);
+  background: rgba(16, 185, 129, 0.14);
+  color: #6ee7b7;
+  border-radius: 12px;
+  padding: 12px 14px;
+  font-size: 13px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  line-height: 1.4;
+  animation: popup-in .3s cubic-bezier(.16, 1, .3, 1) both;
+}
 .mobile-toggle {
   display: none;
 }
