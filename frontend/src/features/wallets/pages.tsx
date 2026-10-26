@@ -86,7 +86,7 @@ export function WalletsPage() {
             >
               <Card className="interactive">
                 <WalletIcon className="accent" />
-                <span className="badge" style={{ marginTop: 10, display: "inline-flex" }}>{w.role === 1 ? "Ví của tôi" : "Được chia sẻ"}</span>
+                <span className="badge" style={{ marginTop: 10, display: "inline-flex" }}>{w.canManage ? "Ví của tôi" : "Được chia sẻ"}</span>
                 <p className="muted" style={{ marginBottom: 6 }}>
                   {w.type} · {w.currency}
                 </p>
