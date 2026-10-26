@@ -121,8 +121,22 @@ public sealed class WalletService : IWalletService
                 continue;
             }
 
+            var role = wallet.OwnerId == userId
+                ? WalletMemberRole.Owner
+                : (await _memberRepository.GetAsync(
+                    wallet.Id,
+                    userId,
+                    cancellationToken))?.Role;
+
+            // GetAccessibleAsync already filters this, but keep the guard here
+            // so a stale/inactive member row can never be shown as an owner.
+            if (!role.HasValue)
+            {
+                continue;
+            }
+
             result.Add(
-                MapToResponse(wallet));
+                MapToResponse(wallet, role.Value));
         }
 
         return result;
