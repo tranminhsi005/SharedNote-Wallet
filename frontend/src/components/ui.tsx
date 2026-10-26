@@ -1,5 +1,7 @@
 import type { ReactNode } from "react";
 import { LoaderCircle, RefreshCcw } from "lucide-react";
+import { motion } from "framer-motion";
+import type { HTMLMotionProps } from "framer-motion";
 
 export const AssetIcon = ({
   name,
@@ -25,10 +27,16 @@ export const Button = ({
 }: {
   children: ReactNode;
   variant?: "primary" | "secondary" | "ghost" | "danger";
-} & React.ButtonHTMLAttributes<HTMLButtonElement>) => (
-  <button className={`btn btn-${variant}`} {...p}>
+} & HTMLMotionProps<"button">) => (
+  <motion.button
+    className={`btn btn-${variant}`}
+    whileHover={{ y: -1, scale: 1.015 }}
+    whileTap={{ scale: 0.965, y: 1 }}
+    transition={{ type: "spring", stiffness: 520, damping: 28, mass: 0.55 }}
+    {...p}
+  >
     {children}
-  </button>
+  </motion.button>
 );
 export const Card = ({
   children,
@@ -37,10 +45,16 @@ export const Card = ({
 }: {
   children: ReactNode;
   className?: string;
-} & React.HTMLAttributes<HTMLDivElement>) => (
-  <div className={`card ${className}`} {...p}>
+} & HTMLMotionProps<"div">) => (
+  <motion.div
+    className={`card animate-surface ${className}`}
+    initial={{ opacity: 0, y: 10 }}
+    animate={{ opacity: 1, y: 0 }}
+    transition={{ duration: 0.38, ease: [0.16, 1, 0.3, 1] }}
+    {...p}
+  >
     {children}
-  </div>
+  </motion.div>
 );
 export const Loading = () => (
   <div className="skeleton-screen" role="status" aria-label="Đang tải dữ liệu">
