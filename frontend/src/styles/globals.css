@@ -621,6 +621,7 @@ button:disabled {
     border 0.25s,
     background 0.25s;
 }
+.select { position: relative; z-index: 2; pointer-events: auto; appearance: auto; }
 .input:focus,
 .select:focus,
 .textarea:focus {
@@ -1161,10 +1162,14 @@ button:disabled {
     border-radius: 999px;
   }
   .nav-link svg {
-    width: 16px;
-    height: 16px;
+    width: 23px;
+    height: 23px;
   }
   .nav-label { display: none; }
+  .nav-link.active .nav-label { display: inline; font-size: 11px; }
+  .bottom-nav-compact .nav-link.active .nav-label { display: none; }
+  .bottom-nav-compact { height: 56px; padding: 4px 8px; }
+  .bottom-nav-compact .nav-link svg { width: 25px; height: 25px; }
   .nav-notification-badge { position: absolute; top: 3px; right: 8px; min-width: 17px; height: 17px; font-size: 9px; }
   .main { padding-bottom: 84px; }
   .share-input-row { display: grid !important; grid-template-columns: minmax(0, 1fr) 112px !important; }

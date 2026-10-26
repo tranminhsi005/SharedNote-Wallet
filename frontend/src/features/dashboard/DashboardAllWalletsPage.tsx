@@ -99,7 +99,7 @@ export function DashboardAllWalletsPage() {
             <Select
               value={activeWallet?.id || ''}
               onChange={(e) => setSelectedWalletId(e.target.value)}
-              className="select"
+              className="dashboard-wallet-select"
               style={{
                 width: 'auto',
                 maxWidth: '60%',
@@ -112,7 +112,6 @@ export function DashboardAllWalletsPage() {
                 cursor: 'pointer',
                 outline: 'none',
               }}
-              onClick={(e) => e.stopPropagation()}
               aria-label="Chọn ví"
             >
               {wallets.data.map((w) => (

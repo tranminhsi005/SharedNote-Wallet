@@ -62,6 +62,7 @@ function PageMotion() {
 function Shell() {
   const [collapsed, setCollapsed] = useState(false);
   const [mobile, setMobile] = useState(false);
+  const [compactBottomNav, setCompactBottomNav] = useState(false);
   const loc = useLocation();
   const navg = useNavigate();
   const queryClient = useQueryClient();
@@ -93,6 +94,12 @@ function Shell() {
     navg("/login");
   };
   useEffect(() => setMobile(false), [loc.pathname]);
+  useEffect(() => {
+    const onScroll = () => setCompactBottomNav(window.scrollY > 28);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
   return (
     <div className="app">
       <button
@@ -104,7 +111,7 @@ function Shell() {
       </button>
       {mobile && <div className="overlay" onClick={() => setMobile(false)} />}
       <aside
-        className={`sidebar ${collapsed ? "collapsed" : ""} ${mobile ? "mobile-open" : ""}`}
+        className={`sidebar ${collapsed ? "collapsed" : ""} ${mobile ? "mobile-open" : ""} ${compactBottomNav ? "bottom-nav-compact" : ""}`}
       >
         <Link className="sidebar-brand" to="/dashboard">
           <span className="brand-mark">S</span>
