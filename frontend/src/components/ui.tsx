@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { LoaderCircle, RefreshCcw } from "lucide-react";
 import { motion } from "framer-motion";
 import type { HTMLMotionProps } from "framer-motion";
@@ -52,21 +52,54 @@ export const AssetIcon = ({
 export const Button = ({
   children,
   variant = "primary",
+  onPointerDown,
   ...p
 }: {
   children: ReactNode;
   variant?: "primary" | "secondary" | "ghost" | "danger";
-} & HTMLMotionProps<"button">) => (
-  <motion.button
-    className={`btn btn-${variant}`}
-    whileHover={{ y: -1, scale: 1.015 }}
-    whileTap={{ scale: 0.965, y: 1 }}
-    transition={{ type: "spring", stiffness: 520, damping: 28, mass: 0.55 }}
-    {...p}
-  >
-    {children}
-  </motion.button>
+} & HTMLMotionProps<"button">) => {
+  const [ripple, setRipple] = useState(0);
+  return (
+    <motion.button
+      className={`btn btn-${variant} ripple-button`}
+      whileHover={{ y: -1, scale: 1.015 }}
+      whileTap={{ scale: 0.965, y: 1 }}
+      transition={{ type: "spring", stiffness: 520, damping: 28, mass: 0.55 }}
+      onPointerDown={(event) => {
+        setRipple(Date.now());
+        onPointerDown?.(event);
+      }}
+      {...p}
+    >
+      {ripple > 0 && <span key={ripple} className="ripple-wave" />}
+      <span className="button-content">{children}</span>
+    </motion.button>
+  );
+};
+
+export const Select = ({
+  children,
+  className = "",
+  ...props
+}: React.SelectHTMLAttributes<HTMLSelectElement>) => (
+  <select className={`select animate-select ${className}`} {...props}>{children}</select>
 );
+
+export const Pagination = ({
+  page,
+  totalPages,
+  onChange,
+}: {
+  page: number;
+  totalPages: number;
+  onChange: (page: number) => void;
+}) => totalPages > 1 ? (
+  <div className="pagination" aria-label="Phân trang">
+    <Button variant="ghost" disabled={page <= 1} onClick={() => onChange(page - 1)}>‹ Trước</Button>
+    <span className="pagination-current">Trang {page} / {totalPages}</span>
+    <Button variant="ghost" disabled={page >= totalPages} onClick={() => onChange(page + 1)}>Sau ›</Button>
+  </div>
+) : null;
 export const Card = ({
   children,
   className = "",

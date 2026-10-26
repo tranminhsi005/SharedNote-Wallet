@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom';
 import { api } from '../../lib/apiClient';
 import type { Note, Statistics, Transaction, Wallet } from '../../lib/types';
 import { date, money } from '../../lib/format';
-import { AssetIcon, Card, Empty, ErrorBox, Loading, PageHeader, SlidingNumber } from '../../components/ui';
+import { AssetIcon, Card, Empty, ErrorBox, Loading, PageHeader, Select, SlidingNumber } from '../../components/ui';
 
 type NotesResult = { items: Note[]; totalItems: number };
 
@@ -96,7 +96,7 @@ export function DashboardAllWalletsPage() {
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8, gap: 8 }}>
           <p className="stat-label" style={{ margin: 0 }}>Số dư hiện tại</p>
           {wallets.data && wallets.data.length > 0 && (
-            <select
+            <Select
               value={activeWallet?.id || ''}
               onChange={(e) => setSelectedWalletId(e.target.value)}
               className="select"
@@ -120,7 +120,7 @@ export function DashboardAllWalletsPage() {
                   {w.name}
                 </option>
               ))}
-            </select>
+            </Select>
           )}
         </div>
         <p className="stat-value">

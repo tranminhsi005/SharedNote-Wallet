@@ -5,7 +5,7 @@ import { CalendarDays, Check, ChevronLeft, ChevronRight, Edit3, MessageCircle, P
 import { api } from '../../lib/apiClient';
 import type { ApiResponse, Comment, Note, SharedUser, Todo } from '../../lib/types';
 import { date } from '../../lib/format';
-import { AssetIcon, Button, Card, Empty, ErrorBox, Loading, PageHeader } from '../../components/ui';
+import { AssetIcon, Button, Card, Empty, ErrorBox, Loading, PageHeader, Pagination, Select } from '../../components/ui';
 
 const unwrapList = (response: any) => response.data?.data ?? response.data ?? [];
 const priorityLabel = (priority: number) => priority === 4 ? 'Khẩn cấp' : priority === 3 ? 'Cao' : priority === 2 ? 'Trung bình' : 'Thấp';
@@ -93,7 +93,7 @@ export function NotesPage() {
       )}
     </div>
     {query.isLoading ? <Loading /> : query.isError ? <ErrorBox onRetry={() => query.refetch()} /> : query.data?.items.length ? <div className="grid notes-grid" style={{ gridTemplateColumns: 'repeat(auto-fill,minmax(260px,1fr))', opacity: query.isFetching ? 0.5 : 1, transition: 'opacity 0.2s' }}>{query.data.items.map((note: Note) => <NoteCard key={note.id} note={note} onAction={action} />)}</div> : <Card><Empty title={search ? 'Không tìm thấy ghi chú' : 'Chưa có ghi chú'}>Hãy tạo ghi chú đầu tiên.</Empty></Card>}
-    {!!pagination && pagination.totalPages > 1 && <div style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 12, marginTop: 22 }}><Button variant="ghost" disabled={page <= 1} onClick={() => setPage(value => value - 1)}><ChevronLeft size={16} /> Trước</Button><span className="muted">Trang {page} / {pagination.totalPages}</span><Button variant="ghost" disabled={page >= pagination.totalPages} onClick={() => setPage(value => value + 1)}>Sau <ChevronRight size={16} /></Button></div>}
+    {!!pagination && <Pagination page={page} totalPages={pagination.totalPages} onChange={setPage} />}
     {show && <div className="overlay" style={{ display: 'grid', placeItems: 'center' }}><Card style={{ width: 'min(560px,calc(100% - 32px))' }}><div className="page-header" style={{ marginBottom: 20 }}><h2 className="h2">Ghi chú mới</h2><button className="icon-btn" onClick={() => setShow(false)}><X size={16} /></button></div><form className="form-grid" onSubmit={(event: FormEvent) => { event.preventDefault(); void create(); }}><label><span className="label">Tiêu đề</span><input className="input" required value={form.title} onChange={event => setForm({ ...form, title: event.target.value })} /></label><label><span className="label">Nội dung</span><textarea className="textarea" value={form.content} onChange={event => setForm({ ...form, content: event.target.value })} /></label><label><span className="label">Màu ghi chú (tùy chọn)</span><input type="color" value={form.color || '#C6FF3D'} onChange={event => setForm({ ...form, color: event.target.value })} style={{ width: 64, height: 40, padding: 3, background: 'transparent', border: '1px solid var(--border)', borderRadius: 8 }} /></label><div className="form-actions"><Button variant="ghost" type="button" onClick={() => setShow(false)}>Hủy</Button><Button type="submit">Tạo ghi chú</Button></div></form></Card></div>}
   </div>;
 }
