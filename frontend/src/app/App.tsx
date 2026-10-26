@@ -205,7 +205,7 @@ function Shell() {
         <LogOut size={18} />
       </button>
       <main className={`main ${collapsed ? "expanded" : ""}`}>
-        <PageMotion />
+        <Outlet />
       </main>
     </div>
   );

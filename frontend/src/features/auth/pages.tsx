@@ -2,7 +2,7 @@ import { FormEvent, useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { AnimatePresence, motion } from "framer-motion";
 import { useQueryClient } from "@tanstack/react-query";
-import { CheckCircle, LogIn, UserPlus } from "lucide-react";
+import { CheckCircle, Eye, EyeOff, LogIn, UserPlus } from "lucide-react";
 import { api } from "../../lib/apiClient";
 import { authStorage } from "../../lib/authStorage";
 import type { ApiResponse, AuthResponse } from "../../lib/types";
@@ -72,6 +72,28 @@ const slideTransition = {
   damping: 26,
   mass: 0.9,
 };
+
+function PasswordInput({
+  value,
+  onChange,
+  name = "password",
+  autoComplete,
+  placeholder,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  name?: string;
+  autoComplete?: string;
+  placeholder?: string;
+}) {
+  const [visible, setVisible] = useState(false);
+  return <div className="password-field">
+    <input className="input" name={name} autoComplete={autoComplete} type={visible ? "text" : "password"} required placeholder={placeholder} value={value} onChange={(event) => onChange(event.target.value)} />
+    <button type="button" className="password-toggle" aria-label={visible ? "Ẩn mật khẩu" : "Hiện mật khẩu"} onClick={() => setVisible((current) => !current)}>
+      {visible ? <EyeOff size={17} /> : <Eye size={17} />}
+    </button>
+  </div>;
+}
 
 /* ─── Login form ─────────────────────────────────────────── */
 function LoginForm({
@@ -145,16 +167,7 @@ function LoginForm({
       </label>
       <label>
         <span className="label">Mật khẩu</span>
-        <input
-          className="input"
-          name="password"
-          autoComplete="current-password"
-          type="password"
-          required
-          placeholder="••••••••"
-          value={form.password}
-          onChange={(e) => setForm({ ...form, password: e.target.value })}
-        />
+        <PasswordInput value={form.password} autoComplete="current-password" placeholder="••••••••" onChange={(password) => setForm({ ...form, password })} />
       </label>
       {error && <div className="error">{error}</div>}
       <Button disabled={busy} style={{ marginTop: 4 }}>
@@ -237,15 +250,7 @@ function RegisterForm({
       </label>
       <label>
         <span className="label">Mật khẩu</span>
-        <input
-          className="input"
-          type="password"
-          minLength={8}
-          required
-          placeholder="Tối thiểu 8 ký tự"
-          value={form.password}
-          onChange={(e) => setForm({ ...form, password: e.target.value })}
-        />
+        <PasswordInput value={form.password} autoComplete="new-password" placeholder="Tối thiểu 8 ký tự" onChange={(password) => setForm({ ...form, password })} />
       </label>
       {error && <div className="error">{error}</div>}
       <Button disabled={busy || !!success} style={{ marginTop: 4 }}>

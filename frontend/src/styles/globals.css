@@ -155,6 +155,7 @@ button:disabled {
   border-radius: 999px;
   background: #e7e7e7;
   box-shadow: inset 3px 3px 7px #0003, 3px 4px 8px #0008;
+  will-change: transform;
 }
 .nav-link > :not(.nav-active-pill) {
   position: relative;
@@ -306,6 +307,9 @@ button:disabled {
 .animate-select:focus { border-color: var(--accent); box-shadow: 0 0 0 3px #c6ff3d22; transform: translateY(-1px); outline: none; }
 .pagination { display: flex; justify-content: center; align-items: center; gap: 12px; margin-top: 22px; }
 .pagination-current { min-width: 100px; text-align: center; color: var(--muted); font-size: 13px; }
+.share-input-row .input { min-width: 0; flex: 1 1 auto; }
+.share-input-row .select { flex: 0 0 128px; }
+.share-input-row .btn { flex: 0 0 84px; justify-content: center; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
@@ -744,6 +748,10 @@ button:disabled {
   object-fit: cover;
   border-radius: 10px;
 }
+.password-field { position: relative; }
+.password-field .input { padding-right: 48px; }
+.password-toggle { position: absolute; top: 50%; right: 12px; transform: translateY(-50%); display: grid; place-items: center; border: 0; background: transparent; color: var(--muted); padding: 6px; border-radius: 999px; }
+.password-toggle:hover { color: var(--accent); background: #c6ff3d12; }
 @keyframes overlay-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes popup-in { from { opacity: 0; transform: translateY(18px) scale(.96); } to { opacity: 1; transform: translateY(0) scale(1); } }
 .toast {
@@ -1168,7 +1176,7 @@ button:disabled {
   .nav-label { display: none; }
   .nav-link.active .nav-label { display: inline; font-size: 11px; }
   .bottom-nav-compact .nav-link.active .nav-label { display: none; }
-  .bottom-nav-compact { height: 56px; padding: 4px 8px; }
+  .bottom-nav-compact { height: 64px; padding: 4px 8px; }
   .bottom-nav-compact .nav-link svg { width: 25px; height: 25px; }
   .nav-notification-badge { position: absolute; top: 3px; right: 8px; min-width: 17px; height: 17px; font-size: 9px; }
   .main { padding-bottom: 84px; }

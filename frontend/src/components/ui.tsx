@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { LoaderCircle, RefreshCcw } from "lucide-react";
+import { CircleCheckBig, LoaderCircle, RefreshCcw } from "lucide-react";
 import { motion } from "framer-motion";
 import type { HTMLMotionProps } from "framer-motion";
 
@@ -40,7 +40,9 @@ export const AssetIcon = ({
   name: string;
   size?: number;
   className?: string;
-}) => (
+}) => name === "tick.png" ? (
+  <CircleCheckBig size={size} strokeWidth={1.8} className={`asset-icon ${className}`} aria-hidden="true" />
+) : (
   <img
     src={`/assets/icons/${name}`}
     alt=""
