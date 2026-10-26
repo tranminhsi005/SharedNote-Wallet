@@ -27,6 +27,7 @@ import {
   ErrorBox,
   Loading,
   PageHeader,
+  SlidingNumber,
 } from "../../components/ui";
 import { AssetIcon } from "../../components/ui";
 export function WalletsPage() {
@@ -97,7 +98,7 @@ export function WalletsPage() {
                 </p>
                 <h2 className="h2">{w.name}</h2>
                 <p className="stat-value" style={{ marginTop: 22 }}>
-                  {money(w.currentBalance, w.currency)}
+                  <SlidingNumber value={money(w.currentBalance, w.currency)} />
                 </p>
                 <small className="muted">Cập nhật {date(w.updatedAt)}</small>
               </Card>
@@ -334,7 +335,7 @@ export function WalletDetailPage() {
     <div className="content wallet-detail-v1">
       <PageHeader
         eyebrow={`Ví cá nhân / ${w.name} - ${w.currency}`}
-        title={money(w.currentBalance, w.currency)}
+        title={<SlidingNumber value={money(w.currentBalance, w.currency)} />}
         action={
           <div style={{ display: "flex", gap: 8 }}>
             <Link to="/wallets" className="btn btn-ghost">
@@ -381,18 +382,18 @@ export function WalletDetailPage() {
         <Card>
           <p className="stat-label">Tổng thu</p>
           <p className="stat-value accent">
-            {money(stats.data?.totalIncome || 0, w.currency)}
+            <SlidingNumber value={money(stats.data?.totalIncome || 0, w.currency)} />
           </p>
         </Card>
         <Card>
           <p className="stat-label">Tổng chi</p>
           <p className="stat-value danger">
-            {money(stats.data?.totalExpense || 0, w.currency)}
+            <SlidingNumber value={money(stats.data?.totalExpense || 0, w.currency)} />
           </p>
         </Card>
         <Card>
           <p className="stat-label">Số giao dịch</p>
-          <p className="stat-value">{stats.data?.transactionCount || 0}</p>
+          <p className="stat-value"><SlidingNumber value={stats.data?.transactionCount || 0} /></p>
         </Card>
       </div>
       <div className="grid two-grid">

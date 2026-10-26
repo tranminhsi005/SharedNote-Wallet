@@ -291,6 +291,9 @@ button:disabled {
   transform: translateZ(0);
   backface-visibility: hidden;
 }
+.sliding-number { display: inline-block; white-space: nowrap; }
+.sliding-number-slot { display: inline-block; overflow: hidden; vertical-align: bottom; line-height: 1.08; }
+.sliding-number-slot > span { display: inline-block; min-width: .34em; }
 .btn {
   will-change: transform;
 }

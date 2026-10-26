@@ -3,6 +3,35 @@ import { LoaderCircle, RefreshCcw } from "lucide-react";
 import { motion } from "framer-motion";
 import type { HTMLMotionProps } from "framer-motion";
 
+export const SlidingNumber = ({
+  value,
+  className = "",
+  ariaLabel,
+}: {
+  value: string | number;
+  className?: string;
+  ariaLabel?: string;
+}) => {
+  const text = String(value);
+  return (
+    <span className={`sliding-number ${className}`} aria-label={ariaLabel ?? text}>
+      <span aria-hidden="true">
+        {Array.from(text).map((character, index) => (
+          <span className="sliding-number-slot" key={`${index}-${character}`}>
+            <motion.span
+              initial={{ y: "105%", opacity: 0 }}
+              animate={{ y: 0, opacity: 1 }}
+              transition={{ type: "spring", stiffness: 420, damping: 30, mass: 0.5, delay: index * 0.018 }}
+            >
+              {character}
+            </motion.span>
+          </span>
+        ))}
+      </span>
+    </span>
+  );
+};
+
 export const AssetIcon = ({
   name,
   size = 18,
@@ -95,7 +124,7 @@ export const PageHeader = ({
   action,
 }: {
   eyebrow: string;
-  title: string;
+  title: ReactNode;
   action?: ReactNode;
 }) => (
   <header className="page-header">

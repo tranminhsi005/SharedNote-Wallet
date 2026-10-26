@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom';
 import { api } from '../../lib/apiClient';
 import type { Note, Statistics, Transaction, Wallet } from '../../lib/types';
 import { date, money } from '../../lib/format';
-import { AssetIcon, Card, Empty, ErrorBox, Loading, PageHeader } from '../../components/ui';
+import { AssetIcon, Card, Empty, ErrorBox, Loading, PageHeader, SlidingNumber } from '../../components/ui';
 
 type NotesResult = { items: Note[]; totalItems: number };
 
@@ -124,27 +124,27 @@ export function DashboardAllWalletsPage() {
           )}
         </div>
         <p className="stat-value">
-          {money(activeStats?.currentBalance ?? activeWallet?.currentBalance ?? 0, activeWallet?.currency || 'VND')}
+          <SlidingNumber value={money(activeStats?.currentBalance ?? activeWallet?.currentBalance ?? 0, activeWallet?.currency || 'VND')} />
         </p>
         <small className="muted">{activeWallet?.name ? `${activeWallet.name} · ${activeWallet.currency}` : 'Chưa có ví'}</small>
       </Card>
       <Card className="interactive">
         <p className="stat-label">Tổng thu nhập</p>
         <p className="stat-value accent">
-          +{money(activeStats?.totalIncome ?? 0, activeWallet?.currency || 'VND')}
+          +<SlidingNumber value={money(activeStats?.totalIncome ?? 0, activeWallet?.currency || 'VND')} />
         </p>
         <small className="accent">Theo kỳ hiện tại ({activeWallet?.name || 'Ví'})</small>
       </Card>
       <Card className="interactive">
         <p className="stat-label">Tổng chi phí</p>
         <p className="stat-value danger">
-          -{money(activeStats?.totalExpense ?? 0, activeWallet?.currency || 'VND')}
+          -<SlidingNumber value={money(activeStats?.totalExpense ?? 0, activeWallet?.currency || 'VND')} />
         </p>
         <small className="danger">Theo kỳ hiện tại ({activeWallet?.name || 'Ví'})</small>
       </Card>
       <Card className="interactive">
         <p className="stat-label">Ghi chú gần đây</p>
-        <p className="stat-value">{noteData.totalItems}</p>
+        <p className="stat-value"><SlidingNumber value={noteData.totalItems} /></p>
         <small className="muted">Tổng ghi chú</small>
       </Card>
     </div>
