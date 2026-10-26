@@ -16,8 +16,6 @@ public sealed class NoteListItemResponse
 
     public bool IsPinned { get; init; }
 
-    public bool IsArchived { get; init; }
-
     public NotePermission? Permission { get; init; }
 
     public bool IsOwner { get; init; }

@@ -26,8 +26,6 @@ public sealed class NoteResponse
 
     public bool IsPinned { get; init; }
 
-    public bool IsArchived { get; init; }
-
     public DateTime CreatedAt { get; init; }
 
     public DateTime UpdatedAt { get; init; }

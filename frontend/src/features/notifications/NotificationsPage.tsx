@@ -34,7 +34,10 @@ export function NotificationsPage() {
   });
   const read = useMutation({
     mutationFn: (id: string) => api.patch(`/notifications/${id}/read`),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['notifications'] }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['notifications'] });
+      queryClient.invalidateQueries({ queryKey: ['notifications', 'unread-count'] });
+    },
   });
   const openNotification = async (notification: Notification) => {
     if (!notification.isRead) await read.mutateAsync(notification.id);

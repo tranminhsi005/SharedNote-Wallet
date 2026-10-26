@@ -107,29 +107,6 @@ public sealed class NotesController : ControllerBase
         return NoContent();
     }
 
-    [HttpPost("{id:guid}/unarchive")]
-    public async Task<IActionResult> Unarchive(
-    Guid id,
-    CancellationToken cancellationToken)
-    {
-        await _noteService.UnarchiveAsync(
-            id,
-            cancellationToken);
-
-        return NoContent();
-    }
-
-    [HttpPost("{id:guid}/archive")]
-    public async Task<IActionResult> Archive(
-    Guid id,
-    CancellationToken cancellationToken)
-    {
-        await _noteService.ArchiveAsync(
-            id,
-            cancellationToken);
-
-        return NoContent();
-    }
     [HttpPost("{id:guid}/unpin")]
     public async Task<IActionResult> Unpin(
     Guid id,

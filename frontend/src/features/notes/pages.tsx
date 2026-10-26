@@ -1,7 +1,7 @@
 import { FormEvent, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Archive, CalendarDays, Check, ChevronLeft, ChevronRight, Edit3, MessageCircle, Pin, Plus, RotateCcw, Search, Share2, Trash2, X } from 'lucide-react';
+import { CalendarDays, Check, ChevronLeft, ChevronRight, Edit3, MessageCircle, Pin, Plus, RotateCcw, Search, Share2, Trash2, X } from 'lucide-react';
 import { api } from '../../lib/apiClient';
 import type { ApiResponse, Comment, Note, SharedUser, Todo } from '../../lib/types';
 import { date } from '../../lib/format';
@@ -21,7 +21,6 @@ function NoteCard({ note, onAction }: { note: Note; onAction: (path: string, met
       <small className="muted">{date(note.updatedAt)}</small>
       <div style={{ display: 'flex', gap: 6 }}>
         <button className="icon-btn" onClick={() => onAction(`/notes/${note.id}/${note.isPinned ? 'unpin' : 'pin'}`, 'post')} aria-label="Ghim"><Pin size={15} /></button>
-        <button className="icon-btn" disabled={!note.canManage} onClick={() => onAction(`/notes/${note.id}/${note.isArchived ? 'unarchive' : 'archive'}`, 'post')} aria-label="Lưu trữ"><Archive size={15} /></button>
         <button className="icon-btn" disabled={!note.canManage} onClick={() => { if (window.confirm('Bạn có chắc muốn xóa ghi chú này?')) onAction(`/notes/${note.id}`, 'delete'); }} aria-label="Xóa ghi chú"><Trash2 size={15} /></button>
       </div>
     </div>

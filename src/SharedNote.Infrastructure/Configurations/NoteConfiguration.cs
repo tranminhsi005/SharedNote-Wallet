@@ -26,9 +26,6 @@ public class NoteConfiguration
         builder.Property(x => x.IsPinned)
             .IsRequired();
 
-        builder.Property(x => x.IsArchived)
-            .IsRequired();
-
         builder.Property(x => x.CreatedAt)
             .IsRequired();
 
@@ -41,8 +38,6 @@ public class NoteConfiguration
         builder.HasIndex(x => x.OwnerId);
 
         builder.HasIndex(x => x.UpdatedAt);
-
-        builder.HasIndex(x => x.IsArchived);
 
         builder.HasIndex(x => x.DeletedAt);
 

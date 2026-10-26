@@ -45,11 +45,4 @@ public interface INoteService
         Guid noteId,
         CancellationToken cancellationToken = default);
 
-    Task ArchiveAsync(
-        Guid noteId,
-        CancellationToken cancellationToken = default);
-
-    Task UnarchiveAsync(
-        Guid noteId,
-        CancellationToken cancellationToken = default);
 }

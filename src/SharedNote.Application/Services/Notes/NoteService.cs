@@ -88,7 +88,6 @@ public sealed class NoteService : INoteService
             IncludeShared = true,
             Search = query.Search,
             IsPinned = query.IsPinned,
-            IsArchived = query.IsArchived,
             Page = page,
             PageSize = pageSize,
             SortBy = query.SortBy,
@@ -111,7 +110,6 @@ public sealed class NoteService : INoteService
                     Content = item.Note.Content,
                     Color = item.Note.Color,
                     IsPinned = item.Note.IsPinned,
-                    IsArchived = item.Note.IsArchived,
                     Permission = item.Permission,
                     IsOwner = item.Permission is null,
                     CanEdit = item.Permission is null || item.Permission == NotePermission.Editor,
@@ -290,7 +288,6 @@ public sealed class NoteService : INoteService
             Content = note.Content,
             Color = note.Color,
             IsPinned = note.IsPinned,
-            IsArchived = note.IsArchived,
             CreatedAt = note.CreatedAt,
             UpdatedAt = note.UpdatedAt
         };
@@ -411,46 +408,6 @@ public sealed class NoteService : INoteService
         }
 
         _noteRepository.Remove(note);
-
-        await _unitOfWork.SaveChangesAsync(
-            cancellationToken);
-    }
-    public async Task UnarchiveAsync(
-    Guid noteId,
-    CancellationToken cancellationToken = default)
-    {
-        var note =
-            await GetOwnedNoteAsync(
-                noteId,
-                cancellationToken);
-
-        if (note.DeletedAt.HasValue)
-        {
-            throw new ConflictException(
-                "Deleted note cannot be unarchived.");
-        }
-
-        note.Unarchive();
-
-        await _unitOfWork.SaveChangesAsync(
-            cancellationToken);
-    }
-    public async Task ArchiveAsync(
-    Guid noteId,
-    CancellationToken cancellationToken = default)
-    {
-        var note =
-            await GetOwnedNoteAsync(
-                noteId,
-                cancellationToken);
-
-        if (note.DeletedAt.HasValue)
-        {
-            throw new ConflictException(
-                "Deleted note cannot be archived.");
-        }
-
-        note.Archive();
 
         await _unitOfWork.SaveChangesAsync(
             cancellationToken);

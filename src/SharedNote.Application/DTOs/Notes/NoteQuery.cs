@@ -10,8 +10,6 @@ public sealed class NoteQuery
 
     public bool? IsPinned { get; init; }
 
-    public bool? IsArchived { get; init; }
-
     public string SortBy { get; init; } = "updatedAt";
 
     public string SortDirection { get; init; } = "desc";

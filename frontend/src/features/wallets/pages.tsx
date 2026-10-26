@@ -86,6 +86,7 @@ export function WalletsPage() {
             >
               <Card className="interactive">
                 <WalletIcon className="accent" />
+                <span className="badge" style={{ marginTop: 10, display: "inline-flex" }}>{w.role === 1 ? "Ví của tôi" : "Được chia sẻ"}</span>
                 <p className="muted" style={{ marginBottom: 6 }}>
                   {w.type} · {w.currency}
                 </p>
@@ -144,6 +145,10 @@ export function WalletsPage() {
                   setForm({ ...form, initialBalance: e.target.value })
                 }
               />
+              <label style={{ display: "flex", gap: 10, alignItems: "center" }}>
+                <input type="checkbox" checked={form.allowNegativeBalance} onChange={(e) => setForm({ ...form, allowNegativeBalance: e.target.checked })} />
+                Cho phép số dư âm
+              </label>
               <textarea
                 className="textarea"
                 placeholder="Mô tả ví (không bắt buộc)"
@@ -181,7 +186,6 @@ export function WalletDetailPage() {
       qc.removeQueries({ queryKey: ["wallets", walletId] });
       qc.removeQueries({ queryKey: ["stats", walletId] });
       qc.removeQueries({ queryKey: ["tx", walletId] });
-      qc.removeQueries({ queryKey: ["categories", walletId] });
       qc.removeQueries({ queryKey: ["members", walletId] });
       qc.removeQueries({ queryKey: ["transfers", walletId] });
       qc.removeQueries({ queryKey: ["audit", walletId] });
@@ -330,12 +334,6 @@ export function WalletDetailPage() {
           <p className="stat-label">Tổng chi</p>
           <p className="stat-value danger">
             {money(stats.data?.totalExpense || 0, w.currency)}
-          </p>
-        </Card>
-        <Card>
-          <p className="stat-label">Biến động ròng</p>
-          <p className="stat-value">
-            {money(stats.data?.netChange || 0, w.currency)}
           </p>
         </Card>
         <Card>

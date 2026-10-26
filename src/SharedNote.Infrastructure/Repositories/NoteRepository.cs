@@ -70,12 +70,6 @@ public sealed class NoteRepository : INoteRepository
                 x.IsPinned == filter.IsPinned.Value);
         }
 
-        if (filter.IsArchived.HasValue)
-        {
-            query = query.Where(x =>
-                x.IsArchived == filter.IsArchived.Value);
-        }
-
         var sortBy =
             filter.SortBy
                 .Trim()

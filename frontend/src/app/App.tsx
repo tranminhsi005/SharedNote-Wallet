@@ -71,6 +71,17 @@ function Shell() {
     enabled: !!authStorage.get(),
     retry: false,
   });
+  const { data: unreadNotifications = 0 } = useQuery({
+    queryKey: ["notifications", "unread-count"],
+    queryFn: async () => {
+      const response = await api.get<any>("/notifications");
+      const items = response.data?.data ?? response.data ?? [];
+      return Array.isArray(items) ? items.filter((item: any) => !item.isRead).length : 0;
+    },
+    enabled: !!authStorage.get(),
+    refetchInterval: 15000,
+    retry: false,
+  });
   const logout = async () => {
     try {
       await api.post("/auth/logout", {
@@ -133,6 +144,7 @@ function Shell() {
               )}
               <Icon size={19} />
               <span className="nav-label">{label}</span>
+              {to === "/notifications" && unreadNotifications > 0 && <span className="nav-notification-badge">{unreadNotifications > 99 ? "99+" : unreadNotifications}</span>}
             </Link>
           ))}
           <Link

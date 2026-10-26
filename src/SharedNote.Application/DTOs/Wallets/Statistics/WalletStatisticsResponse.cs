@@ -8,7 +8,5 @@ public class WalletStatisticsResponse
 
     public decimal TotalExpense { get; set; }
 
-    public decimal NetChange { get; set; }
-
     public int TransactionCount { get; set; }
 }

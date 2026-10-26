@@ -107,8 +107,6 @@ public class WalletStatisticsService
 
             TotalExpense = data.TotalExpense,
 
-            NetChange = data.TotalIncome - data.TotalExpense,
-
             TransactionCount = data.TransactionCount
         };
     }

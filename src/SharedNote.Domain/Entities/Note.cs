@@ -14,8 +14,6 @@ public class Note
 
     public bool IsPinned { get; private set; }
 
-    public bool IsArchived { get; private set; }
-
     public DateTime CreatedAt { get; private set; }
 
     public DateTime UpdatedAt { get; private set; }
@@ -59,8 +57,6 @@ public class Note
         Color = color;
 
         IsPinned = false;
-        IsArchived = false;
-
         CreatedAt = DateTime.UtcNow;
         UpdatedAt = DateTime.UtcNow;
 
@@ -94,18 +90,6 @@ public class Note
     public void Unpin()
     {
         IsPinned = false;
-        UpdatedAt = DateTime.UtcNow;
-    }
-
-    public void Archive()
-    {
-        IsArchived = true;
-        UpdatedAt = DateTime.UtcNow;
-    }
-
-    public void Unarchive()
-    {
-        IsArchived = false;
         UpdatedAt = DateTime.UtcNow;
     }
 
