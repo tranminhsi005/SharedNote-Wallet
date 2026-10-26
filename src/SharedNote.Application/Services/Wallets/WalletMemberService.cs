@@ -104,16 +104,29 @@ public sealed class WalletMemberService
                 "User was not found.");
         }
 
-        var exists =
-            await _memberRepository.ExistsAsync(
+        var existingMember =
+            await _memberRepository.GetAsync(
                 walletId,
                 user.Id,
                 cancellationToken);
 
-        if (exists)
+        if (existingMember is not null && existingMember.IsActive)
         {
             throw new ConflictException(
                 "User is already a member of this wallet.");
+        }
+
+        // Removing a share deactivates the existing row. Reactivate that row
+        // when the owner shares the wallet again instead of inserting a
+        // duplicate WalletId/UserId pair.
+        if (existingMember is not null)
+        {
+            existingMember.ChangeRole(request.Role);
+            existingMember.Activate();
+
+            await _unitOfWork.SaveChangesAsync(cancellationToken);
+
+            return MapToResponse(existingMember, user);
         }
 
         var member =

@@ -47,11 +47,13 @@ public sealed class UserRepository : IUserRepository
         string usernameOrEmail,
         CancellationToken cancellationToken = default)
     {
+        var lookup = usernameOrEmail.Trim().ToLower();
+
         return _context.Users
             .FirstOrDefaultAsync(
                 x =>
-                    x.Username == usernameOrEmail ||
-                    x.Email == usernameOrEmail,
+                    x.Username.ToLower() == lookup ||
+                    x.Email.ToLower() == lookup,
                 cancellationToken);
     }
 
