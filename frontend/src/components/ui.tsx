@@ -17,11 +17,11 @@ export const SlidingNumber = ({
     <span className={`sliding-number ${className}`} aria-label={ariaLabel ?? text}>
       <span aria-hidden="true">
         {Array.from(text).map((character, index) => (
-          <span className="sliding-number-slot" key={`${index}-${character}`}>
+          <span className="sliding-number-slot" key={`${text}-${index}-${character}`}>
             <motion.span
-              initial={{ y: "105%", opacity: 0 }}
+              initial={{ y: "110%", opacity: 0 }}
               animate={{ y: 0, opacity: 1 }}
-              transition={{ type: "spring", stiffness: 420, damping: 30, mass: 0.5, delay: index * 0.018 }}
+              transition={{ type: "spring", stiffness: 300, damping: 24, mass: 0.65, delay: index * 0.035 }}
             >
               {character}
             </motion.span>
