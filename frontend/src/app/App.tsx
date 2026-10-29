@@ -7,6 +7,7 @@ import {
   Routes,
   useLocation,
   useNavigate,
+  useOutlet,
   Link,
 } from "react-router-dom";
 import {
@@ -45,16 +46,17 @@ function AuthGuard() {
 }
 function PageMotion() {
   const location = useLocation();
+  const outlet = useOutlet();
   return (
-    <AnimatePresence mode="wait">
+    <AnimatePresence mode="sync" initial={false}>
       <motion.div
         key={location.pathname}
         initial={{ opacity: 0, y: 28 }}
         animate={{ opacity: 1, y: 0 }}
         exit={{ opacity: 0, y: -18 }}
-        transition={{ duration: 0.55, ease: [0.16, 1, 0.3, 1] }}
+        transition={{ duration: 0.34, ease: [0.16, 1, 0.3, 1] }}
       >
-        <Outlet />
+        {outlet}
       </motion.div>
     </AnimatePresence>
   );
