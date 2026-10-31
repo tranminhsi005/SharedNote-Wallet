@@ -12,6 +12,8 @@ public sealed class NoteFilter
 
     public bool? IsPinned { get; init; }
 
+    public bool? IsExpired { get; init; }
+
     public int Page { get; init; }
 
     public int PageSize { get; init; }

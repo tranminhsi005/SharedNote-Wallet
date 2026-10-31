@@ -14,7 +14,7 @@ function NoteCard({ note, onAction }: { note: Note; onAction: (path: string, met
   return <Card className="interactive" style={{ borderColor: note.color || undefined }}>
     <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10 }}>
       <Link to={`/notes/${note.id}`} className="h2" style={{ color: '#fff', textDecoration: 'none' }}>{note.title || 'Không tiêu đề'}</Link>
-      <span className="badge">{note.permission === 1 ? 'Viewer' : note.permission === 2 ? 'Commenter' : note.permission === 3 ? 'Editor' : 'Owner'}</span>
+      <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}><span className="badge">{note.permission === 1 ? 'Viewer' : note.permission === 2 ? 'Commenter' : note.permission === 3 ? 'Editor' : 'Owner'}</span>{note.isExpired && <span className="badge badge-danger">Đã hết hạn</span>}</div>
     </div>
     <p className="muted note-preview" style={{ fontSize: 13 }}>{note.content?.trim() || 'Chưa có nội dung'}</p>
     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
@@ -31,8 +31,9 @@ export function NotesPage() {
   const [searchInput, setSearchInput] = useState('');
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
+  const [view, setView] = useState<'active' | 'expired'>('active');
   const [show, setShow] = useState(false);
-  const [form, setForm] = useState({ title: '', content: '', color: '' });
+  const [form, setForm] = useState({ title: '', content: '', color: '', expiresAt: '' });
   const queryClient = useQueryClient();
 
   useEffect(() => {
@@ -41,17 +42,17 @@ export function NotesPage() {
   }, [searchInput]);
 
   const query = useQuery({
-    queryKey: ['notes', search, page],
+    queryKey: ['notes', search, page, view],
     queryFn: async () => {
-      const response = await api.get<any>('/notes', { params: { page, pageSize: 9, search: search || undefined, sortBy: 'updatedAt', sortDirection: 'desc' } });
+      const response = await api.get<any>('/notes', { params: { page, pageSize: 9, search: search || undefined, isExpired: view === 'expired', sortBy: 'updatedAt', sortDirection: 'desc' } });
       const raw = response.data;
       return { items: raw.items ?? raw.data ?? [], pagination: raw.pagination ?? { page, pageSize: 9, totalItems: 0, totalPages: 1 } };
     },
   });
   const create = async () => {
-    await api.post('/notes', form);
+    await api.post('/notes', { ...form, expiresAt: form.expiresAt ? new Date(form.expiresAt).toISOString() : null });
     setShow(false);
-    setForm({ title: '', content: '', color: '' });
+    setForm({ title: '', content: '', color: '', expiresAt: '' });
     queryClient.invalidateQueries({ queryKey: ['notes'] });
   };
   const action = async (path: string, method: 'post' | 'delete') => {
@@ -63,6 +64,10 @@ export function NotesPage() {
 
   return <div className="content notes-v1">
     <PageHeader eyebrow="" title="Ghi chú" action={<Button onClick={() => setShow(true)}><AssetIcon name="add.png" size={16} /> Tạo ghi chú</Button>} />
+    <div className="notes-view-switch" role="tablist" aria-label="Lọc ghi chú">
+      <button className={`btn ${view === 'active' ? 'btn-primary' : 'btn-ghost'}`} onClick={() => { setView('active'); setPage(1); }}>Ghi chú</button>
+      <button className={`btn ${view === 'expired' ? 'btn-danger' : 'btn-ghost'}`} onClick={() => { setView('expired'); setPage(1); }}>Ghi chú quá hạn</button>
+    </div>
     <div style={{ marginBottom: 18, position: 'relative' }}>
       <Search size={17} className="muted" style={{ position: 'absolute', left: 14, top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }} />
       <input
@@ -92,9 +97,9 @@ export function NotesPage() {
         </button>
       )}
     </div>
-    {query.isLoading ? <Loading /> : query.isError ? <ErrorBox onRetry={() => query.refetch()} /> : query.data?.items.length ? <div className="grid notes-grid" style={{ gridTemplateColumns: 'repeat(auto-fill,minmax(260px,1fr))', opacity: query.isFetching ? 0.5 : 1, transition: 'opacity 0.2s' }}>{query.data.items.map((note: Note) => <NoteCard key={note.id} note={note} onAction={action} />)}</div> : <Card><Empty title={search ? 'Không tìm thấy ghi chú' : 'Chưa có ghi chú'}>Hãy tạo ghi chú đầu tiên.</Empty></Card>}
+    {query.isLoading ? <Loading /> : query.isError ? <ErrorBox onRetry={() => query.refetch()} /> : query.data?.items.length ? <div className="grid notes-grid" style={{ gridTemplateColumns: 'repeat(auto-fill,minmax(260px,1fr))', opacity: query.isFetching ? 0.5 : 1, transition: 'opacity 0.2s' }}>{query.data.items.map((note: Note) => <NoteCard key={note.id} note={note} onAction={action} />)}</div> : <Card><Empty title={search ? 'Không tìm thấy ghi chú' : view === 'expired' ? 'Chưa có ghi chú quá hạn' : 'Chưa có ghi chú'}>{view === 'expired' ? 'Các ghi chú đến hạn hoặc có công việc quá hạn sẽ hiển thị ở đây.' : 'Hãy tạo ghi chú đầu tiên.'}</Empty></Card>}
     {!!pagination && <Pagination page={page} totalPages={pagination.totalPages} onChange={setPage} />}
-    {show && <div className="overlay" style={{ display: 'grid', placeItems: 'center' }}><Card style={{ width: 'min(560px,calc(100% - 32px))' }}><div className="page-header" style={{ marginBottom: 20 }}><h2 className="h2">Ghi chú mới</h2><button className="icon-btn" onClick={() => setShow(false)}><X size={16} /></button></div><form className="form-grid" onSubmit={(event: FormEvent) => { event.preventDefault(); void create(); }}><label><span className="label">Tiêu đề</span><input className="input" required value={form.title} onChange={event => setForm({ ...form, title: event.target.value })} /></label><label><span className="label">Nội dung</span><textarea className="textarea" value={form.content} onChange={event => setForm({ ...form, content: event.target.value })} /></label><label><span className="label">Màu ghi chú (tùy chọn)</span><input type="color" value={form.color || '#C6FF3D'} onChange={event => setForm({ ...form, color: event.target.value })} style={{ width: 64, height: 40, padding: 3, background: 'transparent', border: '1px solid var(--border)', borderRadius: 8 }} /></label><div className="form-actions"><Button variant="ghost" type="button" onClick={() => setShow(false)}>Hủy</Button><Button type="submit">Tạo ghi chú</Button></div></form></Card></div>}
+    {show && <div className="overlay" style={{ display: 'grid', placeItems: 'center' }}><Card style={{ width: 'min(560px,calc(100% - 32px))' }}><div className="page-header" style={{ marginBottom: 20 }}><h2 className="h2">Ghi chú mới</h2><button className="icon-btn" onClick={() => setShow(false)}><X size={16} /></button></div><form className="form-grid" onSubmit={(event: FormEvent) => { event.preventDefault(); void create(); }}><label><span className="label">Tiêu đề</span><input className="input" required value={form.title} onChange={event => setForm({ ...form, title: event.target.value })} /></label><label><span className="label">Nội dung</span><textarea className="textarea" value={form.content} onChange={event => setForm({ ...form, content: event.target.value })} /></label><label><span className="label">Hết hạn (tùy chọn)</span><input className="input" type="datetime-local" value={form.expiresAt} onChange={event => setForm({ ...form, expiresAt: event.target.value })} /></label><label><span className="label">Màu ghi chú (tùy chọn)</span><input type="color" value={form.color || '#C6FF3D'} onChange={event => setForm({ ...form, color: event.target.value })} style={{ width: 64, height: 40, padding: 3, background: 'transparent', border: '1px solid var(--border)', borderRadius: 8 }} /></label><div className="form-actions"><Button variant="ghost" type="button" onClick={() => setShow(false)}>Hủy</Button><Button type="submit">Tạo ghi chú</Button></div></form></Card></div>}
   </div>;
 }
 
@@ -132,7 +137,7 @@ export function NoteDetailPage() {
   }, [comments.data, comments.isLoading, searchParams]);
 
   const sortedTodos = useMemo(() => [...(todos.data || [])].sort((a: Todo, b: Todo) => Number(a.isCompleted) - Number(b.isCompleted) || b.priority - a.priority || (a.dueDate || '9999').localeCompare(b.dueDate || '9999')), [todos.data]);
-  const saveNote = async () => { if (!form) return; await api.put(`/notes/${noteId}`, { title: form.title, content: form.content || '', color: form.color || null }); setEditing(false); setForm(null); await noteQuery.refetch(); queryClient.invalidateQueries({ queryKey: ['notes'] }); };
+  const saveNote = async () => { if (!form) return; await api.put(`/notes/${noteId}`, { title: form.title, content: form.content || '', color: form.color || null, expiresAt: form.expiresAt ? new Date(form.expiresAt).toISOString() : null }); setEditing(false); setForm(null); await noteQuery.refetch(); queryClient.invalidateQueries({ queryKey: ['notes'] }); };
   const deleteNote = async () => { if (!window.confirm('Bạn có chắc muốn xóa ghi chú này?')) return; await api.delete(`/notes/${noteId}`); queryClient.invalidateQueries({ queryKey: ['notes'] }); queryClient.invalidateQueries({ queryKey: ['trash'] }); navigate('/notes'); };
   const addComment = async () => { if (!comment.trim() || !noteQuery.data?.canComment) return; await api.post(`/notes/${noteId}/comments`, { content: comment.trim() }); setComment(''); queryClient.invalidateQueries({ queryKey: ['comments', noteId] }); };
   const saveComment = async () => { if (!editingComment?.content.trim()) return; await api.put(`/comments/${editingComment.id}`, { content: editingComment.content.trim() }); setEditingComment(null); queryClient.invalidateQueries({ queryKey: ['comments', noteId] }); };
@@ -152,7 +157,7 @@ export function NoteDetailPage() {
       <Card className={editing ? 'is-editing' : ''} style={{ borderColor: note.color || undefined, position: 'relative', paddingTop: 62 }}>
         {noteQuery.data.canManage && <button className="icon-btn" style={{ position: 'absolute', top: 18, left: 18 }} onClick={() => setShareOpen(true)} aria-label="Chia sẻ"><AssetIcon name="share.png" size={16} /></button>}
         <div style={{ position: 'absolute', top: 18, right: 18, display: 'flex', gap: 8 }}>{!editing && canEdit && <button className="icon-btn" onClick={() => { setForm({ ...noteQuery.data }); setEditing(true); }} aria-label="Chỉnh sửa"><AssetIcon name="edit.png" size={16} /></button>}{!editing && noteQuery.data.canManage && <button className="icon-btn" onClick={() => void deleteNote()} aria-label="Xóa"><AssetIcon name="delete.png" size={16} /></button>}</div>
-        {editing ? <div className="form-grid"><label><span className="label">Tiêu đề</span><input className="input" value={note.title} onChange={event => setForm({ ...note, title: event.target.value })} /></label><label><span className="label">Nội dung</span><textarea className="textarea" value={note.content || ''} onChange={event => setForm({ ...note, content: event.target.value })} /></label><label><span className="label">Màu ghi chú</span><input type="color" value={note.color || '#C6FF3D'} onChange={event => setForm({ ...note, color: event.target.value })} style={{ width: 64, height: 40, padding: 3, background: 'transparent', border: '1px solid var(--border)', borderRadius: 8 }} /></label><div className="form-actions"><Button variant="ghost" onClick={() => { setEditing(false); setForm(null); }}>Hủy</Button><Button onClick={() => void saveNote()}>Lưu thay đổi</Button></div></div> : <><h2 className="h2" style={{ marginBottom: 18 }}>{note.title}</h2><div style={{ whiteSpace: 'pre-wrap', lineHeight: 1.8, color: '#ddd', minHeight: 180 }}>{note.content?.trim() || 'Chưa có nội dung.'}</div><small className="muted" style={{ display: 'block', marginTop: 28 }}>Cập nhật {date(note.updatedAt)}</small></>}
+        {editing ? <div className="form-grid"><label><span className="label">Tiêu đề</span><input className="input" value={note.title} onChange={event => setForm({ ...note, title: event.target.value })} /></label><label><span className="label">Nội dung</span><textarea className="textarea" value={note.content || ''} onChange={event => setForm({ ...note, content: event.target.value })} /></label><label><span className="label">Hết hạn (tùy chọn)</span><input className="input" type="datetime-local" value={note.expiresAt ? note.expiresAt.slice(0, 16) : ''} onChange={event => setForm({ ...note, expiresAt: event.target.value || null })} /></label><label><span className="label">Màu ghi chú</span><input type="color" value={note.color || '#C6FF3D'} onChange={event => setForm({ ...note, color: event.target.value })} style={{ width: 64, height: 40, padding: 3, background: 'transparent', border: '1px solid var(--border)', borderRadius: 8 }} /></label><div className="form-actions"><Button variant="ghost" onClick={() => { setEditing(false); setForm(null); }}>Hủy</Button><Button onClick={() => void saveNote()}>Lưu thay đổi</Button></div></div> : <><h2 className="h2" style={{ marginBottom: 18 }}>{note.title}</h2>{note.isExpired && <span className="badge badge-danger" style={{ display: 'inline-flex', marginBottom: 12 }}>Đã hết hạn</span>}<div style={{ whiteSpace: 'pre-wrap', lineHeight: 1.8, color: '#ddd', minHeight: 180 }}>{note.content?.trim() || 'Chưa có nội dung.'}</div><small className="muted" style={{ display: 'block', marginTop: 28 }}>Cập nhật {date(note.updatedAt)}{note.expiresAt ? ` · Hết hạn ${date(note.expiresAt)}` : ''}</small></>}
         <div className="comment-composer" style={{ display: 'flex', gap: 8, marginTop: 24, paddingTop: 18, borderTop: '1px solid var(--border)' }}><input className="input" disabled={!noteQuery.data.canComment} placeholder={noteQuery.data.canComment ? 'Viết bình luận...' : 'Bạn không có quyền bình luận'} value={comment} onChange={event => setComment(event.target.value)} onKeyDown={event => { if (event.key === 'Enter') void addComment(); }} /><Button disabled={!noteQuery.data.canComment || !comment.trim()} onClick={() => void addComment()}><MessageCircle size={15} /></Button></div>
       </Card>
       <Card><div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}><h2 className="h2">Công việc</h2><button className="icon-btn" disabled={!canEdit} onClick={() => openTodo()} aria-label="Thêm công việc"><AssetIcon name="add.png" size={17} /></button></div>{todos.isLoading ? <Loading /> : todos.isError ? <ErrorBox onRetry={() => todos.refetch()} /> : sortedTodos.length ? <div className="list">{sortedTodos.map((todo: Todo) => <div className="list-row" key={todo.id} style={{ opacity: todo.isCompleted ? .55 : 1 }}><button className={`icon-btn ${todo.isCompleted ? 'badge-accent' : ''}`} disabled={!canEdit} onClick={() => void toggleTodo(todo)} aria-label="Đánh dấu hoàn thành"><AssetIcon name="tick.png" size={15} /></button><div className="grow" style={{ textDecoration: todo.isCompleted ? 'line-through' : 'none' }}><strong>{todo.title}</strong><small className="muted" style={{ display: 'block' }}>{priorityLabel(todo.priority)}{todo.dueDate ? ` · Hạn ${date(todo.dueDate)}` : ''}</small></div>{!todo.isCompleted && <span className={`badge ${todo.priority >= 3 ? 'badge-danger' : 'badge-accent'}`}>P{todo.priority}</span>}{canEdit && <button className="icon-btn" onClick={() => openTodo(todo)} aria-label="Sửa công việc"><AssetIcon name="edit.png" size={14} /></button>}{canEdit && <button className="icon-btn" onClick={() => void deleteTodo(todo)} aria-label="Xóa công việc"><AssetIcon name="delete.png" size={14} /></button>}</div>)}</div> : <Empty title="Chưa có công việc">Bấm dấu cộng để thêm công việc.</Empty>}</Card>

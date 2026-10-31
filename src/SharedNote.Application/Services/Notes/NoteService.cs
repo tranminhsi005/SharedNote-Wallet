@@ -50,7 +50,8 @@ public sealed class NoteService : INoteService
             userId,
             title,
             content,
-            color);
+            color,
+            request.ExpiresAt);
 
         await _noteRepository.AddAsync(
             note,
@@ -88,6 +89,7 @@ public sealed class NoteService : INoteService
             IncludeShared = true,
             Search = query.Search,
             IsPinned = query.IsPinned,
+            IsExpired = query.IsExpired,
             Page = page,
             PageSize = pageSize,
             SortBy = query.SortBy,
@@ -110,6 +112,8 @@ public sealed class NoteService : INoteService
                     Content = item.Note.Content,
                     Color = item.Note.Color,
                     IsPinned = item.Note.IsPinned,
+                    ExpiresAt = item.ExpiresAt,
+                    IsExpired = item.IsExpired,
                     Permission = item.Permission,
                     IsOwner = item.Permission is null,
                     CanEdit = item.Permission is null || item.Permission == NotePermission.Editor,
@@ -179,7 +183,8 @@ public sealed class NoteService : INoteService
         note.Update(
             request.Title.Trim(),
             request.Content.Trim(),
-            NormalizeNullable(request.Color));
+            NormalizeNullable(request.Color),
+            request.ExpiresAt);
 
         await _unitOfWork.SaveChangesAsync(
             cancellationToken);
@@ -289,8 +294,20 @@ public sealed class NoteService : INoteService
             Color = note.Color,
             IsPinned = note.IsPinned,
             CreatedAt = note.CreatedAt,
-            UpdatedAt = note.UpdatedAt
+            UpdatedAt = note.UpdatedAt,
+            ExpiresAt = note.ExpiresAt,
+            IsExpired = IsExpired(note)
         };
+    }
+
+    private static bool IsExpired(Note note)
+    {
+        var now = DateTime.UtcNow;
+        return (note.ExpiresAt.HasValue && note.ExpiresAt.Value <= now)
+            || note.Todos.Any(todo =>
+                !todo.IsCompleted &&
+                todo.DueDate.HasValue &&
+                todo.DueDate.Value <= now);
     }
 
     private async Task<Note> GetOwnedNoteAsync(

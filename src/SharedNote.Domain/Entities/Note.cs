@@ -18,6 +18,8 @@ public class Note
 
     public DateTime UpdatedAt { get; private set; }
 
+    public DateTime? ExpiresAt { get; private set; }
+
     public DateTime? DeletedAt { get; private set; }
 
     public long Version { get; private set; }
@@ -47,7 +49,8 @@ public class Note
         Guid ownerId,
         string title,
         string content,
-        string? color)
+        string? color,
+        DateTime? expiresAt = null)
     {
         Id = Guid.NewGuid();
 
@@ -59,6 +62,7 @@ public class Note
         IsPinned = false;
         CreatedAt = DateTime.UtcNow;
         UpdatedAt = DateTime.UtcNow;
+        ExpiresAt = expiresAt?.ToUniversalTime();
 
         Version = 1;
 
@@ -72,13 +76,15 @@ public class Note
     public void Update(
         string title,
         string content,
-        string? color)
+        string? color,
+        DateTime? expiresAt = null)
     {
         Title = title;
         Content = content;
         Color = color;
 
         UpdatedAt = DateTime.UtcNow;
+        ExpiresAt = expiresAt?.ToUniversalTime();
     }
 
     public void Pin()

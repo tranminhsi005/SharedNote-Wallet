@@ -8,4 +8,8 @@ public sealed class NoteListItemData
     public Note Note { get; init; } = null!;
 
     public NotePermission? Permission { get; init; }
+
+    public DateTime? ExpiresAt { get; init; }
+
+    public bool IsExpired { get; init; }
 }

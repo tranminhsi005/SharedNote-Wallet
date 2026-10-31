@@ -7,4 +7,6 @@ public sealed class UpdateNoteRequest
     public string Content { get; init; } = string.Empty;
 
     public string? Color { get; init; }
+
+    public DateTime? ExpiresAt { get; init; }
 }

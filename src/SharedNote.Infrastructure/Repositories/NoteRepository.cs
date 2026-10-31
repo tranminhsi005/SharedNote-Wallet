@@ -32,6 +32,7 @@ public sealed class NoteRepository : INoteRepository
         CancellationToken cancellationToken = default)
     {
         return _context.Notes
+            .Include(x => x.Todos)
             .FirstOrDefaultAsync(
                 x => x.Id == noteId,
                 cancellationToken);
@@ -68,6 +69,24 @@ public sealed class NoteRepository : INoteRepository
         {
             query = query.Where(x =>
                 x.IsPinned == filter.IsPinned.Value);
+        }
+
+        if (filter.IsExpired.HasValue)
+        {
+            var now = DateTime.UtcNow;
+            query = filter.IsExpired.Value
+                ? query.Where(x =>
+                    (x.ExpiresAt.HasValue && x.ExpiresAt.Value <= now)
+                    || x.Todos.Any(todo =>
+                        !todo.IsCompleted &&
+                        todo.DueDate.HasValue &&
+                        todo.DueDate.Value <= now))
+                : query.Where(x =>
+                    (!x.ExpiresAt.HasValue || x.ExpiresAt.Value > now)
+                    && !x.Todos.Any(todo =>
+                        !todo.IsCompleted &&
+                        todo.DueDate.HasValue &&
+                        todo.DueDate.Value <= now));
         }
 
         var sortBy =
@@ -133,6 +152,13 @@ public sealed class NoteRepository : INoteRepository
                             .Select(s =>
                                 (NotePermission?)s.Permission)
                             .FirstOrDefault()
+                ,
+                ExpiresAt = x.ExpiresAt,
+                IsExpired = (x.ExpiresAt.HasValue && x.ExpiresAt.Value <= DateTime.UtcNow)
+                    || x.Todos.Any(todo =>
+                        !todo.IsCompleted &&
+                        todo.DueDate.HasValue &&
+                        todo.DueDate.Value <= DateTime.UtcNow)
             })
         .ToListAsync(
             cancellationToken);

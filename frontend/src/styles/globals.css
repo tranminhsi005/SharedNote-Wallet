@@ -373,6 +373,21 @@ button:disabled {
 .notes-v1 .page-header {
   margin-bottom: 28px;
 }
+
+.notes-view-switch {
+  display: flex;
+  gap: 8px;
+  margin: 0 0 18px;
+  padding: 6px;
+  width: fit-content;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--panel);
+}
+
+.notes-view-switch .btn {
+  border-radius: 999px;
+}
 .notes-v1 .page-header .h1 {
   font-size: clamp(2.5rem, 5.5vw, 4.5rem);
 }

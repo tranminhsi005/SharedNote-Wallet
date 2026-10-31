@@ -32,12 +32,16 @@ public class NoteConfiguration
         builder.Property(x => x.UpdatedAt)
             .IsRequired();
 
+        builder.Property(x => x.ExpiresAt);
+
         builder.Property(x => x.Version)
             .IsRequired();
 
         builder.HasIndex(x => x.OwnerId);
 
         builder.HasIndex(x => x.UpdatedAt);
+
+        builder.HasIndex(x => x.ExpiresAt);
 
         builder.HasIndex(x => x.DeletedAt);
 

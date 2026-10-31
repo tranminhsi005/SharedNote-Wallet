@@ -29,4 +29,8 @@ public sealed class NoteResponse
     public DateTime CreatedAt { get; init; }
 
     public DateTime UpdatedAt { get; init; }
+
+    public DateTime? ExpiresAt { get; init; }
+
+    public bool IsExpired { get; init; }
 }

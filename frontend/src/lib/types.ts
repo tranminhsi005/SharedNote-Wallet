@@ -36,6 +36,8 @@ export type Note = {
   canManage?: boolean;
   createdAt: string;
   updatedAt: string;
+  expiresAt?: string | null;
+  isExpired?: boolean;
 };
 export type Todo = {
   id: string;
