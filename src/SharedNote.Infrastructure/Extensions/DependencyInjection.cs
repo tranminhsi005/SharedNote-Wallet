@@ -10,6 +10,8 @@ using SharedNote.Infrastructure.Authentication;
 using SharedNote.Infrastructure.Data;
 using SharedNote.Infrastructure.Repositories;
 using SharedNote.Infrastructure.Security;
+using SharedNote.Infrastructure.Services;
+using SharedNote.Application.Interfaces;
 
 namespace SharedNote.Infrastructure.Extensions;
 
@@ -48,6 +50,8 @@ public static class DependencyInjection
         services.AddScoped<IRefreshTokenService, RefreshTokenService>();
 
         services.AddScoped<IJwtTokenService, JwtTokenService>();
+        services.AddSingleton<IEmailSender, SmtpEmailSender>();
+        services.AddHostedService<TodoReminderHostedService>();
 
         services.AddScoped<INoteRepository, NoteRepository>();
 

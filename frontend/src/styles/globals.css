@@ -752,6 +752,9 @@ button:disabled {
 .password-field .input { padding-right: 48px; }
 .password-toggle { position: absolute; top: 50%; right: 12px; transform: translateY(-50%); display: grid; place-items: center; border: 0; background: transparent; color: var(--muted); padding: 6px; border-radius: 999px; }
 .password-toggle:hover { color: var(--accent); background: #c6ff3d12; }
+.otp-email-row { display: flex; gap: 8px; align-items: center; }
+.otp-email-row .input { min-width: 0; flex: 1; }
+.otp-email-row .btn { flex: 0 0 auto; white-space: nowrap; }
 @keyframes overlay-in { from { opacity: 0; } to { opacity: 1; } }
 @keyframes popup-in { from { opacity: 0; transform: translateY(18px) scale(.96); } to { opacity: 1; transform: translateY(0) scale(1); } }
 .toast {

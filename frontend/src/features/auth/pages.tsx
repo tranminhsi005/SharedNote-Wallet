@@ -195,9 +195,27 @@ function RegisterForm({
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [busy, setBusy] = useState(false);
+  const [otp, setOtp] = useState("");
+  const [otpSent, setOtpSent] = useState(false);
+  const [emailVerified, setEmailVerified] = useState(false);
+  const [otpBusy, setOtpBusy] = useState(false);
+  const sendOtp = async () => {
+    if (!form.email.trim()) return;
+    setOtpBusy(true); setError("");
+    try { await api.post("/auth/email-verification/send", { email: form.email.trim() }); setOtpSent(true); }
+    catch (e: any) { setError(e.response?.data?.message || "Không thể gửi OTP đến email này."); }
+    finally { setOtpBusy(false); }
+  };
+  const verifyOtp = async () => {
+    setOtpBusy(true); setError("");
+    try { await api.post("/auth/email-verification/verify", { email: form.email.trim(), code: otp }); setEmailVerified(true); }
+    catch (e: any) { setError(e.response?.data?.message || "OTP không đúng hoặc đã hết hạn."); }
+    finally { setOtpBusy(false); }
+  };
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
+    if (!emailVerified) { setError("Vui lòng xác thực email bằng OTP trước khi đăng ký."); return; }
     setBusy(true);
     setError("");
     setSuccess("");
@@ -239,15 +257,9 @@ function RegisterForm({
       </label>
       <label>
         <span className="label">Email</span>
-        <input
-          className="input"
-          type="email"
-          required
-          placeholder="you@example.com"
-          value={form.email}
-          onChange={(e) => setForm({ ...form, email: e.target.value })}
-        />
+        <div className="otp-email-row"><input className="input" type="email" required placeholder="you@example.com" value={form.email} disabled={emailVerified} onChange={(e) => { setForm({ ...form, email: e.target.value }); setEmailVerified(false); }} /><Button type="button" variant="secondary" disabled={otpBusy || emailVerified || !form.email.trim()} onClick={() => void sendOtp()}>{otpBusy ? "..." : emailVerified ? "Đã xác thực" : "Gửi OTP"}</Button></div>
       </label>
+      {otpSent && !emailVerified && <div className="otp-email-row"><input className="input" inputMode="numeric" maxLength={6} placeholder="Nhập mã OTP" value={otp} onChange={(e) => setOtp(e.target.value)} /><Button type="button" onClick={() => void verifyOtp()} disabled={otpBusy || otp.length !== 6}>Xác nhận</Button></div>}
       <label>
         <span className="label">Mật khẩu</span>
         <PasswordInput value={form.password} autoComplete="new-password" placeholder="Tối thiểu 8 ký tự" onChange={(password) => setForm({ ...form, password })} />

@@ -10,11 +10,28 @@ namespace SharedNote.API.Controllers;
 public sealed class AuthController : ControllerBase
 {
     private readonly IAuthService _authService;
+    private readonly IEmailVerificationService _emailVerificationService;
 
     public AuthController(
-        IAuthService authService)
+        IAuthService authService,
+        IEmailVerificationService emailVerificationService)
     {
         _authService = authService;
+        _emailVerificationService = emailVerificationService;
+    }
+
+    [HttpPost("email-verification/send")]
+    public async Task<IActionResult> SendEmailVerification(SendEmailVerificationRequest request, CancellationToken cancellationToken)
+    {
+        await _emailVerificationService.SendCodeAsync(request.Email, cancellationToken);
+        return Ok(ApiResponse<object>.Success(new { }, "Verification code sent."));
+    }
+
+    [HttpPost("email-verification/verify")]
+    public IActionResult VerifyEmail(VerifyEmailRequest request)
+    {
+        if (!_emailVerificationService.VerifyCode(request.Email, request.Code)) return BadRequest(new { message = "OTP không đúng hoặc đã hết hạn." });
+        return Ok(ApiResponse<object>.Success(new { verified = true }, "Email verified."));
     }
 
     [HttpPost("register")]

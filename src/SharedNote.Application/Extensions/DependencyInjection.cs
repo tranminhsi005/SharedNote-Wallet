@@ -25,6 +25,7 @@ public static class DependencyInjection
         services.AddValidatorsFromAssembly(typeof(DependencyInjection).Assembly);
 
         services.AddScoped<IAuthService, AuthService>();
+        services.AddSingleton<IEmailVerificationService, EmailVerificationService>();
 
         services.AddScoped<IUserService, UserService>();
 

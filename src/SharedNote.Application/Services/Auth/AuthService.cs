@@ -14,6 +14,7 @@ public sealed class AuthService : IAuthService
     private readonly IPasswordHasher _passwordHasher;
     private readonly IJwtTokenService _jwtTokenService;
     private readonly IRefreshTokenService _refreshTokenService;
+    private readonly IEmailVerificationService _emailVerificationService;
 
     public AuthService(
         IUserRepository userRepository,
@@ -21,7 +22,8 @@ public sealed class AuthService : IAuthService
         IUnitOfWork unitOfWork,
         IPasswordHasher passwordHasher,
         IJwtTokenService jwtTokenService,
-        IRefreshTokenService refreshTokenService)
+        IRefreshTokenService refreshTokenService,
+        IEmailVerificationService emailVerificationService)
     {
         _userRepository = userRepository;
         _refreshTokenRepository = refreshTokenRepository;
@@ -29,6 +31,7 @@ public sealed class AuthService : IAuthService
         _passwordHasher = passwordHasher;
         _jwtTokenService = jwtTokenService;
         _refreshTokenService = refreshTokenService;
+        _emailVerificationService = emailVerificationService;
     }
 
     public async Task<AuthResponse> RegisterAsync(
@@ -37,6 +40,9 @@ public sealed class AuthService : IAuthService
     {
         var username = request.Username.Trim();
         var email = request.Email.Trim().ToLowerInvariant();
+
+        if (!_emailVerificationService.IsVerified(email))
+            throw new ConflictException("Email chưa được xác thực bằng OTP.");
 
         if (await _userRepository.ExistsByUsernameAsync(
                 username,
@@ -87,6 +93,8 @@ public sealed class AuthService : IAuthService
 
         await _unitOfWork.SaveChangesAsync(
             cancellationToken);
+
+        _emailVerificationService.Consume(email);
 
         return new AuthResponse
         {
