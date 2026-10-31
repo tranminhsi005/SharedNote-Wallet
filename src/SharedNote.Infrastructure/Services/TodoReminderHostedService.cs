@@ -3,8 +3,6 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using SharedNote.Infrastructure.Data;
-using SharedNote.Application.Services.Auth;
-using SharedNote.Domain.Entities;
 
 namespace SharedNote.Infrastructure.Services;
 
@@ -31,7 +29,6 @@ public sealed class TodoReminderHostedService : BackgroundService
             using var scope = _scopeFactory.CreateScope();
             var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
             var sender = scope.ServiceProvider.GetRequiredService<SharedNote.Application.Interfaces.IEmailSender>();
-            var verification = scope.ServiceProvider.GetRequiredService<IEmailVerificationService>();
             var now = DateTime.UtcNow;
             var until = now.AddMinutes(10);
             var todos = await db.Todos.AsNoTracking().Include(x => x.Note).Where(x => !x.IsCompleted && x.DueDate.HasValue && x.DueDate > now && x.DueDate <= until).ToListAsync(cancellationToken);
@@ -39,10 +36,11 @@ public sealed class TodoReminderHostedService : BackgroundService
             {
                 var key = $"{todo.Id}:{todo.DueDate:O}";
                 if (_sent.Contains(key)) continue;
-                var recipients = await GetRecipientsAsync(db, todo.NoteId, todo.Note.OwnerId, verification, cancellationToken);
+                var recipients = await GetRecipientsAsync(db, todo.NoteId, todo.Note.OwnerId, cancellationToken);
                 foreach (var recipient in recipients)
                     await sender.SendAsync(recipient, $"Nhắc việc: {todo.Title}", $"<p>Công việc <strong>{todo.Title}</strong> của ghi chú <strong>{todo.Note.Title}</strong> sẽ đến hạn lúc {todo.DueDate:dd/MM/yyyy HH:mm}.</p>", cancellationToken);
-                _sent.Add(key);
+                if (recipients.Count > 0)
+                    _sent.Add(key);
             }
 
             var notes = await db.Notes
@@ -55,39 +53,37 @@ public sealed class TodoReminderHostedService : BackgroundService
 
             foreach (var note in notes)
             {
-                var reminderAt = new[]
-                {
-                    note.ExpiresAt,
-                    note.Todos
-                        .Where(todo => !todo.IsCompleted && todo.DueDate.HasValue)
-                        .Select(todo => todo.DueDate)
-                        .Max()
-                }
-                .Where(value => value.HasValue)
-                .Select(value => value!.Value)
-                .DefaultIfEmpty()
-                .Max();
+                // Ưu tiên hạn của ghi chú. Chỉ dùng hạn todo muộn nhất
+                // khi ghi chú không có hạn riêng.
+                var latestTodoDue = note.Todos
+                    .Where(todo => !todo.IsCompleted && todo.DueDate.HasValue)
+                    .Select(todo => todo.DueDate!.Value)
+                    .DefaultIfEmpty()
+                    .Max();
+                var reminderAt = note.ExpiresAt ??
+                    (latestTodoDue == default ? (DateTime?)null : latestTodoDue);
 
-                if (reminderAt <= now || reminderAt > until)
+                if (!reminderAt.HasValue || reminderAt.Value <= now || reminderAt.Value > until)
                     continue;
 
-                var key = $"note:{note.Id}:{reminderAt:O}";
+                var key = $"note:{note.Id}:{reminderAt.Value:O}";
                 if (_sent.Contains(key))
                     continue;
 
-                var recipients = await GetRecipientsAsync(db, note.Id, note.OwnerId, verification, cancellationToken);
+                var recipients = await GetRecipientsAsync(db, note.Id, note.OwnerId, cancellationToken);
                 var todoDue = note.Todos
                     .Where(todo => !todo.IsCompleted && todo.DueDate.HasValue)
                     .OrderByDescending(todo => todo.DueDate)
                     .FirstOrDefault();
-                var reason = todoDue is not null && todoDue.DueDate == reminderAt
-                    ? $"Công việc <strong>{todoDue.Title}</strong> trong ghi chú này sẽ đến hạn lúc {reminderAt:dd/MM/yyyy HH:mm}."
-                    : $"Ghi chú sẽ hết hạn lúc <strong>{reminderAt:dd/MM/yyyy HH:mm}</strong>.";
+                var reason = note.ExpiresAt.HasValue
+                    ? $"Ghi chú sẽ hết hạn lúc <strong>{reminderAt.Value:dd/MM/yyyy HH:mm}</strong>."
+                    : $"Công việc <strong>{todoDue!.Title}</strong> trong ghi chú này sẽ đến hạn lúc {reminderAt.Value:dd/MM/yyyy HH:mm}.";
 
                 foreach (var recipient in recipients)
                     await sender.SendAsync(recipient, $"Nhắc hạn ghi chú: {note.Title}", $"<p>Nhắc bạn về ghi chú <strong>{note.Title}</strong>.</p><p>{reason}</p>", cancellationToken);
 
-                _sent.Add(key);
+                if (recipients.Count > 0)
+                    _sent.Add(key);
             }
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { }
@@ -98,7 +94,6 @@ public sealed class TodoReminderHostedService : BackgroundService
         AppDbContext db,
         Guid noteId,
         Guid ownerId,
-        IEmailVerificationService verification,
         CancellationToken cancellationToken)
     {
         var recipients = await db.NoteShares
@@ -117,7 +112,6 @@ public sealed class TodoReminderHostedService : BackgroundService
 
         return recipients
             .Distinct(StringComparer.OrdinalIgnoreCase)
-            .Where(verification.IsVerifiedEmail)
             .ToList();
     }
 }
