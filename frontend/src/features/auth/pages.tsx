@@ -202,8 +202,8 @@ function RegisterForm({
   const sendOtp = async () => {
     if (!form.email.trim()) return;
     setOtpBusy(true); setError("");
-    try { await api.post("/auth/email-verification/send", { email: form.email.trim() }); setOtpSent(true); }
-    catch (e: any) { setError(e.response?.data?.message || "Không thể gửi OTP đến email này."); }
+    try { await api.post("/auth/email-verification/send", { email: form.email.trim() }, { timeout: 15000 }); setOtpSent(true); }
+    catch (e: any) { setError(e.response?.data?.message || (e.code === "ECONNABORTED" ? "Gửi OTP quá lâu, vui lòng thử lại." : "Không thể gửi OTP đến email này.")); }
     finally { setOtpBusy(false); }
   };
   const verifyOtp = async () => {

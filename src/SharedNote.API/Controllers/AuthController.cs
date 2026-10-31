@@ -1,4 +1,5 @@
 ﻿using Microsoft.AspNetCore.Mvc;
+using System.Net.Mail;
 using SharedNote.Application.Common;
 using SharedNote.Application.DTOs.Auth;
 using SharedNote.Application.Services.Auth;
@@ -23,8 +24,19 @@ public sealed class AuthController : ControllerBase
     [HttpPost("email-verification/send")]
     public async Task<IActionResult> SendEmailVerification(SendEmailVerificationRequest request, CancellationToken cancellationToken)
     {
-        await _emailVerificationService.SendCodeAsync(request.Email, cancellationToken);
-        return Ok(ApiResponse<object>.Success(new { }, "Verification code sent."));
+        try
+        {
+            await _emailVerificationService.SendCodeAsync(request.Email, cancellationToken);
+            return Ok(ApiResponse<object>.Success(new { }, "Verification code sent."));
+        }
+        catch (SmtpException)
+        {
+            return StatusCode(503, new { message = "Không thể kết nối Gmail để gửi OTP. Hãy kiểm tra Email__AppPassword trên Render." });
+        }
+        catch (InvalidOperationException exception) when (exception.Message.Contains("AppPassword", StringComparison.OrdinalIgnoreCase))
+        {
+            return StatusCode(503, new { message = "Backend chưa cấu hình Gmail App Password." });
+        }
     }
 
     [HttpPost("email-verification/verify")]

@@ -18,7 +18,7 @@ public sealed class SmtpEmailSender : IEmailSender
         var username = section["Username"] ?? "sharednotewallets@gmail.com";
         var password = section["AppPassword"];
         if (string.IsNullOrWhiteSpace(password)) throw new InvalidOperationException("Email:AppPassword chưa được cấu hình.");
-        using var client = new SmtpClient(host, port) { EnableSsl = true, Credentials = new NetworkCredential(username, password) };
+        using var client = new SmtpClient(host, port) { EnableSsl = true, Timeout = 15000, Credentials = new NetworkCredential(username, password) };
         using var message = new MailMessage(username, recipient, subject, htmlBody) { IsBodyHtml = true };
         cancellationToken.ThrowIfCancellationRequested();
         await client.SendMailAsync(message, cancellationToken);
