@@ -1,4 +1,5 @@
 import { FormEvent, useEffect, useMemo, useState } from 'react';
+import { motion } from 'framer-motion';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { CalendarDays, Check, ChevronLeft, ChevronRight, Edit3, MessageCircle, Pin, Plus, RotateCcw, Search, Share2, Trash2, X } from 'lucide-react';
@@ -65,8 +66,9 @@ export function NotesPage() {
   return <div className="content notes-v1">
     <PageHeader eyebrow="" title="Ghi chú" action={<Button onClick={() => setShow(true)}><AssetIcon name="add.png" size={16} /> Tạo ghi chú</Button>} />
     <div className="notes-view-switch" role="tablist" aria-label="Lọc ghi chú">
-      <button className={`btn ${view === 'active' ? 'btn-primary' : 'btn-ghost'}`} onClick={() => { setView('active'); setPage(1); }}>Ghi chú</button>
-      <button className={`btn ${view === 'expired' ? 'btn-danger' : 'btn-ghost'}`} onClick={() => { setView('expired'); setPage(1); }}>Ghi chú quá hạn</button>
+      <motion.span className={`notes-view-active-pill ${view === 'expired' ? 'expired' : ''}`} animate={{ left: view === 'active' ? 6 : 105, width: view === 'active' ? 91 : 142 }} transition={{ type: 'spring', stiffness: 260, damping: 25, mass: .8 }} />
+      <button role="tab" aria-selected={view === 'active'} className={`notes-view-button ${view === 'active' ? 'active' : ''}`} onClick={() => { setView('active'); setPage(1); }}>Ghi chú</button>
+      <button role="tab" aria-selected={view === 'expired'} className={`notes-view-button ${view === 'expired' ? 'active expired' : ''}`} onClick={() => { setView('expired'); setPage(1); }}>Ghi chú quá hạn</button>
     </div>
     <div style={{ marginBottom: 18, position: 'relative' }}>
       <Search size={17} className="muted" style={{ position: 'absolute', left: 14, top: '50%', transform: 'translateY(-50%)', pointerEvents: 'none' }} />

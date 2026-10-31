@@ -375,6 +375,7 @@ button:disabled {
 }
 
 .notes-view-switch {
+  position: relative;
   display: flex;
   gap: 8px;
   margin: 0 0 18px;
@@ -385,7 +386,47 @@ button:disabled {
   background: var(--panel);
 }
 
-.notes-view-switch .btn {
+.notes-view-button {
+  position: relative;
+  z-index: 1;
+  min-height: 38px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-weight: 650;
+  cursor: pointer;
+  transition: color .2s ease;
+}
+
+.notes-view-button.active {
+  color: #111;
+}
+
+.notes-view-button.active.expired {
+  color: #fff;
+}
+
+.notes-view-active-pill {
+  position: absolute;
+  z-index: 0;
+  inset: 6px auto 6px 6px;
+  width: 91px;
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: 0 4px 14px rgba(255, 255, 255, .22);
+}
+
+.notes-view-active-pill.expired {
+  left: 105px;
+  width: 142px;
+  background: #c6ff3d;
+  box-shadow: 0 4px 14px rgba(198, 255, 61, .2);
+}
+
+.notes-view-switch .notes-view-button {
   border-radius: 999px;
 }
 .notes-v1 .page-header .h1 {
