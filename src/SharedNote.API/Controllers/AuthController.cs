@@ -1,5 +1,5 @@
 ﻿using Microsoft.AspNetCore.Mvc;
-using System.Net.Mail;
+using System.Net;
 using SharedNote.Application.Common;
 using SharedNote.Application.DTOs.Auth;
 using SharedNote.Application.Services.Auth;
@@ -29,13 +29,19 @@ public sealed class AuthController : ControllerBase
             await _emailVerificationService.SendCodeAsync(request.Email, cancellationToken);
             return Ok(ApiResponse<object>.Success(new { }, "Verification code sent."));
         }
-        catch (SmtpException)
+        catch (HttpRequestException exception)
         {
-            return StatusCode(503, new { message = "Không thể kết nối Gmail để gửi OTP. Hãy kiểm tra Email__AppPassword trên Render." });
+            return StatusCode(
+                (int)HttpStatusCode.ServiceUnavailable,
+                new { message = "Brevo không thể gửi OTP lúc này. Vui lòng thử lại sau.", detail = exception.Message });
         }
-        catch (InvalidOperationException exception) when (exception.Message.Contains("AppPassword", StringComparison.OrdinalIgnoreCase))
+        catch (InvalidOperationException exception) when (
+            exception.Message.Contains("Email:ApiKey", StringComparison.OrdinalIgnoreCase) ||
+            exception.Message.Contains("Email:FromEmail", StringComparison.OrdinalIgnoreCase))
         {
-            return StatusCode(503, new { message = "Backend chưa cấu hình Gmail App Password." });
+            return StatusCode(
+                (int)HttpStatusCode.ServiceUnavailable,
+                new { message = "Backend chưa cấu hình Brevo email trên Render." });
         }
     }
 

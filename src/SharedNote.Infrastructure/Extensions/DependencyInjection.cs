@@ -50,7 +50,18 @@ public static class DependencyInjection
         services.AddScoped<IRefreshTokenService, RefreshTokenService>();
 
         services.AddScoped<IJwtTokenService, JwtTokenService>();
-        services.AddSingleton<IEmailSender, SmtpEmailSender>();
+        services.AddSingleton<IEmailSender>(serviceProvider =>
+        {
+            var client = new HttpClient
+            {
+                BaseAddress = new Uri("https://api.brevo.com/"),
+                Timeout = TimeSpan.FromSeconds(15)
+            };
+
+            return new BrevoEmailSender(
+                client,
+                serviceProvider.GetRequiredService<IConfiguration>());
+        });
         services.AddHostedService<TodoReminderHostedService>();
 
         services.AddScoped<INoteRepository, NoteRepository>();
