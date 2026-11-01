@@ -117,8 +117,8 @@ namespace SharedNote.Infrastructure.Data.Migrations
                     b.Property<DateTime?>("DeletedAt")
                         .HasColumnType("timestamp with time zone");
 
-                    b.Property<bool>("IsArchived")
-                        .HasColumnType("boolean");
+                    b.Property<DateTime?>("ExpiresAt")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<bool>("IsPinned")
                         .HasColumnType("boolean");
@@ -141,7 +141,7 @@ namespace SharedNote.Infrastructure.Data.Migrations
 
                     b.HasIndex("DeletedAt");
 
-                    b.HasIndex("IsArchived");
+                    b.HasIndex("ExpiresAt");
 
                     b.HasIndex("OwnerId");
 
