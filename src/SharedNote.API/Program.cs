@@ -64,8 +64,7 @@ builder.Services.AddCors(options =>
 
             policy
                 .AllowAnyHeader()
-                .AllowAnyMethod()
-                .AllowCredentials(); // Đã bổ sung AllowCredentials để hỗ trợ gửi kèm Token/Cookie từ frontend
+                .AllowAnyMethod();
         });
 });
 
