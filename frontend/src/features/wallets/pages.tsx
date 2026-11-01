@@ -401,31 +401,15 @@ export function WalletDetailPage() {
           <h2 className="h2">Thêm giao dịch</h2>
           <div className="form-grid" style={{ marginTop: 18 }}>
             <div className="tx-type-toggle">
+              <motion.span
+                className={`tx-pill ${type === "1" ? "tx-pill-income" : "tx-pill-expense"}`}
+                animate={{ left: type === "1" ? "5px" : "50%" }}
+                transition={{ type: "spring", stiffness: 235, damping: 22, mass: 0.82 }}
+              />
               <button
                 className={`tx-type-btn ${type === "1" ? "active-income" : ""}`}
                 onClick={() => setType("1")}
               >
-                {type === "1" && (
-                  <motion.span
-                    layoutId="tx-active-pill"
-                    className="tx-pill tx-pill-income"
-                    initial={{ scaleX: 0.96, scaleY: 1 }}
-                    animate={{ scaleX: [0.96, 1.08, 0.97, 1], scaleY: 1 }}
-                    transition={{
-                      layout: {
-                        type: "spring",
-                        stiffness: 235,
-                        damping: 22,
-                        mass: 0.82,
-                      },
-                      default: {
-                        duration: 0.72,
-                        times: [0, 0.48, 0.7, 1],
-                        ease: [0.22, 0.8, 0.32, 1],
-                      },
-                    }}
-                  />
-                )}
                 <span className="tx-btn-label">
                   <ArrowUpRight size={15} /> Thu nhập
                 </span>
@@ -434,27 +418,6 @@ export function WalletDetailPage() {
                 className={`tx-type-btn ${type === "2" ? "active-expense" : ""}`}
                 onClick={() => setType("2")}
               >
-                {type === "2" && (
-                  <motion.span
-                    layoutId="tx-active-pill"
-                    className="tx-pill tx-pill-expense"
-                    initial={{ scaleX: 0.96, scaleY: 1 }}
-                    animate={{ scaleX: [0.96, 1.08, 0.97, 1], scaleY: 1 }}
-                    transition={{
-                      layout: {
-                        type: "spring",
-                        stiffness: 235,
-                        damping: 22,
-                        mass: 0.82,
-                      },
-                      default: {
-                        duration: 0.72,
-                        times: [0, 0.48, 0.7, 1],
-                        ease: [0.22, 0.8, 0.32, 1],
-                      },
-                    }}
-                  />
-                )}
                 <span className="tx-btn-label">
                   <ArrowDownRight size={15} /> Chi phí
                 </span>

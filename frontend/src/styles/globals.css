@@ -499,6 +499,7 @@ button:disabled {
 
 /* ── Transaction type toggle ─────────────────────────────── */
 .tx-type-toggle {
+  position: relative;
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 0;
@@ -509,6 +510,7 @@ button:disabled {
 }
 .tx-type-btn {
   position: relative;
+  z-index: 1;
   isolation: isolate;
   display: flex;
   align-items: center;
@@ -541,7 +543,9 @@ button:disabled {
 /* Pill that slides under the active button */
 .tx-pill {
   position: absolute;
-  inset: 0;
+  top: 5px;
+  bottom: 5px;
+  width: calc(50% - 5px);
   border-radius: 999px;
   z-index: 0;
 }
