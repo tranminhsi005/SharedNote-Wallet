@@ -7,5 +7,5 @@ DROP TABLE IF EXISTS public.budgets CASCADE;
 
 DELETE FROM public."__EFMigrationsHistory"
 WHERE "MigrationId" = '20260928090321_AddBudgets';
-
+-- commit the changes to the database
 COMMIT;
