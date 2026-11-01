@@ -339,7 +339,7 @@ export function WalletDetailPage() {
         action={
           <div style={{ display: "flex", gap: 8 }}>
             <Link to="/wallets" className="btn btn-ghost">
-              Các ví
+              Quay lại
             </Link>
             {w.canManage && (
               <button
