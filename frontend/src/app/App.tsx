@@ -48,9 +48,10 @@ function PageMotion() {
   const location = useLocation();
   const outlet = useOutlet();
   return (
-    <AnimatePresence mode="sync" initial={false}>
+    <AnimatePresence mode="wait" initial={false}>
       <motion.div
-        key={location.pathname}
+        key={`${location.pathname}${location.search}`}
+        className="page-motion-shell"
         initial={{ opacity: 0, y: 28 }}
         animate={{ opacity: 1, y: 0 }}
         exit={{ opacity: 0, y: -18 }}
