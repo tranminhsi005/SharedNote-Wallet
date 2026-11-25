@@ -201,6 +201,12 @@ export function WalletDetailPage() {
   const [toWalletId, setToWalletId] = useState("");
   const [transferAmount, setTransferAmount] = useState("");
   const [transferDescription, setTransferDescription] = useState("");
+  const [txKeyword, setTxKeyword] = useState("");
+  const [txType, setTxType] = useState("");
+  const [txFromDate, setTxFromDate] = useState("");
+  const [txToDate, setTxToDate] = useState("");
+  const [reportFromDate, setReportFromDate] = useState("");
+  const [reportToDate, setReportToDate] = useState("");
   const [editOpen, setEditOpen] = useState(false);
   const [editForm, setEditForm] = useState({
     name: "",
@@ -241,10 +247,11 @@ export function WalletDetailPage() {
     },
   });
   const stats = useQuery({
-    queryKey: ["stats", walletId],
+    queryKey: ["stats", walletId, reportFromDate, reportToDate],
     queryFn: async () => {
       const r = await api.get<Statistics | ApiResponse<Statistics>>(
         `/wallets/${walletId}/statistics`,
+        { params: { fromDate: reportFromDate || undefined, toDate: reportToDate || undefined } },
       );
       const raw: any = r.data;
       return raw.data?.currentBalance === undefined ? raw : raw.data;
@@ -253,11 +260,11 @@ export function WalletDetailPage() {
     retry: false,
   });
   const tx = useQuery({
-    queryKey: ["tx", walletId],
+    queryKey: ["tx", walletId, txKeyword, txType, txFromDate, txToDate],
     queryFn: async () => {
       const r = await api.get<Page<Transaction>>(
         `/wallets/${walletId}/transactions`,
-        { params: { page: 1, pageSize: 30 } },
+        { params: { page: 1, pageSize: 30, keyword: txKeyword || undefined, type: txType || undefined, fromDate: txFromDate || undefined, toDate: txToDate || undefined } },
       );
       return r.data;
     },
@@ -342,7 +349,7 @@ export function WalletDetailPage() {
     );
   const w = wallet.data;
   const downloadCsv = async () => {
-    const response = await api.get(`/wallets/${walletId}/transactions/export.csv`, { responseType: "blob" });
+    const response = await api.get(`/wallets/${walletId}/transactions/export.csv`, { responseType: "blob", params: { keyword: txKeyword || undefined, type: txType || undefined, fromDate: txFromDate || undefined, toDate: txToDate || undefined } });
     const url = URL.createObjectURL(response.data);
     const link = document.createElement("a");
     link.href = url;
@@ -415,12 +422,13 @@ export function WalletDetailPage() {
           <p className="stat-value"><SlidingNumber value={stats.data?.transactionCount || 0} /></p>
         </Card>
       </div>
-      {stats.data?.monthly?.length ? <Card style={{ marginBottom: 16 }}>
+      <Card style={{ marginBottom: 16 }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}><h2 className="h2">Báo cáo thu chi theo tháng</h2><span className="muted">So sánh thu và chi</span></div>
+        <div className="transaction-filters" style={{ marginTop: 14 }}><input className="input" type="date" value={reportFromDate} onChange={e => setReportFromDate(e.target.value)} /><input className="input" type="date" value={reportToDate} onChange={e => setReportToDate(e.target.value)} /></div>
         <div className="monthly-report" style={{ marginTop: 18 }}>
-          {stats.data.monthly.map((item: { month: string; income: number; expense: number }) => { const max = Math.max(item.income, item.expense, 1); return <div className="monthly-report-row" key={item.month}><strong>{item.month}</strong><div className="monthly-bars"><span className="monthly-bar income" style={{ width: `${Math.max(3, item.income / max * 100)}%` }} title={`Thu ${money(item.income, w.currency)}`} /><span className="monthly-bar expense" style={{ width: `${Math.max(3, item.expense / max * 100)}%` }} title={`Chi ${money(item.expense, w.currency)}`} /></div><small className="muted">+{money(item.income, w.currency)} / -{money(item.expense, w.currency)}</small></div>; })}
+          {(stats.data?.monthly ?? []).map((item: { month: string; income: number; expense: number }) => { const max = Math.max(item.income, item.expense, 1); return <div className="monthly-report-row" key={item.month}><strong>{item.month}</strong><div className="monthly-bars"><span className="monthly-bar income" style={{ width: `${Math.max(3, item.income / max * 100)}%` }} title={`Thu ${money(item.income, w.currency)}`} /><span className="monthly-bar expense" style={{ width: `${Math.max(3, item.expense / max * 100)}%` }} title={`Chi ${money(item.expense, w.currency)}`} /></div><small className="muted">+{money(item.income, w.currency)} / -{money(item.expense, w.currency)}</small></div>; })}
         </div>
-      </Card> : null}
+      </Card>
       <div className="grid two-grid">
         <Card className="wallet-card-action">
           <h2 className="h2">Thêm giao dịch</h2>
@@ -487,6 +495,12 @@ export function WalletDetailPage() {
             >
               <Settings size={18} />
             </Link>
+          </div>
+          <div className="transaction-filters">
+            <input className="input" placeholder="Tìm nội dung giao dịch..." value={txKeyword} onChange={e => setTxKeyword(e.target.value)} />
+            <select className="select" value={txType} onChange={e => setTxType(e.target.value)}><option value="">Thu và chi</option><option value="1">Thu</option><option value="2">Chi</option></select>
+            <input className="input" type="date" value={txFromDate} onChange={e => setTxFromDate(e.target.value)} />
+            <input className="input" type="date" value={txToDate} onChange={e => setTxToDate(e.target.value)} />
           </div>
           {tx.isLoading ? (
             <Loading />

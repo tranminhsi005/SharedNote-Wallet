@@ -124,6 +124,7 @@ public sealed class NoteService : INoteService
                     CanManage = item.Permission is null,
                     CreatedAt = item.Note.CreatedAt,
                     UpdatedAt = item.Note.UpdatedAt
+                    ,NextTodoDueDate = item.NextTodoDueDate
                 });
         }
 

@@ -19,7 +19,7 @@ function NoteCard({ note, onAction }: { note: Note; onAction: (path: string, met
     </div>
     <p className="muted note-preview" style={{ fontSize: 13 }}>{note.content?.trim() || 'Chưa có nội dung'}</p>
     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-      <small className="muted">{date(note.updatedAt)}</small>
+      <small className="muted">{date(note.updatedAt)}{note.expiresAt ? ` · Hạn ghi chú ${date(note.expiresAt)}` : ''}{note.nextTodoDueDate ? ` · Hạn việc ${date(note.nextTodoDueDate)}` : ''}</small>
       <div style={{ display: 'flex', gap: 6 }}>
         <button className="icon-btn" onClick={() => onAction(`/notes/${note.id}/${note.isPinned ? 'unpin' : 'pin'}`, 'post')} aria-label="Ghim"><Pin size={15} /></button>
         <button className="icon-btn" disabled={!note.canManage} onClick={() => { if (window.confirm('Bạn có chắc muốn xóa ghi chú này?')) onAction(`/notes/${note.id}`, 'delete'); }} aria-label="Xóa ghi chú"><Trash2 size={15} /></button>

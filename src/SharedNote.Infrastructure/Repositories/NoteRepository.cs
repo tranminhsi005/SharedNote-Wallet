@@ -159,6 +159,7 @@ public sealed class NoteRepository : INoteRepository
                         !todo.IsCompleted &&
                         todo.DueDate.HasValue &&
                         todo.DueDate.Value <= DateTime.UtcNow)
+                ,NextTodoDueDate = x.Todos.Where(todo => todo.DueDate.HasValue && !todo.IsCompleted).Min(todo => (DateTime?)todo.DueDate)
             })
         .ToListAsync(
             cancellationToken);

@@ -18,6 +18,7 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
+  ListTodo,
   Search,
   WalletCards,
   X,
@@ -35,10 +36,12 @@ import { WalletsPage, WalletDetailPage } from "../features/wallets/pages";
 import { WalletSettingsPage } from "../features/wallets/WalletSettingsPage";
 import { ProfilePage } from "../features/profile/ProfilePage";
 import { NotificationsPage } from "../features/notifications/NotificationsPage";
+import { TodosPage } from "../features/todos/TodosPage";
 
 const nav = [
   { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
   { to: "/notes", label: "Ghi chú", icon: FileText },
+  { to: "/todos", label: "Công việc", icon: ListTodo },
   { to: "/wallets", label: "Ví cá nhân", icon: WalletCards },
   { to: "/notifications", label: "Thông báo", icon: Bell },
 ];
@@ -248,6 +251,7 @@ export function App() {
             <Route path="dashboard" element={<DashboardPage />} />
             <Route path="notes" element={<NotesPage />} />
             <Route path="notes/:noteId" element={<NoteDetailPage />} />
+            <Route path="todos" element={<TodosPage />} />
             <Route path="notes/trash" element={<TrashPage />} />
             <Route path="wallets" element={<WalletsPage />} />
             <Route path="wallets/:walletId" element={<WalletDetailPage />} />

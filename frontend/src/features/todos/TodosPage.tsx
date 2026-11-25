@@ -32,6 +32,7 @@ export function TodosPage() {
   const [calendarPriority, setCalendarPriority] = useState("");
   const [sortBy, setSortBy] = useState("dueDate");
   const [sortDirection, setSortDirection] = useState("asc");
+  const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const monthStart = new Date(calendarMonth.getFullYear(), calendarMonth.getMonth(), 1);
   const monthEnd = new Date(calendarMonth.getFullYear(), calendarMonth.getMonth() + 1, 0, 23, 59, 59);
   const calendar = useQuery<Todo[]>({
@@ -163,11 +164,12 @@ export function TodosPage() {
         <div className="calendar-grid">
           {calendarDays.map((date, i) => {
             const dayTodos = date ? (calendar.data ?? []).filter(t => t.dueDate && new Date(t.dueDate).toDateString() === date.toDateString()) : [];
-            return <div className={`calendar-cell ${date && date.toDateString() === new Date().toDateString() ? "today" : ""}`} key={i}>
+            return <div className={`calendar-cell ${date && date.toDateString() === new Date().toDateString() ? "today" : ""}`} key={i} onClick={() => date && setSelectedDate(date.toISOString().slice(0, 10))}>
               {date && <><span className="calendar-date">{date.getDate()}</span>{dayTodos.map(t => <div className={`calendar-todo ${t.isCompleted ? "completed" : t.isOverdue ? "overdue" : ""}`} key={t.id} title={t.noteTitle}>{t.title}<small>{new Date(t.dueDate!).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })}</small></div>)}</>}
             </div>;
           })}
         </div>
+        {selectedDate && <div className="selected-calendar-day"><strong>Công việc ngày {new Date(`${selectedDate}T00:00:00`).toLocaleDateString("vi-VN")}</strong>{(calendar.data ?? []).filter(t => t.dueDate?.startsWith(selectedDate)).map(t => <div className={`list-row ${t.isCompleted ? "muted" : t.isOverdue ? "danger" : ""}`} key={`selected-${t.id}`}><span className="grow"><strong>{t.title}</strong><small className="muted">{t.noteTitle} · {t.dueDate && new Date(t.dueDate).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })}</small></span><span className="badge">{t.isCompleted ? "Đã xong" : t.isOverdue ? "Quá hạn" : `P${t.priority}`}</span></div>)}{!(calendar.data ?? []).some(t => t.dueDate?.startsWith(selectedDate)) && <p className="muted">Không có công việc trong ngày này.</p>}</div>}
       </Card>
       {notes.isError && <div style={{ marginBottom: 16 }}><ErrorBox onRetry={() => notes.refetch()} /></div>}
       <Card>

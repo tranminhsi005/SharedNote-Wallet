@@ -716,7 +716,7 @@ button:disabled {
 .calendar-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 1px; background: var(--border, #292929); border: 1px solid var(--border, #292929); border-radius: 14px; overflow: hidden; }
 .calendar-weekdays { background: transparent; border: 0; margin-bottom: 1px; }
 .calendar-weekdays span { padding: 8px; text-align: center; color: var(--muted, #888); font-size: 12px; }
-.calendar-cell { min-height: 105px; background: #111; padding: 8px; overflow: hidden; }
+.calendar-cell { min-height: 105px; background: #111; padding: 8px; overflow: hidden; cursor: pointer; }
 .calendar-cell.today { box-shadow: inset 0 0 0 1px #c6ff3d; }
 .calendar-date { display: block; color: #ddd; font-size: 12px; margin-bottom: 6px; }
 .calendar-todo { border-left: 3px solid #c6ff3d; background: #1b1b1b; border-radius: 5px; padding: 4px 6px; margin: 4px 0; font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -736,6 +736,8 @@ button:disabled {
 .monthly-bar { display: block; height: 7px; border-radius: 99px; min-width: 3px; }
 .monthly-bar.income { background: #c6ff3d; }
 .monthly-bar.expense { background: #ff6b75; }
+.transaction-filters { display: grid; grid-template-columns: minmax(180px, 2fr) repeat(3, minmax(120px, 1fr)); gap: 8px; margin-top: 12px; }
+.selected-calendar-day { margin-top: 14px; padding: 12px; border: 1px solid var(--border, #292929); border-radius: 12px; display: grid; gap: 8px; }
 @media (max-width: 720px) {
   .global-search { top: 12px; right: 62px; width: auto; }
   .global-search-input-wrap { display: none; }
@@ -746,6 +748,7 @@ button:disabled {
   .global-search-results { top: 76px; }
   .monthly-report-row { grid-template-columns: 58px 1fr; }
   .monthly-report-row small { grid-column: 2; }
+  .transaction-filters { grid-template-columns: 1fr 1fr; }
 }
 .form-actions {
   display: flex;

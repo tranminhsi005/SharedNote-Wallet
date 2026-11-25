@@ -31,4 +31,6 @@ public sealed class NoteListItemResponse
     public DateTime? ExpiresAt { get; init; }
 
     public bool IsExpired { get; init; }
+
+    public DateTime? NextTodoDueDate { get; init; }
 }
