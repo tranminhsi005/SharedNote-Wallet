@@ -107,7 +107,13 @@ public class WalletStatisticsService
 
             TotalExpense = data.TotalExpense,
 
-            TransactionCount = data.TransactionCount
+            TransactionCount = data.TransactionCount,
+            Monthly = data.Monthly.Select(x => new MonthlyWalletStatisticsResponse
+            {
+                Month = x.Month,
+                Income = x.Income,
+                Expense = x.Expense
+            }).ToList()
         };
     }
 }

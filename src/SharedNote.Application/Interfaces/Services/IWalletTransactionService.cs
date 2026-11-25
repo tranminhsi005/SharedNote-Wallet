@@ -12,6 +12,8 @@ public interface IWalletTransactionService
     Guid walletId,
     GetWalletTransactionsRequest request);
 
+    Task<byte[]> ExportCsvAsync(Guid walletId, GetWalletTransactionsRequest request);
+
     Task<WalletTransactionResponse> GetByIdAsync(
         Guid walletId,
         Guid transactionId);

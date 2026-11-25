@@ -7,6 +7,7 @@ using SharedNote.Application.Interfaces.Repositories;
 using SharedNote.Application.Interfaces.Services;
 using SharedNote.Domain.Entities;
 using SharedNote.Domain.Enums;
+using System.Text;
 using SharedNote.Application.Services.Notifications;
 
 namespace SharedNote.Application.Services.Wallets;
@@ -193,6 +194,35 @@ public class WalletTransactionService : IWalletTransactionService
             TotalItems = result.TotalItems,
             TotalPages = totalPages
         };
+    }
+
+    public async Task<byte[]> ExportCsvAsync(Guid walletId, GetWalletTransactionsRequest request)
+    {
+        var exportRequest = new GetWalletTransactionsRequest
+        {
+            Page = 1,
+            PageSize = 100000,
+            Type = request.Type,
+            FromDate = request.FromDate,
+            ToDate = request.ToDate,
+            MinAmount = request.MinAmount,
+            MaxAmount = request.MaxAmount,
+            Keyword = request.Keyword,
+            SortBy = request.SortBy,
+            SortDirection = request.SortDirection
+        };
+        var result = await GetAllAsync(walletId, exportRequest);
+        var csv = new StringBuilder("Nội dung,Loại,Số tiền,Ngày giao dịch,Người thực hiện\r\n");
+        foreach (var item in result.Items)
+        {
+            var description = (item.Description ?? "Giao dịch").Replace("\"", "\"\"");
+            csv.Append('"').Append(description).Append("\",")
+                .Append(item.Type == WalletTransactionType.Income ? "Thu" : "Chi").Append(',')
+                .Append(item.Amount.ToString(System.Globalization.CultureInfo.InvariantCulture)).Append(',')
+                .Append(item.TransactionDate.ToString("O")).Append(',')
+                .Append('"').Append((item.CreatedByName ?? "").Replace("\"", "\"\"")).Append("\"\r\n");
+        }
+        return Encoding.UTF8.GetPreamble().Concat(Encoding.UTF8.GetBytes(csv.ToString())).ToArray();
     }
 
     public async Task<WalletTransactionResponse> GetByIdAsync(

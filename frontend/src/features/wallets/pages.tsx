@@ -341,6 +341,15 @@ export function WalletDetailPage() {
       </div>
     );
   const w = wallet.data;
+  const downloadCsv = async () => {
+    const response = await api.get(`/wallets/${walletId}/transactions/export.csv`, { responseType: "blob" });
+    const url = URL.createObjectURL(response.data);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `lich-su-giao-dich-${w.name}.csv`;
+    link.click();
+    URL.revokeObjectURL(url);
+  };
   return (
     <div className="content wallet-detail-v1">
       <PageHeader
@@ -406,6 +415,12 @@ export function WalletDetailPage() {
           <p className="stat-value"><SlidingNumber value={stats.data?.transactionCount || 0} /></p>
         </Card>
       </div>
+      {stats.data?.monthly?.length ? <Card style={{ marginBottom: 16 }}>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}><h2 className="h2">Báo cáo thu chi theo tháng</h2><span className="muted">So sánh thu và chi</span></div>
+        <div className="monthly-report" style={{ marginTop: 18 }}>
+          {stats.data.monthly.map((item: { month: string; income: number; expense: number }) => { const max = Math.max(item.income, item.expense, 1); return <div className="monthly-report-row" key={item.month}><strong>{item.month}</strong><div className="monthly-bars"><span className="monthly-bar income" style={{ width: `${Math.max(3, item.income / max * 100)}%` }} title={`Thu ${money(item.income, w.currency)}`} /><span className="monthly-bar expense" style={{ width: `${Math.max(3, item.expense / max * 100)}%` }} title={`Chi ${money(item.expense, w.currency)}`} /></div><small className="muted">+{money(item.income, w.currency)} / -{money(item.expense, w.currency)}</small></div>; })}
+        </div>
+      </Card> : null}
       <div className="grid two-grid">
         <Card className="wallet-card-action">
           <h2 className="h2">Thêm giao dịch</h2>
@@ -464,7 +479,7 @@ export function WalletDetailPage() {
           style={{ display: "flex", flexDirection: "column" }}
         >
           <div style={{ display: "flex", justifyContent: "space-between" }}>
-            <h2 className="h2">Lịch sử giao dịch</h2>
+            <div style={{ display: "flex", gap: 8, alignItems: "center" }}><h2 className="h2">Lịch sử giao dịch</h2><button className="icon-btn" onClick={() => void downloadCsv()} title="Xuất CSV"><AssetIcon name="linkto.png" size={16} /></button></div>
             <Link
               to={`/wallets/${walletId}/settings`}
               className="icon-btn"

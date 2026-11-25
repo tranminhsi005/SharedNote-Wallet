@@ -45,6 +45,15 @@ public class WalletTransactionsController : ControllerBase
         return Ok(result);
     }
 
+    [HttpGet("export.csv")]
+    public async Task<IActionResult> ExportCsv(
+        Guid walletId,
+        [FromQuery] GetWalletTransactionsRequest request)
+    {
+        var csv = await _walletTransactionService.ExportCsvAsync(walletId, request);
+        return File(csv, "text/csv; charset=utf-8", $"lich-su-giao-dich-{walletId}.csv");
+    }
+
     [HttpPost]
     public async Task<IActionResult> Create(
         Guid walletId,

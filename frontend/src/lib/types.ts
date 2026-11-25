@@ -89,6 +89,7 @@ export type Statistics = {
   totalIncome: number;
   totalExpense: number;
   transactionCount: number;
+  monthly?: { month: string; income: number; expense: number }[];
 };
 export type Notification = {
   id: string;
