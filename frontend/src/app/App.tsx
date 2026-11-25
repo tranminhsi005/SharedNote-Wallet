@@ -231,6 +231,7 @@ function Shell() {
             {(searchResults.notes ?? []).map((x: any) => <Link key={`n-${x.id}`} to={`/notes/${x.id}`} onClick={() => setSearchOpen(false)}>Ghi chú · {x.title}</Link>)}
             {(searchResults.todos ?? []).map((x: any) => <Link key={`t-${x.id}`} to={`/notes/${x.noteId}`} onClick={() => setSearchOpen(false)}>Công việc · {x.title}</Link>)}
             {(searchResults.wallets ?? []).map((x: any) => <Link key={`w-${x.id}`} to={`/wallets/${x.id}`} onClick={() => setSearchOpen(false)}>Ví · {x.name}</Link>)}
+            {(searchResults.transactions ?? []).map((x: any) => <Link key={`tx-${x.id}`} to={`/wallets/${x.walletId}`} onClick={() => setSearchOpen(false)}>Giao dịch · {x.description || "Không có nội dung"}</Link>)}
             {(searchResults.notifications ?? []).map((x: any) => <Link key={`a-${x.id}`} to="/notifications" onClick={() => setSearchOpen(false)}>Thông báo · {x.title}</Link>)}
           </div>}
         </div>

@@ -723,7 +723,7 @@ button:disabled {
 .calendar-todo small { display: block; color: #999; font-size: 10px; }
 .calendar-todo.completed { opacity: .55; text-decoration: line-through; border-color: #888; }
 .calendar-todo.overdue { border-color: #ff6969; color: #ff8585; }
-.global-search { position: absolute; z-index: 30; top: 14px; right: 96px; width: min(420px, 36vw); }
+.global-search { position: fixed; z-index: 120; top: 14px; right: 96px; width: min(420px, 36vw); }
 .global-search-input-wrap { display: flex; align-items: center; gap: 8px; background: #151515; border: 1px solid var(--border, #292929); border-radius: 999px; padding: 6px 9px 6px 14px; color: #999; }
 .global-search-input-wrap input { width: 100%; background: transparent; border: 0; outline: 0; color: #fff; }
 .global-search-mobile { display: none; }
@@ -741,7 +741,7 @@ button:disabled {
 @media (max-width: 720px) {
   .global-search { top: 12px; right: 62px; width: auto; }
   .global-search-input-wrap { display: none; }
-  .global-search.open { position: fixed; inset: 0; z-index: 100; width: auto; padding: 18px; background: #000b; }
+  .global-search.open { position: fixed; inset: 0; z-index: 1000; width: auto; padding: 18px; background: #000b; }
   .global-search.open .global-search-input-wrap { display: flex; background: #151515; }
   .global-search-mobile { display: inline-flex; background: #151515; }
   .global-search.open .global-search-mobile { display: none; }
