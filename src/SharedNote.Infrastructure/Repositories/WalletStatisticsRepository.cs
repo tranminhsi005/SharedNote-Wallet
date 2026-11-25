@@ -28,14 +28,16 @@ public class WalletStatisticsRepository
 
         if (fromDate.HasValue)
         {
+            var fromUtc = DateTime.SpecifyKind(fromDate.Value.Date, DateTimeKind.Utc);
             query = query.Where(
-                x => x.TransactionDate >= fromDate.Value);
+                x => x.TransactionDate >= fromUtc);
         }
 
         if (toDate.HasValue)
         {
+            var toUtcExclusive = DateTime.SpecifyKind(toDate.Value.Date.AddDays(1), DateTimeKind.Utc);
             query = query.Where(
-                x => x.TransactionDate < toDate.Value.Date.AddDays(1));
+                x => x.TransactionDate < toUtcExclusive);
         }
 
         decimal totalIncome =
