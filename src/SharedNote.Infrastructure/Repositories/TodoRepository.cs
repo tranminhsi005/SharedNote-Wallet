@@ -47,7 +47,7 @@ public sealed class TodoRepository : ITodoRepository
             .ToListAsync(cancellationToken);
     }
 
-    public Task<List<Todo>> GetCalendarAsync(
+    public async Task<List<Todo>> GetCalendarAsync(
         Guid userId,
         SharedNote.Application.DTOs.Todos.TodoQuery query,
         CancellationToken cancellationToken = default)
@@ -80,21 +80,23 @@ public sealed class TodoRepository : ITodoRepository
                 : todos.Where(x => x.IsCompleted || !x.DueDate.HasValue || x.DueDate >= now);
         }
 
+        var descending = string.Equals(query.SortDirection, "desc", StringComparison.OrdinalIgnoreCase);
+        var result = await todos.ToListAsync(cancellationToken);
+
         if (query.FromDate.HasValue)
         {
             var from = query.FromDate.Value.Date;
-            todos = todos.Where(x => x.DueDate.HasValue && x.DueDate.Value >= from);
+            result = result.Where(x => x.DueDate.HasValue && x.DueDate.Value >= from).ToList();
         }
         if (query.ToDate.HasValue)
         {
             var toExclusive = query.ToDate.Value.Date.AddDays(1);
-            todos = todos.Where(x => x.DueDate.HasValue && x.DueDate.Value < toExclusive);
+            result = result.Where(x => x.DueDate.HasValue && x.DueDate.Value < toExclusive).ToList();
         }
 
-        var descending = string.Equals(query.SortDirection, "desc", StringComparison.OrdinalIgnoreCase);
         return (query.SortBy ?? "dueDate").ToLowerInvariant() == "createdat"
-            ? (descending ? todos.OrderByDescending(x => x.CreatedAt) : todos.OrderBy(x => x.CreatedAt)).ToListAsync(cancellationToken)
-            : (descending ? todos.OrderByDescending(x => x.DueDate) : todos.OrderBy(x => x.DueDate)).ToListAsync(cancellationToken);
+            ? (descending ? result.OrderByDescending(x => x.CreatedAt) : result.OrderBy(x => x.CreatedAt)).ToList()
+            : (descending ? result.OrderByDescending(x => x.DueDate) : result.OrderBy(x => x.DueDate)).ToList();
     }
 
     public void Remove(Todo todo)

@@ -56,6 +56,7 @@ export function TodosPage() {
       }});
       return r.data?.data ?? [];
     },
+    retry: false,
   });
   const calendarDays = useMemo(() => {
     const firstDay = monthStart.getDay();
