@@ -35,7 +35,7 @@ public class WalletStatisticsRepository
         if (toDate.HasValue)
         {
             query = query.Where(
-                x => x.TransactionDate <= toDate.Value);
+                x => x.TransactionDate < toDate.Value.Date.AddDays(1));
         }
 
         decimal totalIncome =
