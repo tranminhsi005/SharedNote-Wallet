@@ -74,6 +74,15 @@ public sealed class TodosController : ControllerBase
                 "Todo retrieved successfully."));
     }
 
+    [HttpGet("todos/calendar")]
+    public async Task<ActionResult> GetCalendar(
+        [FromQuery] TodoQuery query,
+        CancellationToken cancellationToken)
+    {
+        var result = await _todoService.GetCalendarAsync(query, cancellationToken);
+        return Ok(new { data = result });
+    }
+
     [HttpPut("todos/{id:guid}")]
     public async Task<ActionResult<ApiResponse<TodoResponse>>> Update(
         Guid id,

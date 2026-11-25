@@ -33,6 +33,10 @@ public class NoteConfiguration
             .IsRequired();
 
         builder.Property(x => x.ExpiresAt);
+        builder.Property(x => x.HasRecurringReminder).IsRequired();
+        builder.Property(x => x.RecurrenceUnit).HasMaxLength(10);
+        builder.Property(x => x.RecurrenceInterval);
+        builder.Property(x => x.RecurrenceAt);
 
         builder.Property(x => x.Version)
             .IsRequired();

@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Check, Plus, Trash2 } from "lucide-react";
+import { CalendarDays, Check, ChevronLeft, ChevronRight, Plus, Trash2 } from "lucide-react";
 import { api } from "../../lib/apiClient";
 import type { Note, Todo } from "../../lib/types";
 import {
@@ -26,6 +26,35 @@ export function TodosPage() {
   const [noteId, setNoteId] = useState("");
   const [title, setTitle] = useState("");
   const [priority, setPriority] = useState("2");
+  const [calendarMonth, setCalendarMonth] = useState(() => new Date());
+  const [calendarSearch, setCalendarSearch] = useState("");
+  const [status, setStatus] = useState("");
+  const [calendarPriority, setCalendarPriority] = useState("");
+  const [sortBy, setSortBy] = useState("dueDate");
+  const [sortDirection, setSortDirection] = useState("asc");
+  const monthStart = new Date(calendarMonth.getFullYear(), calendarMonth.getMonth(), 1);
+  const monthEnd = new Date(calendarMonth.getFullYear(), calendarMonth.getMonth() + 1, 0, 23, 59, 59);
+  const calendar = useQuery<Todo[]>({
+    queryKey: ["todos", "calendar", calendarMonth.toISOString().slice(0, 7), calendarSearch, status, calendarPriority, sortBy, sortDirection],
+    queryFn: async () => {
+      const r = await api.get<any>("/todos/calendar", { params: {
+        fromDate: monthStart.toISOString(), toDate: monthEnd.toISOString(),
+        search: calendarSearch || undefined,
+        isCompleted: status === "" ? undefined : status === "done",
+        isOverdue: status === "overdue" ? true : undefined,
+        priority: calendarPriority || undefined, sortBy, sortDirection,
+      }});
+      return r.data?.data ?? [];
+    },
+  });
+  const calendarDays = useMemo(() => {
+    const firstDay = monthStart.getDay();
+    const days = new Date(monthEnd).getDate();
+    return Array.from({ length: Math.ceil((firstDay + days) / 7) * 7 }, (_, i) => {
+      const day = i - firstDay + 1;
+      return day < 1 || day > days ? null : new Date(calendarMonth.getFullYear(), calendarMonth.getMonth(), day);
+    });
+  }, [calendarMonth]);
   const todos = useQuery<Todo[]>({
     queryKey: ["todos", noteId],
     queryFn: async () => {
@@ -113,6 +142,32 @@ export function TodosPage() {
           value={title}
           onChange={(e) => setTitle(e.target.value)}
         />
+      </Card>
+      <Card style={{ marginBottom: 16 }}>
+        <div className="section-heading" style={{ justifyContent: "space-between" }}>
+          <h2><CalendarDays size={19} /> Lịch công việc</h2>
+          <div className="inline-actions">
+            <button className="icon-btn" onClick={() => setCalendarMonth(new Date(calendarMonth.getFullYear(), calendarMonth.getMonth() - 1, 1))}><ChevronLeft size={16} /></button>
+            <strong>{calendarMonth.toLocaleDateString("vi-VN", { month: "long", year: "numeric" })}</strong>
+            <button className="icon-btn" onClick={() => setCalendarMonth(new Date(calendarMonth.getFullYear(), calendarMonth.getMonth() + 1, 1))}><ChevronRight size={16} /></button>
+          </div>
+        </div>
+        <div className="form-grid" style={{ gridTemplateColumns: "2fr 1fr 1fr 1fr 1fr", marginBottom: 16 }}>
+          <input className="input" placeholder="Tìm theo tên công việc..." value={calendarSearch} onChange={e => setCalendarSearch(e.target.value)} />
+          <select className="select" value={status} onChange={e => setStatus(e.target.value)}><option value="">Mọi trạng thái</option><option value="done">Đã hoàn thành</option><option value="overdue">Quá hạn</option><option value="open">Chưa hoàn thành</option></select>
+          <select className="select" value={calendarPriority} onChange={e => setCalendarPriority(e.target.value)}><option value="">Mọi ưu tiên</option><option value="1">Thấp</option><option value="2">Trung bình</option><option value="3">Cao</option><option value="4">Khẩn cấp</option></select>
+          <select className="select" value={sortBy} onChange={e => setSortBy(e.target.value)}><option value="dueDate">Sắp xếp hạn</option><option value="createdAt">Sắp xếp ngày tạo</option></select>
+          <select className="select" value={sortDirection} onChange={e => setSortDirection(e.target.value)}><option value="asc">Tăng dần</option><option value="desc">Giảm dần</option></select>
+        </div>
+        <div className="calendar-grid calendar-weekdays">{["CN", "T2", "T3", "T4", "T5", "T6", "T7"].map(d => <span key={d}>{d}</span>)}</div>
+        <div className="calendar-grid">
+          {calendarDays.map((date, i) => {
+            const dayTodos = date ? (calendar.data ?? []).filter(t => t.dueDate && new Date(t.dueDate).toDateString() === date.toDateString()) : [];
+            return <div className={`calendar-cell ${date && date.toDateString() === new Date().toDateString() ? "today" : ""}`} key={i}>
+              {date && <><span className="calendar-date">{date.getDate()}</span>{dayTodos.map(t => <div className={`calendar-todo ${t.isCompleted ? "completed" : t.isOverdue ? "overdue" : ""}`} key={t.id} title={t.noteTitle}>{t.title}<small>{new Date(t.dueDate!).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })}</small></div>)}</>}
+            </div>;
+          })}
+        </div>
       </Card>
       {notes.isError && <div style={{ marginBottom: 16 }}><ErrorBox onRetry={() => notes.refetch()} /></div>}
       <Card>

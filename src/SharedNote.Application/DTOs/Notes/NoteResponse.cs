@@ -33,4 +33,8 @@ public sealed class NoteResponse
     public DateTime? ExpiresAt { get; init; }
 
     public bool IsExpired { get; init; }
+    public bool HasRecurringReminder { get; init; }
+    public string? RecurrenceUnit { get; init; }
+    public int? RecurrenceInterval { get; init; }
+    public DateTime? RecurrenceAt { get; init; }
 }

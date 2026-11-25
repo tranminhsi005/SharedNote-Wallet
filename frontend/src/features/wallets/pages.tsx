@@ -45,6 +45,7 @@ export function WalletsPage() {
     currency: "VND",
     initialBalance: "0",
     allowNegativeBalance: false,
+    monthlyBudget: "",
     description: "",
   });
   const qc = useQueryClient();
@@ -53,6 +54,7 @@ export function WalletsPage() {
       api.post("/wallets", {
         ...form,
         initialBalance: Number(form.initialBalance),
+        monthlyBudget: form.monthlyBudget ? Number(form.monthlyBudget) : null,
       }),
     onSuccess: () => {
       setShow(false);
@@ -161,6 +163,14 @@ export function WalletsPage() {
                 />
                 Cho phép số dư âm
               </label>
+              <input
+                className="input"
+                type="number"
+                min="0"
+                placeholder="Ngân sách tháng (không bắt buộc)"
+                value={form.monthlyBudget}
+                onChange={(e) => setForm({ ...form, monthlyBudget: e.target.value })}
+              />
               <textarea
                 className="textarea"
                 placeholder="Mô tả ví (không bắt buộc)"

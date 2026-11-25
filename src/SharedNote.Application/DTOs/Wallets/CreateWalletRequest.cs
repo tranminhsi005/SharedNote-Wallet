@@ -13,4 +13,5 @@ public sealed class CreateWalletRequest
     public bool AllowNegativeBalance { get; init; }
 
     public string? Description { get; init; }
+    public decimal? MonthlyBudget { get; init; }
 }

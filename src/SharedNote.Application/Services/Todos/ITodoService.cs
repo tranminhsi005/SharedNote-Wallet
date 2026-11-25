@@ -14,6 +14,10 @@ public interface ITodoService
         TodoQuery query,
         CancellationToken cancellationToken = default);
 
+    Task<List<TodoResponse>> GetCalendarAsync(
+        TodoQuery query,
+        CancellationToken cancellationToken = default);
+
     Task<TodoResponse> GetByIdAsync(
         Guid todoId,
         CancellationToken cancellationToken = default);

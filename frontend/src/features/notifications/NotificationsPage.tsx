@@ -11,6 +11,10 @@ const notificationTitle = (title?: string) => ({
   'Note shared with you': 'Ghi chú được chia sẻ',
   'Note permission changed': 'Quyền ghi chú đã thay đổi',
   'Note access revoked': 'Đã thu hồi quyền truy cập',
+  'Sắp đến hạn công việc': 'Sắp đến hạn công việc',
+  'Công việc đã quá hạn': 'Công việc đã quá hạn',
+  'Sắp vượt ngân sách': 'Sắp vượt ngân sách',
+  'Đã vượt ngân sách': 'Đã vượt ngân sách',
 }[title || ''] || title || 'Thông báo mới');
 const notificationMessage = (message?: string) => {
   if (!message) return 'Bạn có một cập nhật mới trong SharedNote.';

@@ -8,6 +8,8 @@ public sealed class TodoResponse
 
     public Guid NoteId { get; init; }
 
+    public string NoteTitle { get; init; } = string.Empty;
+
     public string Title { get; init; } = string.Empty;
 
     public string? Description { get; init; }

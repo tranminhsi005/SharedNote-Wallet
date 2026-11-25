@@ -20,6 +20,11 @@ public class Note
 
     public DateTime? ExpiresAt { get; private set; }
 
+    public bool HasRecurringReminder { get; private set; }
+    public string? RecurrenceUnit { get; private set; }
+    public int? RecurrenceInterval { get; private set; }
+    public DateTime? RecurrenceAt { get; private set; }
+
     public DateTime? DeletedAt { get; private set; }
 
     public long Version { get; private set; }
@@ -50,7 +55,11 @@ public class Note
         string title,
         string content,
         string? color,
-        DateTime? expiresAt = null)
+        DateTime? expiresAt = null,
+        bool hasRecurringReminder = false,
+        string? recurrenceUnit = null,
+        int? recurrenceInterval = null,
+        DateTime? recurrenceAt = null)
     {
         Id = Guid.NewGuid();
 
@@ -63,6 +72,10 @@ public class Note
         CreatedAt = DateTime.UtcNow;
         UpdatedAt = DateTime.UtcNow;
         ExpiresAt = expiresAt?.ToUniversalTime();
+        HasRecurringReminder = hasRecurringReminder;
+        RecurrenceUnit = recurrenceUnit;
+        RecurrenceInterval = recurrenceInterval;
+        RecurrenceAt = recurrenceAt?.ToUniversalTime();
 
         Version = 1;
 
@@ -77,7 +90,11 @@ public class Note
         string title,
         string content,
         string? color,
-        DateTime? expiresAt = null)
+        DateTime? expiresAt = null,
+        bool hasRecurringReminder = false,
+        string? recurrenceUnit = null,
+        int? recurrenceInterval = null,
+        DateTime? recurrenceAt = null)
     {
         Title = title;
         Content = content;
@@ -85,6 +102,10 @@ public class Note
 
         UpdatedAt = DateTime.UtcNow;
         ExpiresAt = expiresAt?.ToUniversalTime();
+        HasRecurringReminder = hasRecurringReminder;
+        RecurrenceUnit = recurrenceUnit;
+        RecurrenceInterval = recurrenceInterval;
+        RecurrenceAt = recurrenceAt?.ToUniversalTime();
     }
 
     public void Pin()
@@ -124,6 +145,20 @@ public class Note
     public void IncreaseVersion()
     {
         Version++;
+        UpdatedAt = DateTime.UtcNow;
+    }
+
+    public void ScheduleNextReminder()
+    {
+        if (!HasRecurringReminder || !RecurrenceAt.HasValue || !RecurrenceInterval.HasValue)
+            return;
+
+        RecurrenceAt = RecurrenceUnit?.ToLowerInvariant() switch
+        {
+            "month" => RecurrenceAt.Value.AddMonths(RecurrenceInterval.Value),
+            "year" => RecurrenceAt.Value.AddYears(RecurrenceInterval.Value),
+            _ => RecurrenceAt.Value.AddDays(RecurrenceInterval.Value)
+        };
         UpdatedAt = DateTime.UtcNow;
     }
 }

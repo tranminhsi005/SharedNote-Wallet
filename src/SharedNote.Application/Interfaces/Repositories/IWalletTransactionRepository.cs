@@ -5,6 +5,7 @@ namespace SharedNote.Application.Interfaces.Repositories;
 
 public interface IWalletTransactionRepository
 {
+    Task<decimal> GetExpenseTotalAsync(Guid walletId, DateTime fromDate, DateTime toDate);
     Task AddAsync(WalletTransaction transaction);
 
     Task<WalletTransaction?> GetByIdAsync(Guid id);

@@ -29,6 +29,7 @@ public sealed class TodoRepository : ITodoRepository
         CancellationToken cancellationToken = default)
     {
         return _context.Todos
+            .Include(x => x.Note)
             .FirstOrDefaultAsync(
                 x => x.Id == todoId,
                 cancellationToken);
@@ -44,6 +45,50 @@ public sealed class TodoRepository : ITodoRepository
             .OrderBy(x => x.Position)
             .ThenBy(x => x.CreatedAt)
             .ToListAsync(cancellationToken);
+    }
+
+    public Task<List<Todo>> GetCalendarAsync(
+        Guid userId,
+        SharedNote.Application.DTOs.Todos.TodoQuery query,
+        CancellationToken cancellationToken = default)
+    {
+        var todos = _context.Todos
+            .AsNoTracking()
+            .Include(x => x.Note)
+            .Where(x =>
+                x.Note.DeletedAt == null &&
+                (x.Note.OwnerId == userId ||
+                 x.Note.Shares.Any(s => s.UserId == userId)));
+
+        if (!string.IsNullOrWhiteSpace(query.Search))
+        {
+            var search = query.Search.Trim();
+            todos = todos.Where(x => x.Title.Contains(search) ||
+                (x.Description != null && x.Description.Contains(search)));
+        }
+
+        if (query.IsCompleted.HasValue)
+            todos = todos.Where(x => x.IsCompleted == query.IsCompleted.Value);
+        if (query.Priority.HasValue)
+            todos = todos.Where(x => x.Priority == query.Priority.Value);
+
+        if (query.IsOverdue.HasValue)
+        {
+            var now = DateTime.UtcNow;
+            todos = query.IsOverdue.Value
+                ? todos.Where(x => !x.IsCompleted && x.DueDate.HasValue && x.DueDate < now)
+                : todos.Where(x => x.IsCompleted || !x.DueDate.HasValue || x.DueDate >= now);
+        }
+
+        if (query.FromDate.HasValue)
+            todos = todos.Where(x => x.DueDate >= query.FromDate.Value);
+        if (query.ToDate.HasValue)
+            todos = todos.Where(x => x.DueDate <= query.ToDate.Value);
+
+        var descending = string.Equals(query.SortDirection, "desc", StringComparison.OrdinalIgnoreCase);
+        return (query.SortBy ?? "dueDate").ToLowerInvariant() == "createdat"
+            ? (descending ? todos.OrderByDescending(x => x.CreatedAt) : todos.OrderBy(x => x.CreatedAt)).ToListAsync(cancellationToken)
+            : (descending ? todos.OrderByDescending(x => x.DueDate) : todos.OrderBy(x => x.DueDate)).ToListAsync(cancellationToken);
     }
 
     public void Remove(Todo todo)

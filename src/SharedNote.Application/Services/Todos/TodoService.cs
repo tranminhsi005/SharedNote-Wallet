@@ -52,6 +52,11 @@ public sealed class TodoService : ITodoService
                 "Note was not found.");
         }
 
+        if (note.HasRecurringReminder && request.DueDate.HasValue)
+        {
+            throw new ConflictException("Công việc trong ghi chú định kỳ không được có hạn riêng.");
+        }
+
         var todo = new Todo(
             noteId,
             request.Title.Trim(),
@@ -134,6 +139,15 @@ public sealed class TodoService : ITodoService
         return MapToResponse(todo);
     }
 
+    public async Task<List<TodoResponse>> GetCalendarAsync(
+        TodoQuery query,
+        CancellationToken cancellationToken = default)
+    {
+        var userId = GetCurrentUserId();
+        var todos = await _todoRepository.GetCalendarAsync(userId, query, cancellationToken);
+        return todos.Select(MapToResponse).ToList();
+    }
+
     public async Task<TodoResponse> UpdateAsync(
         Guid todoId,
         UpdateTodoRequest request,
@@ -149,6 +163,11 @@ public sealed class TodoService : ITodoService
         await _noteAccessService.EnsureEditAsync(
             todo.NoteId,
             cancellationToken);
+
+        if (todo.Note?.HasRecurringReminder == true && request.DueDate.HasValue)
+        {
+            throw new ConflictException("Công việc trong ghi chú định kỳ không được có hạn riêng.");
+        }
 
         todo.Update(
             request.Title.Trim(),
@@ -298,6 +317,7 @@ public sealed class TodoService : ITodoService
         {
             Id = todo.Id,
             NoteId = todo.NoteId,
+            NoteTitle = todo.Note?.Title ?? string.Empty,
             Title = todo.Title,
             Description = todo.Description,
             IsCompleted = todo.IsCompleted,

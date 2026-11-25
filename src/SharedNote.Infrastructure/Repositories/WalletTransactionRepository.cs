@@ -16,6 +16,17 @@ public class WalletTransactionRepository
         _context = context;
     }
 
+    public Task<decimal> GetExpenseTotalAsync(Guid walletId, DateTime fromDate, DateTime toDate)
+    {
+        return _context.WalletTransactions
+            .Where(x => x.WalletId == walletId &&
+                        x.Type == WalletTransactionType.Expense &&
+                        x.TransactionDate >= fromDate &&
+                        x.TransactionDate <= toDate)
+            .SumAsync(x => (decimal?)x.Amount)!
+            .ContinueWith(task => task.Result ?? 0m);
+    }
+
     public async Task AddAsync(WalletTransaction transaction)
     {
         await _context.WalletTransactions

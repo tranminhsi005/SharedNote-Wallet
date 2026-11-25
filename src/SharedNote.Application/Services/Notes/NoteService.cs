@@ -51,7 +51,11 @@ public sealed class NoteService : INoteService
             title,
             content,
             color,
-            request.ExpiresAt);
+            request.ExpiresAt,
+            request.HasRecurringReminder,
+            request.RecurrenceUnit,
+            request.RecurrenceInterval,
+            request.RecurrenceAt);
 
         await _noteRepository.AddAsync(
             note,
@@ -184,7 +188,11 @@ public sealed class NoteService : INoteService
             request.Title.Trim(),
             request.Content.Trim(),
             NormalizeNullable(request.Color),
-            request.ExpiresAt);
+            request.ExpiresAt,
+            request.HasRecurringReminder,
+            request.RecurrenceUnit,
+            request.RecurrenceInterval,
+            request.RecurrenceAt);
 
         await _unitOfWork.SaveChangesAsync(
             cancellationToken);
@@ -296,7 +304,11 @@ public sealed class NoteService : INoteService
             CreatedAt = note.CreatedAt,
             UpdatedAt = note.UpdatedAt,
             ExpiresAt = note.ExpiresAt,
-            IsExpired = IsExpired(note)
+            IsExpired = IsExpired(note),
+            HasRecurringReminder = note.HasRecurringReminder,
+            RecurrenceUnit = note.RecurrenceUnit,
+            RecurrenceInterval = note.RecurrenceInterval,
+            RecurrenceAt = note.RecurrenceAt
         };
     }
 

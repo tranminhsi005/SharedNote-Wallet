@@ -38,10 +38,15 @@ export type Note = {
   updatedAt: string;
   expiresAt?: string | null;
   isExpired?: boolean;
+  hasRecurringReminder?: boolean;
+  recurrenceUnit?: string | null;
+  recurrenceInterval?: number | null;
+  recurrenceAt?: string | null;
 };
 export type Todo = {
   id: string;
   noteId: string;
+  noteTitle?: string;
   title: string;
   description?: string | null;
   isCompleted: boolean;
@@ -61,6 +66,7 @@ export type Wallet = {
   initialBalance: number;
   currentBalance: number;
   allowNegativeBalance: boolean;
+  monthlyBudget?: number | null;
   description?: string | null;
   isActive: boolean;
   createdAt: string;

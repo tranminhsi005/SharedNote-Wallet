@@ -53,7 +53,8 @@ public sealed class WalletService : IWalletService
                 request.Currency.Trim().ToUpperInvariant(),
                 request.InitialBalance,
                 request.AllowNegativeBalance,
-                NormalizeNullable(request.Description));
+                NormalizeNullable(request.Description),
+                request.MonthlyBudget);
 
             await _walletRepository.AddAsync(
                 wallet,
@@ -84,6 +85,7 @@ public sealed class WalletService : IWalletService
                     wallet.InitialBalance,
                     wallet.CurrentBalance,
                     wallet.AllowNegativeBalance,
+                    wallet.MonthlyBudget,
                     wallet.Description,
                     wallet.IsActive
                 });
@@ -201,6 +203,7 @@ public sealed class WalletService : IWalletService
                 wallet.InitialBalance,
                 wallet.CurrentBalance,
                 wallet.AllowNegativeBalance,
+                wallet.MonthlyBudget,
                 wallet.Description,
                 wallet.IsActive
             };
@@ -210,7 +213,8 @@ public sealed class WalletService : IWalletService
                 request.Type.Trim(),
                 request.Currency.Trim().ToUpperInvariant(),
                 request.AllowNegativeBalance,
-                NormalizeNullable(request.Description));
+                NormalizeNullable(request.Description),
+                request.MonthlyBudget);
 
             var newValue = new
             {
@@ -222,6 +226,7 @@ public sealed class WalletService : IWalletService
                 wallet.InitialBalance,
                 wallet.CurrentBalance,
                 wallet.AllowNegativeBalance,
+                    wallet.MonthlyBudget,
                 wallet.Description,
                 wallet.IsActive
             };
@@ -364,6 +369,7 @@ public sealed class WalletService : IWalletService
             CurrentBalance = wallet.CurrentBalance,
             AllowNegativeBalance =
                 wallet.AllowNegativeBalance,
+            MonthlyBudget = wallet.MonthlyBudget,
             Description = wallet.Description,
             IsActive = wallet.IsActive,
             CreatedAt = wallet.CreatedAt,

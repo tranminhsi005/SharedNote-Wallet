@@ -85,6 +85,33 @@ public sealed class TodoReminderHostedService : BackgroundService
                 if (recipients.Count > 0)
                     _sent.Add(key);
             }
+
+            var recurringNotes = await db.Notes
+                .Include(x => x.Todos)
+                .Where(x => x.DeletedAt == null && x.HasRecurringReminder &&
+                            x.RecurrenceAt.HasValue && x.RecurrenceAt > now && x.RecurrenceAt <= until)
+                .ToListAsync(cancellationToken);
+
+            foreach (var note in recurringNotes)
+            {
+                var key = $"recurring:{note.Id}:{note.RecurrenceAt!.Value:O}";
+                if (_sent.Contains(key))
+                    continue;
+
+                var recipients = await GetRecipientsAsync(db, note.Id, note.OwnerId, cancellationToken);
+                foreach (var recipient in recipients)
+                    await sender.SendAsync(recipient, $"Nhắc định kỳ: {note.Title}",
+                        $"<p>Đến lịch nhắc định kỳ cho ghi chú <strong>{note.Title}</strong>.</p>", cancellationToken);
+
+                if (recipients.Count > 0)
+                {
+                    _sent.Add(key);
+                    note.ScheduleNextReminder();
+                }
+            }
+
+            if (recurringNotes.Count > 0)
+                await db.SaveChangesAsync(cancellationToken);
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { }
         catch (Exception exception) { _logger.LogError(exception, "Không thể gửi email nhắc Todo."); }

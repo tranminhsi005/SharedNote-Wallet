@@ -7,6 +7,7 @@ using SharedNote.Application.Interfaces.Repositories;
 using SharedNote.Application.Interfaces.Services;
 using SharedNote.Domain.Entities;
 using SharedNote.Domain.Enums;
+using SharedNote.Application.Services.Notifications;
 
 namespace SharedNote.Application.Services.Wallets;
 
@@ -19,6 +20,7 @@ public class WalletTransactionService : IWalletTransactionService
     private readonly ICurrentUserService _currentUserService;
     private readonly IUserRepository _userRepository;
     private readonly IWalletAuditLogService _auditLogService;
+    private readonly INotificationWriter _notificationWriter;
 
     public WalletTransactionService(
         IWalletRepository walletRepository,
@@ -27,7 +29,8 @@ public class WalletTransactionService : IWalletTransactionService
         IUnitOfWork unitOfWork,
         ICurrentUserService currentUserService,
         IWalletAuditLogService auditLogService,
-        IUserRepository userRepository)
+        IUserRepository userRepository,
+        INotificationWriter notificationWriter)
     {
         _walletRepository = walletRepository;
         _walletTransactionRepository = walletTransactionRepository;
@@ -36,6 +39,7 @@ public class WalletTransactionService : IWalletTransactionService
         _currentUserService = currentUserService;
         _auditLogService = auditLogService;
         _userRepository = userRepository;
+        _notificationWriter = notificationWriter;
     }
 
     public async Task<WalletTransactionResponse> CreateAsync(
@@ -112,6 +116,21 @@ public class WalletTransactionService : IWalletTransactionService
                 });
 
             await _unitOfWork.SaveChangesAsync();
+
+            if (wallet.MonthlyBudget.HasValue && request.Type == WalletTransactionType.Expense)
+            {
+                var firstDay = new DateTime(DateTime.UtcNow.Year, DateTime.UtcNow.Month, 1, 0, 0, 0, DateTimeKind.Utc);
+                var totalExpense = await _walletTransactionRepository.GetExpenseTotalAsync(wallet.Id, firstDay, DateTime.UtcNow);
+                var ratio = totalExpense / wallet.MonthlyBudget.Value;
+                if (ratio >= 1m || ratio >= .8m)
+                {
+                    var type = ratio >= 1m ? NotificationType.BudgetExceeded : NotificationType.BudgetWarning;
+                    var title = ratio >= 1m ? "Đã vượt ngân sách" : "Sắp vượt ngân sách";
+                    await _notificationWriter.NotifyAsync(wallet.OwnerId, type, title,
+                        $"Ví {wallet.Name} đã sử dụng {totalExpense:N0}/{wallet.MonthlyBudget.Value:N0} {wallet.Currency} ngân sách tháng này.");
+                    await _unitOfWork.SaveChangesAsync();
+                }
+            }
 
             await dbTransaction.CommitAsync();
 

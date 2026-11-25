@@ -43,6 +43,9 @@ public sealed class WalletConfiguration
         builder.Property(x => x.Description)
             .HasMaxLength(1000);
 
+        builder.Property(x => x.MonthlyBudget)
+            .HasPrecision(19, 4);
+
         builder.Property(x => x.IsActive)
             .IsRequired();
 

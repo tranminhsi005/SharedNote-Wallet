@@ -18,6 +18,7 @@ import {
   LayoutDashboard,
   LogOut,
   Menu,
+  Search,
   WalletCards,
   X,
 } from "lucide-react";
@@ -69,6 +70,14 @@ function Shell() {
   const loc = useLocation();
   const navg = useNavigate();
   const queryClient = useQueryClient();
+  const [globalSearch, setGlobalSearch] = useState("");
+  const [searchOpen, setSearchOpen] = useState(false);
+  const { data: searchResults } = useQuery<any>({
+    queryKey: ["global-search", globalSearch],
+    queryFn: async () => (await api.get("/search", { params: { q: globalSearch } })).data,
+    enabled: globalSearch.trim().length >= 2,
+    staleTime: 300,
+  });
   const { data: user } = useQuery({
     queryKey: ["me"],
     queryFn: async () => (await api.get<{ data: User }>("/users/me")).data.data,
@@ -208,6 +217,20 @@ function Shell() {
         <LogOut size={18} />
       </button>
       <main className={`main ${collapsed ? "expanded" : ""}`}>
+        <div className={`global-search ${searchOpen ? "open" : ""}`}>
+          <button className="global-search-mobile icon-btn" onClick={() => setSearchOpen(true)} aria-label="Tìm kiếm"><Search size={18} /></button>
+          <div className="global-search-input-wrap">
+            <Search size={16} />
+            <input value={globalSearch} onFocus={() => setSearchOpen(true)} onChange={e => setGlobalSearch(e.target.value)} placeholder="Tìm công việc, giao dịch, ví, thông báo..." />
+            {searchOpen && globalSearch && <button className="icon-btn" onClick={() => { setGlobalSearch(""); setSearchOpen(false); }}><X size={15} /></button>}
+          </div>
+          {searchOpen && globalSearch.trim().length >= 2 && searchResults && <div className="global-search-results">
+            {(searchResults.notes ?? []).map((x: any) => <Link key={`n-${x.id}`} to={`/notes/${x.id}`} onClick={() => setSearchOpen(false)}>Ghi chú · {x.title}</Link>)}
+            {(searchResults.todos ?? []).map((x: any) => <Link key={`t-${x.id}`} to={`/notes/${x.noteId}`} onClick={() => setSearchOpen(false)}>Công việc · {x.title}</Link>)}
+            {(searchResults.wallets ?? []).map((x: any) => <Link key={`w-${x.id}`} to={`/wallets/${x.id}`} onClick={() => setSearchOpen(false)}>Ví · {x.name}</Link>)}
+            {(searchResults.notifications ?? []).map((x: any) => <Link key={`a-${x.id}`} to="/notifications" onClick={() => setSearchOpen(false)}>Thông báo · {x.title}</Link>)}
+          </div>}
+        </div>
         <Outlet />
       </main>
     </div>

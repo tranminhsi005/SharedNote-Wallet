@@ -16,5 +16,10 @@ public interface ITodoRepository
         Guid noteId,
         CancellationToken cancellationToken = default);
 
+    Task<List<Todo>> GetCalendarAsync(
+        Guid userId,
+        SharedNote.Application.DTOs.Todos.TodoQuery query,
+        CancellationToken cancellationToken = default);
+
     void Remove(Todo todo);
 }

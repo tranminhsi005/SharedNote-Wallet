@@ -23,6 +23,7 @@ public sealed class WalletResponse
     public decimal CurrentBalance { get; init; }
 
     public bool AllowNegativeBalance { get; init; }
+    public decimal? MonthlyBudget { get; init; }
 
     public string? Description { get; init; }
 

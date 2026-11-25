@@ -22,6 +22,8 @@ public sealed class Wallet
 
     public bool AllowNegativeBalance { get; private set; }
 
+    public decimal? MonthlyBudget { get; private set; }
+
     public DateTime CreatedAt { get; private set; }
 
     public DateTime UpdatedAt { get; private set; }
@@ -42,7 +44,8 @@ public sealed class Wallet
     string currency,
     decimal initialBalance,
     bool allowNegativeBalance,
-    string? description)
+    string? description,
+    decimal? monthlyBudget = null)
     {
         Id = Guid.NewGuid();
 
@@ -59,6 +62,7 @@ public sealed class Wallet
         CurrentBalance = initialBalance;
 
         AllowNegativeBalance = allowNegativeBalance;
+        MonthlyBudget = monthlyBudget;
 
         Description = description;
 
@@ -74,12 +78,14 @@ public sealed class Wallet
     string type,
     string currency,
     bool allowNegativeBalance,
-    string? description)
+    string? description,
+    decimal? monthlyBudget = null)
     {
         Name = name;
         Type = type;
         Currency = currency;
         AllowNegativeBalance = allowNegativeBalance;
+        MonthlyBudget = monthlyBudget;
         Description = description;
 
         UpdatedAt = DateTime.UtcNow;
