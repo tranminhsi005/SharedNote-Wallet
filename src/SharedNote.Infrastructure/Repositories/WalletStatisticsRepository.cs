@@ -55,16 +55,27 @@ public class WalletStatisticsRepository
         int transactionCount =
             await query.CountAsync();
 
-        var monthly = await query
+        var monthlyGroups = await query
             .GroupBy(x => new { x.TransactionDate.Year, x.TransactionDate.Month })
-            .Select(g => new MonthlyWalletStatisticsData
+            .Select(g => new
             {
-                Month = $"{g.Key.Year:D4}-{g.Key.Month:D2}",
+                g.Key.Year,
+                g.Key.Month,
                 Income = g.Where(x => x.Type == WalletTransactionType.Income).Sum(x => (decimal?)x.Amount) ?? 0,
                 Expense = g.Where(x => x.Type == WalletTransactionType.Expense).Sum(x => (decimal?)x.Amount) ?? 0
             })
-            .OrderBy(x => x.Month)
             .ToListAsync();
+
+        var monthly = monthlyGroups
+            .OrderBy(x => x.Year)
+            .ThenBy(x => x.Month)
+            .Select(x => new MonthlyWalletStatisticsData
+            {
+                Month = $"{x.Year:D4}-{x.Month:D2}",
+                Income = x.Income,
+                Expense = x.Expense
+            })
+            .ToList();
 
         return new WalletStatisticsData
         {
