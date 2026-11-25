@@ -11,6 +11,15 @@ import {
   Loading,
   PageHeader,
 } from "../../components/ui";
+
+const localDateKey = (date: Date) =>
+  `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+
+const todoDateKey = (value: string) => {
+  const date = new Date(value);
+  return localDateKey(date);
+};
+
 export function TodosPage() {
   const qc = useQueryClient();
   const notes = useQuery<Note[]>({
@@ -39,7 +48,7 @@ export function TodosPage() {
     queryKey: ["todos", "calendar", calendarMonth.toISOString().slice(0, 7), calendarSearch, status, calendarPriority, sortBy, sortDirection],
     queryFn: async () => {
       const r = await api.get<any>("/todos/calendar", { params: {
-        fromDate: monthStart.toISOString(), toDate: monthEnd.toISOString(),
+        fromDate: `${localDateKey(monthStart)}T00:00:00`, toDate: `${localDateKey(monthEnd)}T23:59:59`,
         search: calendarSearch || undefined,
         isCompleted: status === "" ? undefined : status === "done",
         isOverdue: status === "overdue" ? true : undefined,
@@ -163,13 +172,13 @@ export function TodosPage() {
         <div className="calendar-grid calendar-weekdays">{["CN", "T2", "T3", "T4", "T5", "T6", "T7"].map(d => <span key={d}>{d}</span>)}</div>
         <div className="calendar-grid">
           {calendarDays.map((date, i) => {
-            const dayTodos = date ? (calendar.data ?? []).filter(t => t.dueDate && new Date(t.dueDate).toDateString() === date.toDateString()) : [];
-            return <div className={`calendar-cell ${date && date.toDateString() === new Date().toDateString() ? "today" : ""}`} key={i} onClick={() => date && setSelectedDate(date.toISOString().slice(0, 10))}>
+            const dayTodos = date ? (calendar.data ?? []).filter(t => t.dueDate && todoDateKey(t.dueDate) === localDateKey(date)) : [];
+            return <div className={`calendar-cell ${date && localDateKey(date) === localDateKey(new Date()) ? "today" : ""}`} key={i} onClick={() => date && setSelectedDate(localDateKey(date))}>
               {date && <><span className="calendar-date">{date.getDate()}</span>{dayTodos.map(t => <div className={`calendar-todo ${t.isCompleted ? "completed" : t.isOverdue ? "overdue" : ""}`} key={t.id} title={t.noteTitle}>{t.title}<small>{new Date(t.dueDate!).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })}</small></div>)}</>}
             </div>;
           })}
         </div>
-        {selectedDate && <div className="selected-calendar-day"><strong>Công việc ngày {new Date(`${selectedDate}T00:00:00`).toLocaleDateString("vi-VN")}</strong>{(calendar.data ?? []).filter(t => t.dueDate?.startsWith(selectedDate)).map(t => <div className={`list-row ${t.isCompleted ? "muted" : t.isOverdue ? "danger" : ""}`} key={`selected-${t.id}`}><span className="grow"><strong>{t.title}</strong><small className="muted">{t.noteTitle} · {t.dueDate && new Date(t.dueDate).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })}</small></span><span className="badge">{t.isCompleted ? "Đã xong" : t.isOverdue ? "Quá hạn" : `P${t.priority}`}</span></div>)}{!(calendar.data ?? []).some(t => t.dueDate?.startsWith(selectedDate)) && <p className="muted">Không có công việc trong ngày này.</p>}</div>}
+        {selectedDate && <div className="selected-calendar-day"><strong>Công việc ngày {new Date(`${selectedDate}T00:00:00`).toLocaleDateString("vi-VN")}</strong>{(calendar.data ?? []).filter(t => t.dueDate && todoDateKey(t.dueDate) === selectedDate).map(t => <div className={`list-row ${t.isCompleted ? "muted" : t.isOverdue ? "danger" : ""}`} key={`selected-${t.id}`}><span className="grow"><strong>{t.title}</strong><small className="muted">{t.noteTitle} · {t.dueDate && new Date(t.dueDate).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })}</small></span><span className="badge">{t.isCompleted ? "Đã xong" : t.isOverdue ? "Quá hạn" : `P${t.priority}`}</span></div>)}{!(calendar.data ?? []).some(t => t.dueDate && todoDateKey(t.dueDate) === selectedDate) && <p className="muted">Không có công việc trong ngày này.</p>}</div>}
       </Card>
       {notes.isError && <div style={{ marginBottom: 16 }}><ErrorBox onRetry={() => notes.refetch()} /></div>}
       <Card>
