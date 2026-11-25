@@ -81,9 +81,15 @@ public sealed class TodoRepository : ITodoRepository
         }
 
         if (query.FromDate.HasValue)
-            todos = todos.Where(x => x.DueDate >= query.FromDate.Value);
+        {
+            var from = query.FromDate.Value.Date;
+            todos = todos.Where(x => x.DueDate.HasValue && x.DueDate.Value >= from);
+        }
         if (query.ToDate.HasValue)
-            todos = todos.Where(x => x.DueDate <= query.ToDate.Value);
+        {
+            var toExclusive = query.ToDate.Value.Date.AddDays(1);
+            todos = todos.Where(x => x.DueDate.HasValue && x.DueDate.Value < toExclusive);
+        }
 
         var descending = string.Equals(query.SortDirection, "desc", StringComparison.OrdinalIgnoreCase);
         return (query.SortBy ?? "dueDate").ToLowerInvariant() == "createdat"

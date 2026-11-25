@@ -5,7 +5,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { CalendarDays, Check, ChevronLeft, ChevronRight, Edit3, MessageCircle, Pin, Plus, RotateCcw, Search, Share2, Trash2, X } from 'lucide-react';
 import { api } from '../../lib/apiClient';
 import type { ApiResponse, Comment, Note, SharedUser, Todo } from '../../lib/types';
-import { date } from '../../lib/format';
+import { date, dateTime } from '../../lib/format';
 import { AssetIcon, Button, Card, Empty, ErrorBox, Loading, PageHeader, Pagination, Select } from '../../components/ui';
 
 const unwrapList = (response: any) => response.data?.data ?? response.data ?? [];
@@ -19,7 +19,7 @@ function NoteCard({ note, onAction }: { note: Note; onAction: (path: string, met
     </div>
     <p className="muted note-preview" style={{ fontSize: 13 }}>{note.content?.trim() || 'Chưa có nội dung'}</p>
     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-      <small className="muted">{date(note.updatedAt)}{note.expiresAt ? ` · Hạn ghi chú ${date(note.expiresAt)}` : ''}{note.nextTodoDueDate ? ` · Hạn việc ${date(note.nextTodoDueDate)}` : ''}</small>
+      <small className="muted">{dateTime(note.updatedAt)}{note.expiresAt ? ` · Hạn ghi chú ${dateTime(note.expiresAt)}` : ''}{note.nextTodoDueDate ? ` · Hạn việc ${dateTime(note.nextTodoDueDate)}` : ''}</small>
       <div style={{ display: 'flex', gap: 6 }}>
         <button className="icon-btn" onClick={() => onAction(`/notes/${note.id}/${note.isPinned ? 'unpin' : 'pin'}`, 'post')} aria-label="Ghim"><Pin size={15} /></button>
         <button className="icon-btn" disabled={!note.canManage} onClick={() => { if (window.confirm('Bạn có chắc muốn xóa ghi chú này?')) onAction(`/notes/${note.id}`, 'delete'); }} aria-label="Xóa ghi chú"><Trash2 size={15} /></button>
