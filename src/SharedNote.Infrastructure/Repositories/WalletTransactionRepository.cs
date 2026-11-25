@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using SharedNote.Application.DTOs.Wallets.Transactions;
 using SharedNote.Application.Interfaces.Repositories;
 using SharedNote.Domain.Entities;
+using SharedNote.Domain.Enums;
 using SharedNote.Infrastructure.Data;
 
 namespace SharedNote.Infrastructure.Repositories;
