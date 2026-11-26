@@ -100,4 +100,11 @@ public sealed class WalletsController : ControllerBase
 
         return NoContent();
     }
+
+    [HttpDelete("{id:guid}/hide")]
+    public async Task<IActionResult> HideShared(Guid id, CancellationToken cancellationToken)
+    {
+        await _walletService.HideSharedAsync(id, cancellationToken);
+        return NoContent();
+    }
 }

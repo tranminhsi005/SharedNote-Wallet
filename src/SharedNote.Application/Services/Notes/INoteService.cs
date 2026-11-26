@@ -26,6 +26,8 @@ public interface INoteService
         Guid noteId,
         CancellationToken cancellationToken = default);
 
+    Task HideSharedAsync(Guid noteId, CancellationToken cancellationToken = default);
+
     Task<List<TrashNoteResponse>> GetTrashAsync(
         CancellationToken cancellationToken = default);
 

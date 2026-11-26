@@ -107,6 +107,13 @@ public sealed class NotesController : ControllerBase
         return NoContent();
     }
 
+    [HttpDelete("{id:guid}/hide")]
+    public async Task<IActionResult> HideShared(Guid id, CancellationToken cancellationToken)
+    {
+        await _noteService.HideSharedAsync(id, cancellationToken);
+        return NoContent();
+    }
+
     [HttpPost("{id:guid}/unpin")]
     public async Task<IActionResult> Unpin(
     Guid id,

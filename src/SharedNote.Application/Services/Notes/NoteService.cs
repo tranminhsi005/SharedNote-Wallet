@@ -20,17 +20,20 @@ public sealed class NoteService : INoteService
     private readonly ICurrentUserService _currentUserService;
     private readonly IUnitOfWork _unitOfWork;
     private readonly INoteAccessService _noteAccessService;
+    private readonly INoteShareRepository _noteShareRepository;
 
     public NoteService(
     INoteRepository noteRepository,
     ICurrentUserService currentUserService,
     IUnitOfWork unitOfWork,
-    INoteAccessService noteAccessService)
+    INoteAccessService noteAccessService,
+    INoteShareRepository noteShareRepository)
     {
         _noteRepository = noteRepository;
         _currentUserService = currentUserService;
         _unitOfWork = unitOfWork;
         _noteAccessService = noteAccessService;
+        _noteShareRepository = noteShareRepository;
     }
 
     public async Task<NoteResponse> CreateAsync(
@@ -237,6 +240,16 @@ public sealed class NoteService : INoteService
 
         await _unitOfWork.SaveChangesAsync(
             cancellationToken);
+    }
+
+    public async Task HideSharedAsync(Guid noteId, CancellationToken cancellationToken = default)
+    {
+        var userId = GetCurrentUserId();
+        var share = await _noteShareRepository.GetAsync(noteId, userId, cancellationToken);
+        if (share is null)
+            throw new NotFoundException("Ghi chú chia sẻ không tồn tại trong danh sách của bạn.");
+        _noteShareRepository.Remove(share);
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
     }
 
     private Guid GetCurrentUserId()

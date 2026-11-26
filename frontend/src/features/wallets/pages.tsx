@@ -229,6 +229,10 @@ export function WalletDetailPage() {
       navigate("/wallets", { replace: true });
     },
   });
+  const hideWallet = useMutation({
+    mutationFn: () => api.delete(`/wallets/${walletId}/hide`),
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ["wallets"] }); navigate("/wallets", { replace: true }); },
+  });
   const isDeleting = removeWallet.isPending;
   const wallet = useQuery({
     queryKey: ["wallets", walletId],
@@ -367,7 +371,7 @@ export function WalletDetailPage() {
             <Link to="/wallets" className="btn btn-ghost">
               Quay lại
             </Link>
-            {w.canManage && (
+            {w.canManage ? (
               <button
                 className="icon-btn"
                 aria-label="Chỉnh sửa ví"
@@ -384,6 +388,8 @@ export function WalletDetailPage() {
               >
                 <AssetIcon name="edit.png" size={17} />
               </button>
+            ) : (
+              <button className="icon-btn" aria-label="Xóa khỏi danh sách" title="Xóa khỏi danh sách của tôi" disabled={hideWallet.isPending} onClick={() => { if (window.confirm('Xóa ví này khỏi danh sách của bạn?')) hideWallet.mutate(); }}><AssetIcon name="delete.png" size={17} /></button>
             )}
             {w.canManage && (
               <button

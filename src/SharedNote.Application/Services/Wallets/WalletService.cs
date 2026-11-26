@@ -322,6 +322,16 @@ public sealed class WalletService : IWalletService
         }
     }
 
+    public async Task HideSharedAsync(Guid walletId, CancellationToken cancellationToken = default)
+    {
+        var userId = GetCurrentUserId();
+        var member = await _memberRepository.GetAsync(walletId, userId, cancellationToken);
+        if (member is null)
+            throw new NotFoundException("Ví chia sẻ không tồn tại trong danh sách của bạn.");
+        _memberRepository.Remove(member);
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
+    }
+
     private Guid GetCurrentUserId()
     {
         if (!_currentUserService.IsAuthenticated)

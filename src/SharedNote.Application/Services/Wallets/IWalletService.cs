@@ -23,4 +23,6 @@ public interface IWalletService
     Task DeleteAsync(
         Guid walletId,
         CancellationToken cancellationToken = default);
+
+    Task HideSharedAsync(Guid walletId, CancellationToken cancellationToken = default);
 }
