@@ -76,17 +76,9 @@ public sealed class NoteRepository : INoteRepository
             var now = DateTime.UtcNow;
             query = filter.IsExpired.Value
                 ? query.Where(x =>
-                    (x.ExpiresAt.HasValue && x.ExpiresAt.Value <= now)
-                    || x.Todos.Any(todo =>
-                        !todo.IsCompleted &&
-                        todo.DueDate.HasValue &&
-                        todo.DueDate.Value <= now))
+                    (x.ExpiresAt.HasValue && x.ExpiresAt.Value <= now))
                 : query.Where(x =>
-                    (!x.ExpiresAt.HasValue || x.ExpiresAt.Value > now)
-                    && !x.Todos.Any(todo =>
-                        !todo.IsCompleted &&
-                        todo.DueDate.HasValue &&
-                        todo.DueDate.Value <= now));
+                    (!x.ExpiresAt.HasValue || x.ExpiresAt.Value > now));
         }
 
         var sortBy =
@@ -155,10 +147,6 @@ public sealed class NoteRepository : INoteRepository
                 ,
                 ExpiresAt = x.ExpiresAt,
                 IsExpired = (x.ExpiresAt.HasValue && x.ExpiresAt.Value <= DateTime.UtcNow)
-                    || x.Todos.Any(todo =>
-                        !todo.IsCompleted &&
-                        todo.DueDate.HasValue &&
-                        todo.DueDate.Value <= DateTime.UtcNow)
                 ,NextTodoDueDate = x.Todos.Where(todo => todo.DueDate.HasValue && !todo.IsCompleted).Min(todo => (DateTime?)todo.DueDate)
             })
         .ToListAsync(

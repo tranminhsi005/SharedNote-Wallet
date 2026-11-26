@@ -11,6 +11,9 @@ public sealed class TodoReminderHostedService : BackgroundService
     private readonly IServiceScopeFactory _scopeFactory;
     private readonly ILogger<TodoReminderHostedService> _logger;
     private readonly HashSet<string> _sent = new(StringComparer.Ordinal);
+    private static readonly TimeZoneInfo VietnamTimeZone =
+        TimeZoneInfo.FindSystemTimeZoneById(
+            OperatingSystem.IsWindows() ? "SE Asia Standard Time" : "Asia/Ho_Chi_Minh");
 
     public TodoReminderHostedService(IServiceScopeFactory scopeFactory, ILogger<TodoReminderHostedService> logger)
     { _scopeFactory = scopeFactory; _logger = logger; }
@@ -37,8 +40,9 @@ public sealed class TodoReminderHostedService : BackgroundService
                 var key = $"{todo.Id}:{todo.DueDate:O}";
                 if (_sent.Contains(key)) continue;
                 var recipients = await GetRecipientsAsync(db, todo.NoteId, todo.Note.OwnerId, cancellationToken);
+                var todoDueLocal = TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(todo.DueDate!.Value, DateTimeKind.Utc), VietnamTimeZone);
                 foreach (var recipient in recipients)
-                    await sender.SendAsync(recipient, $"Nhắc việc: {todo.Title}", $"<p>Công việc <strong>{todo.Title}</strong> của ghi chú <strong>{todo.Note.Title}</strong> sẽ đến hạn lúc {todo.DueDate:dd/MM/yyyy HH:mm}.</p>", cancellationToken);
+                    await sender.SendAsync(recipient, $"Nhắc việc: {todo.Title}", $"<p>Công việc <strong>{todo.Title}</strong> của ghi chú <strong>{todo.Note.Title}</strong> sẽ đến hạn lúc {todoDueLocal:dd/MM/yyyy HH:mm}.</p>", cancellationToken);
                 if (recipients.Count > 0)
                     _sent.Add(key);
             }
@@ -75,9 +79,10 @@ public sealed class TodoReminderHostedService : BackgroundService
                     .Where(todo => !todo.IsCompleted && todo.DueDate.HasValue)
                     .OrderByDescending(todo => todo.DueDate)
                     .FirstOrDefault();
+                var reminderLocal = TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(reminderAt.Value, DateTimeKind.Utc), VietnamTimeZone);
                 var reason = note.ExpiresAt.HasValue
-                    ? $"Ghi chú sẽ hết hạn lúc <strong>{reminderAt.Value:dd/MM/yyyy HH:mm}</strong>."
-                    : $"Công việc <strong>{todoDue!.Title}</strong> trong ghi chú này sẽ đến hạn lúc {reminderAt.Value:dd/MM/yyyy HH:mm}.";
+                    ? $"Ghi chú sẽ hết hạn lúc <strong>{reminderLocal:dd/MM/yyyy HH:mm}</strong>."
+                    : $"Công việc <strong>{todoDue!.Title}</strong> trong ghi chú này sẽ đến hạn lúc {reminderLocal:dd/MM/yyyy HH:mm}.";
 
                 foreach (var recipient in recipients)
                     await sender.SendAsync(recipient, $"Nhắc hạn ghi chú: {note.Title}", $"<p>Nhắc bạn về ghi chú <strong>{note.Title}</strong>.</p><p>{reason}</p>", cancellationToken);

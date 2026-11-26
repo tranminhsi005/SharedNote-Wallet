@@ -57,12 +57,20 @@ public sealed class TodoService : ITodoService
             throw new ConflictException("Công việc trong ghi chú định kỳ không được có hạn riêng.");
         }
 
+        var dueDate = request.DueDate.HasValue
+            ? DateTime.SpecifyKind(request.DueDate.Value, DateTimeKind.Utc)
+            : (DateTime?)null;
+        if (dueDate.HasValue && dueDate.Value <= DateTime.UtcNow)
+            throw new ConflictException("Hạn công việc phải nằm trong tương lai.");
+        if (dueDate.HasValue && note.ExpiresAt.HasValue && dueDate.Value > note.ExpiresAt.Value)
+            throw new ConflictException("Hạn công việc không được vượt quá hạn ghi chú.");
+
         var todo = new Todo(
             noteId,
             request.Title.Trim(),
             NormalizeNullable(request.Description),
             request.Priority,
-            NormalizeToUtc(request.DueDate),
+            dueDate,
             request.Position);
 
         await _todoRepository.AddAsync(
@@ -169,11 +177,19 @@ public sealed class TodoService : ITodoService
             throw new ConflictException("Công việc trong ghi chú định kỳ không được có hạn riêng.");
         }
 
+        var dueDate = request.DueDate.HasValue
+            ? DateTime.SpecifyKind(request.DueDate.Value, DateTimeKind.Utc)
+            : (DateTime?)null;
+        if (dueDate.HasValue && dueDate.Value <= DateTime.UtcNow)
+            throw new ConflictException("Hạn công việc phải nằm trong tương lai.");
+        if (dueDate.HasValue && todo.Note?.ExpiresAt.HasValue == true && dueDate.Value > todo.Note.ExpiresAt.Value)
+            throw new ConflictException("Hạn công việc không được vượt quá hạn ghi chú.");
+
         todo.Update(
             request.Title.Trim(),
             NormalizeNullable(request.Description),
             request.Priority,
-            NormalizeToUtc(request.DueDate),
+            dueDate,
             request.Position);
 
         await _unitOfWork.SaveChangesAsync(
