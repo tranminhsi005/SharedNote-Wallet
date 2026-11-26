@@ -159,6 +159,20 @@ public sealed class AuthService : IAuthService
         };
     }
 
+    public async Task ResetPasswordAsync(
+        ResetPasswordRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        var email = request.Email.Trim().ToLowerInvariant();
+        var user = await _userRepository.GetByEmailAsync(email, cancellationToken);
+        if (user is null || !user.IsActive || !_emailVerificationService.VerifyCode(email, request.Code))
+            throw new UnauthorizedException("Email hoặc OTP không hợp lệ.");
+
+        user.UpdatePassword(_passwordHasher.HashPassword(request.NewPassword));
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
+        _emailVerificationService.Consume(email);
+    }
+
     public async Task<AuthResponse> RefreshAsync(
         RefreshTokenRequest request,
         CancellationToken cancellationToken = default)

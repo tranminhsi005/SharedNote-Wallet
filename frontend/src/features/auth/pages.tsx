@@ -98,10 +98,12 @@ function PasswordInput({
 /* ─── Login form ─────────────────────────────────────────── */
 function LoginForm({
   onSwitch,
+  onForgot,
   initialUsername = "",
   successNotice = "",
 }: {
   onSwitch: () => void;
+  onForgot: () => void;
   initialUsername?: string;
   successNotice?: string;
 }) {
@@ -179,8 +181,30 @@ function LoginForm({
           Đăng ký ngay
         </button>
       </p>
+      <button type="button" className="auth-switch-link" onClick={onForgot} style={{ justifySelf: "center" }}>Quên mật khẩu?</button>
     </form>
   );
+}
+
+function ForgotPasswordForm({ onBack, onSuccess }: { onBack: () => void; onSuccess: (email: string) => void }) {
+  const [email, setEmail] = useState("");
+  const [otp, setOtp] = useState("");
+  const [sent, setSent] = useState(false);
+  const [verified, setVerified] = useState(false);
+  const [password, setPassword] = useState("");
+  const [confirm, setConfirm] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const send = async () => { setBusy(true); setError(""); try { await api.post("/auth/forgot-password/send", { email: email.trim() }); setSent(true); } catch (e: any) { setError(e.response?.data?.message || "Không thể gửi OTP."); } finally { setBusy(false); } };
+  const verify = async () => { setBusy(true); setError(""); try { await api.post("/auth/email-verification/verify", { email: email.trim(), code: otp }); setVerified(true); } catch (e: any) { setError(e.response?.data?.message || "OTP không đúng hoặc đã hết hạn."); } finally { setBusy(false); } };
+  const reset = async (event: FormEvent) => { event.preventDefault(); if (password !== confirm) { setError("Mật khẩu xác nhận không khớp."); return; } setBusy(true); setError(""); try { await api.post("/auth/forgot-password/reset", { email: email.trim(), code: otp, newPassword: password }); onSuccess(email.trim()); } catch (e: any) { setError(e.response?.data?.message || "Không thể cập nhật mật khẩu."); } finally { setBusy(false); } };
+  return <form className="auth-form form-grid" onSubmit={reset}>
+    <label><span className="label">Gmail</span><div className="otp-email-row"><input className="input" type="email" required value={email} disabled={verified} placeholder="you@example.com" onChange={e => { setEmail(e.target.value); setSent(false); setVerified(false); }} /><Button type="button" variant="secondary" disabled={busy || sent || !email.trim()} onClick={() => void send()}>{sent ? "Đã gửi" : busy ? "..." : "Gửi OTP"}</Button></div></label>
+    {sent && !verified && <div className="otp-email-row"><input className="input" inputMode="numeric" maxLength={6} required placeholder="Nhập OTP" value={otp} onChange={e => setOtp(e.target.value)} /><Button type="button" disabled={busy || otp.length !== 6} onClick={() => void verify()}>Xác nhận</Button></div>}
+    {verified && <><label><span className="label">Mật khẩu mới</span><PasswordInput value={password} autoComplete="new-password" placeholder="Tối thiểu 8 ký tự" onChange={setPassword} /></label><label><span className="label">Xác nhận mật khẩu mới</span><PasswordInput value={confirm} autoComplete="new-password" placeholder="Nhập lại mật khẩu mới" onChange={setConfirm} /></label><Button disabled={busy}>{busy ? "Đang cập nhật..." : "Cập nhật mật khẩu"}</Button></>}
+    {error && <div className="error">{error}</div>}
+    <button type="button" className="auth-switch-link" onClick={onBack}>Quay lại đăng nhập</button>
+  </form>;
 }
 
 /* ─── Register form ──────────────────────────────────────── */
@@ -284,6 +308,7 @@ function AuthPage({ initial }: { initial: "login" | "register" }) {
   const [dir, setDir] = useState(0);
   const [registeredUsername, setRegisteredUsername] = useState("");
   const [successNotice, setSuccessNotice] = useState("");
+  const [forgot, setForgot] = useState(false);
 
   const handleSwitch = (next: "login" | "register") => {
     setDir(next === "register" ? 1 : -1);
@@ -294,6 +319,13 @@ function AuthPage({ initial }: { initial: "login" | "register" }) {
     setRegisteredUsername(username);
     setSuccessNotice("Đăng ký tài khoản thành công! Vui lòng đăng nhập để bắt đầu.");
     handleSwitch("login");
+  };
+
+  const handleResetSuccess = (email: string) => {
+    setRegisteredUsername(email);
+    setSuccessNotice("Mật khẩu đã được cập nhật. Vui lòng đăng nhập.");
+    setForgot(false);
+    setTab("login");
   };
 
   return (
@@ -327,7 +359,7 @@ function AuthPage({ initial }: { initial: "login" | "register" }) {
         </div>
 
         {/* Tab toggle */}
-        <AuthTabs active={tab} onChange={handleSwitch} />
+        {!forgot && <AuthTabs active={tab} onChange={handleSwitch} />}
 
         {/* Heading + form */}
         <motion.div layout className="auth-form-wrap">
@@ -342,17 +374,17 @@ function AuthPage({ initial }: { initial: "login" | "register" }) {
               transition={slideTransition}
             >
               <p className="eyebrow" style={{ marginTop: 24, marginBottom: 4 }}>
-                {tab === "login" ? "Chào mừng trở lại" : "Bắt đầu miễn phí"}
+                {forgot ? "Khôi phục tài khoản" : tab === "login" ? "Chào mừng trở lại" : "Bắt đầu miễn phí"}
               </p>
               <h1 className="auth-title">
-                {tab === "login" ? "Đăng nhập" : "Tạo tài khoản"}
+                {forgot ? "Quên mật khẩu" : tab === "login" ? "Đăng nhập" : "Tạo tài khoản"}
               </h1>
               <p className="muted" style={{ fontSize: 14, marginTop: 6, marginBottom: 24 }}>
-                {tab === "login"
+                {forgot ? "Nhập email và xác nhận OTP để đặt mật khẩu mới." : tab === "login"
                   ? "Tiếp tục quản lý workspace của bạn."
                   : "Ghi chú, công việc và tài chính — mọi thứ một nơi."}
               </p>
-              {tab === "login" ? (
+              {forgot ? <ForgotPasswordForm onBack={() => setForgot(false)} onSuccess={handleResetSuccess} /> : tab === "login" ? (
                 <LoginForm
                   onSwitch={() => {
                     setSuccessNotice("");
@@ -360,6 +392,7 @@ function AuthPage({ initial }: { initial: "login" | "register" }) {
                   }}
                   initialUsername={registeredUsername}
                   successNotice={successNotice}
+                  onForgot={() => setForgot(true)}
                 />
               ) : (
                 <RegisterForm

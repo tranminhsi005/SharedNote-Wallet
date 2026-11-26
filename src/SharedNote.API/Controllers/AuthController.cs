@@ -3,6 +3,7 @@ using System.Net;
 using SharedNote.Application.Common;
 using SharedNote.Application.DTOs.Auth;
 using SharedNote.Application.Services.Auth;
+using SharedNote.Application.Interfaces.Repositories;
 
 namespace SharedNote.API.Controllers;
 
@@ -12,13 +13,16 @@ public sealed class AuthController : ControllerBase
 {
     private readonly IAuthService _authService;
     private readonly IEmailVerificationService _emailVerificationService;
+    private readonly IUserRepository _userRepository;
 
     public AuthController(
         IAuthService authService,
-        IEmailVerificationService emailVerificationService)
+        IEmailVerificationService emailVerificationService,
+        IUserRepository userRepository)
     {
         _authService = authService;
         _emailVerificationService = emailVerificationService;
+        _userRepository = userRepository;
     }
 
     [HttpPost("email-verification/send")]
@@ -50,6 +54,25 @@ public sealed class AuthController : ControllerBase
     {
         if (!_emailVerificationService.VerifyCode(request.Email, request.Code)) return BadRequest(new { message = "OTP không đúng hoặc đã hết hạn." });
         return Ok(ApiResponse<object>.Success(new { verified = true }, "Email verified."));
+    }
+
+    [HttpPost("forgot-password/send")]
+    public async Task<IActionResult> SendForgotPasswordCode(SendEmailVerificationRequest request, CancellationToken cancellationToken)
+    {
+        var email = request.Email.Trim().ToLowerInvariant();
+        var user = await _userRepository.GetByEmailAsync(email, cancellationToken);
+        if (user is null || !user.IsActive)
+            return BadRequest(new { message = "Email không tồn tại trong hệ thống." });
+
+        await _emailVerificationService.SendCodeAsync(email, cancellationToken);
+        return Ok(ApiResponse<object>.Success(new { }, "OTP đã được gửi."));
+    }
+
+    [HttpPost("forgot-password/reset")]
+    public async Task<IActionResult> ResetPassword(ResetPasswordRequest request, CancellationToken cancellationToken)
+    {
+        await _authService.ResetPasswordAsync(request, cancellationToken);
+        return Ok(ApiResponse<object>.Success(new { }, "Cập nhật mật khẩu thành công."));
     }
 
     [HttpPost("register")]
