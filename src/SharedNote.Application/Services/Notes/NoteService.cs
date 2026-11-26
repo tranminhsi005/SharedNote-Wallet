@@ -167,12 +167,6 @@ public sealed class NoteService : INoteService
                 "Note was not found.");
         }
 
-        var expiresAt = request.ExpiresAt.HasValue
-            ? DateTime.SpecifyKind(request.ExpiresAt.Value, DateTimeKind.Utc)
-            : (DateTime?)null;
-        if (expiresAt.HasValue && expiresAt.Value <= DateTime.UtcNow)
-            throw new ConflictException("Thời hạn ghi chú phải nằm trong tương lai.");
-
         return MapToResponse(note, access);
     }
 
@@ -196,6 +190,12 @@ public sealed class NoteService : INoteService
             throw new NotFoundException(
                 "Note was not found.");
         }
+
+        var expiresAt = request.ExpiresAt.HasValue
+            ? DateTime.SpecifyKind(request.ExpiresAt.Value, DateTimeKind.Utc)
+            : (DateTime?)null;
+        if (expiresAt.HasValue && expiresAt.Value <= DateTime.UtcNow)
+            throw new ConflictException("Thời hạn ghi chú phải nằm trong tương lai.");
 
         note.Update(
             request.Title.Trim(),
