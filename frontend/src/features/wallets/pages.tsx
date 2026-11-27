@@ -534,6 +534,8 @@ export function WalletDetailPage() {
                     {t.type === 1 ? "+" : "-"}
                     {money(t.amount, w.currency)}
                   </strong>
+                  {(w.canManage || w.role === 2) && <button className="icon-btn" title="Cập nhật giao dịch" onClick={async () => { const description = window.prompt("Nội dung giao dịch", t.description || ""); if (description === null) return; const amountText = window.prompt("Số tiền", String(t.amount)); if (!amountText) return; await api.put(`/wallets/${walletId}/transactions/${t.id}`, { type: t.type, amount: Number(amountText), description, transactionDate: t.transactionDate }); await tx.refetch(); await stats.refetch(); }}><AssetIcon name="edit.png" size={14} /></button>}
+                  {(w.canManage || w.role === 2) && <button className="icon-btn" title="Xóa giao dịch" onClick={async () => { if (!window.confirm("Xóa giao dịch này?")) return; await api.delete(`/wallets/${walletId}/transactions/${t.id}`); await tx.refetch(); await stats.refetch(); }}><AssetIcon name="delete.png" size={14} /></button>}
                 </div>
               ))}
             </div>

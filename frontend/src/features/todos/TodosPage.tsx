@@ -96,7 +96,7 @@ export function TodosPage() {
   return (
     <div className="content">
       <PageHeader eyebrow="Tiến độ công việc" title="Công việc" />
-      <Card style={{ marginBottom: 16 }}>
+      <Card className="todo-calendar-card" style={{ marginBottom: 16 }}>
         <div
           className="form-grid"
           style={{ gridTemplateColumns: "2fr 1fr auto" }}
@@ -115,7 +115,7 @@ export function TodosPage() {
                   : notes.isError
                     ? "Không thể tải ghi chú"
                     : notes.data?.length
-                      ? "Chọn note để xem todo"
+                      ? "Chọn ghi chú để xem công việc"
                       : "Chưa có ghi chú"}
               </option>
               {notes.data?.map((n) => (
@@ -158,9 +158,7 @@ export function TodosPage() {
         <div className="section-heading" style={{ justifyContent: "space-between" }}>
           <h2><CalendarDays size={19} /> Lịch công việc</h2>
           <div className="inline-actions">
-            <button className="icon-btn" onClick={() => setCalendarMonth(new Date(calendarMonth.getFullYear(), calendarMonth.getMonth() - 1, 1))}><ChevronLeft size={16} /></button>
-            <strong>{calendarMonth.toLocaleDateString("vi-VN", { month: "long", year: "numeric" })}</strong>
-            <button className="icon-btn" onClick={() => setCalendarMonth(new Date(calendarMonth.getFullYear(), calendarMonth.getMonth() + 1, 1))}><ChevronRight size={16} /></button>
+            <button className="icon-btn" onClick={() => setCalendarMonth(new Date(calendarMonth.getFullYear(), calendarMonth.getMonth() - 1, 1))}><ChevronLeft size={16} /></button><strong>{calendarMonth.toLocaleDateString("vi-VN", { month: "long", year: "numeric" })}</strong><button className="icon-btn" onClick={() => setCalendarMonth(new Date(calendarMonth.getFullYear(), calendarMonth.getMonth() + 1, 1))}><ChevronRight size={16} /></button>
           </div>
         </div>
         <div className="form-grid" style={{ gridTemplateColumns: "2fr 1fr 1fr 1fr 1fr", marginBottom: 16 }}>
@@ -174,8 +172,9 @@ export function TodosPage() {
         <div className="calendar-grid">
           {calendarDays.map((date, i) => {
             const dayTodos = date ? (calendar.data ?? []).filter(t => t.dueDate && todoDateKey(t.dueDate) === localDateKey(date)) : [];
+            const dayNotes = date ? (notes.data ?? []).filter(n => n.expiresAt && todoDateKey(n.expiresAt) === localDateKey(date)) : [];
             return <div className={`calendar-cell ${date && localDateKey(date) === localDateKey(new Date()) ? "today" : ""}`} key={i} onClick={() => date && setSelectedDate(localDateKey(date))}>
-              {date && <><span className="calendar-date">{date.getDate()}</span>{dayTodos.map(t => <div className={`calendar-todo ${t.isCompleted ? "completed" : t.isOverdue ? "overdue" : ""}`} key={t.id} title={t.noteTitle}>{t.title}<small>{new Date(t.dueDate!).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })}</small></div>)}</>}
+              {date && <><span className="calendar-date">{date.getDate()}</span>{dayNotes.map(n => <div className="calendar-todo" key={`note-${n.id}`} title={n.title}>Ghi chú: {n.title}<small>{new Date(n.expiresAt!).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })}</small></div>)}{dayTodos.map(t => <div className={`calendar-todo ${t.isCompleted ? "completed" : t.isOverdue ? "overdue" : ""}`} key={t.id} title={t.noteTitle}>{t.title}<small>{new Date(t.dueDate!).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })}</small></div>)}</>}
             </div>;
           })}
         </div>
