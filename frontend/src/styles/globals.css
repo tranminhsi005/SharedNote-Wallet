@@ -908,6 +908,9 @@ button:disabled {
 }
 .note-layout > .card:first-child.is-editing .form-grid {
   gap: 6px;
+  max-height: 250px;
+  overflow-y: auto;
+  padding-right: 8px;
 }
 .note-layout > .card:first-child.is-editing .label {
   margin-bottom: 4px;
