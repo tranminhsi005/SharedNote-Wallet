@@ -30,13 +30,14 @@ public sealed class GeminiVoiceDraftService : IVoiceDraftService
            "create_todo", "update_todo",
            "create_wallet", "update_wallet", "share_wallet",
            "create_transaction", "update_transaction", "create_transfer",
-           "update_profile", "unknown".
+           "update_profile", "unsupported", "unknown".
         5. Với "share_note": notePermission là 1 (Viewer/xem), 2 (Commenter/bình luận), 3 (Editor/chỉnh sửa), hoặc null nếu không nói rõ.
         6. Với "share_wallet": walletRole là 2 (Editor/chỉnh sửa), 3 (Viewer/chỉ xem), hoặc null nếu không nói rõ.
         7. Với "create_transaction" / "update_transaction": transactionType là 1 (Thu nhập) hoặc 2 (Chi phí), hoặc null nếu không rõ.
         8. Với "create_todo" / "update_todo": todoPriority là 1 (Thấp), 2 (Trung bình), 3 (Cao), 4 (Khẩn cấp), hoặc null nếu không nói rõ.
         9. Chỉ chọn targetId / todoId / transactionId / fromWalletId / toWalletId từ danh sách context được cung cấp khi tên khớp rõ ràng hoặc ngữ cảnh currentPath khớp. Nếu không chắc, để null.
-        10. Trả về đúng JSON theo schema:
+        10. Nếu người dùng yêu cầu XÓA, GỠ BỎ, THU HỒI quyền hoặc DỌN THÙNG RÁC (ghi chú, ví, công việc, giao dịch, bình luận, thành viên...), BẮT BUỘC trả về "intent": "unsupported", "summary": "Tôi không thể thực hiện công việc này.", "warnings": [] và toàn bộ trường trong draft là null.
+        11. Trả về đúng JSON theo schema:
         {
           "intent": "...",
           "summary": "Tóm tắt ngắn tiếng Việt",
@@ -104,6 +105,20 @@ public sealed class GeminiVoiceDraftService : IVoiceDraftService
         CancellationToken cancellationToken = default)
     {
         var transcript = (request.Transcript ?? string.Empty).Trim();
+        if (VoiceDraftFallbackParser.IsDeleteRequest(transcript))
+        {
+            return new VoiceDraftResponse
+            {
+                Intent = "unsupported",
+                Transcript = transcript,
+                Source = "fallback",
+                Summary = VoiceDraftFallbackParser.UnsupportedActionMessage,
+                Draft = new VoiceDraftPayload(),
+                MissingFields = [],
+                Warnings = []
+            };
+        }
+
         var apiKey = _configuration["AI:ApiKey"];
         if (string.IsNullOrWhiteSpace(apiKey) ||
             apiKey.StartsWith("SET_VIA_", StringComparison.OrdinalIgnoreCase))
@@ -167,6 +182,20 @@ public sealed class GeminiVoiceDraftService : IVoiceDraftService
             var parsed = JsonSerializer.Deserialize<GeminiParsedPayload>(StripCodeFences(textJson), JsonOptions);
             if (parsed is null || string.IsNullOrWhiteSpace(parsed.Intent))
                 return WithFallbackNotice(VoiceDraftFallbackParser.Parse(request));
+
+            if (string.Equals(parsed.Intent, "unsupported", StringComparison.OrdinalIgnoreCase))
+            {
+                return new VoiceDraftResponse
+                {
+                    Intent = "unsupported",
+                    Transcript = transcript,
+                    Source = "gemini",
+                    Summary = VoiceDraftFallbackParser.UnsupportedActionMessage,
+                    Draft = new VoiceDraftPayload(),
+                    MissingFields = [],
+                    Warnings = []
+                };
+            }
 
             var draft = parsed.Draft ?? new VoiceDraftPayload();
             var warnings = parsed.Warnings?.Where(w => !string.IsNullOrWhiteSpace(w)).ToList() ?? [];

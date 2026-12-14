@@ -12,6 +12,7 @@ export type VoiceDraftIntent =
   | "update_transaction"
   | "create_transfer"
   | "update_profile"
+  | "unsupported"
   | "unknown";
 
 export type VoiceDraftTargetItem = {
@@ -112,7 +113,7 @@ export type VoiceEvidenceRecord = {
 };
 
 export type AiDraftHandoffState = {
-  intent: Exclude<VoiceDraftIntent, "unknown">;
+  intent: Exclude<VoiceDraftIntent, "unknown" | "unsupported">;
   transcript: string;
   createdAt: string;
   source: "gemini" | "fallback";

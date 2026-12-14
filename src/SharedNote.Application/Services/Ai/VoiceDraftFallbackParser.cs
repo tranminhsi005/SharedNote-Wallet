@@ -8,6 +8,24 @@ namespace SharedNote.Application.Services.Ai;
 /// <summary>Deterministic Vietnamese NLU fallback that never guesses unspoken fields.</summary>
 public static class VoiceDraftFallbackParser
 {
+    public const string UnsupportedActionMessage = "Tôi không thể thực hiện công việc này.";
+
+    private static readonly Regex LeadingPolitePrefixRegex = new(
+        @"^(?:(?:(?:agent|trợ\s*lý)(?:\s*ơi)?[,:\s]+)?(?:hãy|làm\s*ơn|vui\s*lòng|tôi\s*muốn|mình\s*muốn|muốn|cần|nhờ|giúp\s*(?:tôi|mình|em|anh|chị)|hộ\s*(?:tôi|mình|em|anh|chị)|cho\s*(?:tôi|mình|em|anh|chị))\s+)+",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+    private static readonly Regex LeadingDeleteRegex = new(
+        @"^(xóa\s*bỏ|xoá\s*bỏ|xóa|xoá|gỡ\s*bỏ|gỡ|hủy\s*chia\s*sẻ|huỷ\s*chia\s*sẻ|thu\s*hồi|dọn\s*thùng\s*rác|delete|remove)\b",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+    private static readonly Regex CreateOrEditLeadInRegex = new(
+        @"^(tạo|thêm|viết|lưu|sửa|chỉnh\s*sửa|cập\s*nhật|bình\s*luận|comment|chuyển\s*tiền|chuyển\s*khoản)\b",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+    private static readonly Regex ExplicitDeleteTargetRegex = new(
+        @"\b(xóa\s*bỏ|xoá\s*bỏ|xóa|xoá|gỡ\s*bỏ|hủy\s*chia\s*sẻ|huỷ\s*chia\s*sẻ|thu\s*hồi|delete|remove)\s+(?:giúp\s+(?:tôi|mình)\s+|hộ\s+(?:tôi|mình)\s+|hết\s+|toàn\s*bộ\s+|tất\s*cả\s+|cái\s+|các\s+)?(?:ghi\s*chú|note|ví|quỹ|wallet|công\s*việc|todo|giao\s*dịch|bình\s*luận|comment|thành\s*viên|quyền\s*chia\s*sẻ|chia\s*sẻ|thùng\s*rác|tài\s*khoản)\b",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
     private static readonly Regex SharePhraseRegex = new(
         @"(chia sẻ|share|mời|thêm thành viên)",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
@@ -115,6 +133,8 @@ public static class VoiceDraftFallbackParser
             case "update_profile":
                 ExtractUpdateProfile(transcript, draft);
                 break;
+            case "unsupported":
+                break;
             default:
                 warnings.Add(
                     "Chưa nhận diện rõ thao tác. Hãy thử nói: Tạo/Sửa ghi chú, Thêm/Sửa công việc, Bình luận, Tạo/Sửa ví, Ghi thu/chi, Chuyển tiền, Chia sẻ hoặc Cập nhật hồ sơ.");
@@ -134,8 +154,27 @@ public static class VoiceDraftFallbackParser
         };
     }
 
+    public static bool IsDeleteRequest(string? transcript)
+    {
+        var trimmed = (transcript ?? string.Empty).Trim();
+        if (string.IsNullOrWhiteSpace(trimmed))
+            return false;
+
+        var stripped = LeadingPolitePrefixRegex.Replace(trimmed, string.Empty).Trim();
+        if (LeadingDeleteRegex.IsMatch(stripped))
+            return true;
+
+        if (!CreateOrEditLeadInRegex.IsMatch(stripped) && ExplicitDeleteTargetRegex.IsMatch(trimmed))
+            return true;
+
+        return false;
+    }
+
     public static string DetectIntent(string transcript, string? currentPath)
     {
+        if (IsDeleteRequest(transcript))
+            return "unsupported";
+
         var isUpdate = UpdateVerbRegex.IsMatch(transcript) ||
                        Regex.IsMatch(transcript, @"\b(sửa|cập\s*nhật)\s+(?:ghi\s*chú|note|ví|công\s*việc|todo|giao\s*dịch|hồ\s*sơ)", RegexOptions.IgnoreCase);
         var hasShare = SharePhraseRegex.IsMatch(transcript);
@@ -934,6 +973,7 @@ public static class VoiceDraftFallbackParser
         "update_transaction" => $"Mở form sửa giao dịch{(string.IsNullOrWhiteSpace(draft.TargetName) ? "" : $" trong \"{draft.TargetName}\"")}",
         "create_transfer" => $"Bản nháp chuyển tiền{(draft.TransferAmount.HasValue ? $" {draft.TransferAmount:N0}" : "")}",
         "update_profile" => "Mở form cập nhật hồ sơ cá nhân",
+        "unsupported" => UnsupportedActionMessage,
         _ => "Chưa xác định được thao tác từ giọng nói"
     };
 

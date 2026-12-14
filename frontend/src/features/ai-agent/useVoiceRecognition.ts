@@ -51,6 +51,14 @@ function getSpeechRecognitionCtor(): SpeechRecognitionCtor | null {
   return win.SpeechRecognition ?? win.webkitSpeechRecognition ?? null;
 }
 
+function joinParts(...parts: string[]): string {
+  return parts
+    .map((p) => p.trim())
+    .filter(Boolean)
+    .join(" ")
+    .trim();
+}
+
 export interface UseVoiceRecognitionOptions {
   onComplete?: (finalText: string, errorMessage?: string | null) => void;
 }
@@ -63,20 +71,36 @@ export function useVoiceRecognition(options?: UseVoiceRecognitionOptions) {
   const [error, setError] = useState<string | null>(null);
 
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null);
-  const finalRef = useRef("");
+  const isActiveRef = useRef(false);
+  const manualStopRef = useRef(false);
+  const committedRef = useRef("");
+  const sessionFinalRef = useRef("");
   const interimRef = useRef("");
   const errorRef = useRef<string | null>(null);
   const cancelledRef = useRef(false);
-  const onCompleteRef = useRef<((finalText: string, errorMessage?: string | null) => void) | undefined>(options?.onComplete);
+  const restartTimerRef = useRef<number | null>(null);
+  const onCompleteRef = useRef<((finalText: string, errorMessage?: string | null) => void) | undefined>(
+    options?.onComplete,
+  );
 
   useEffect(() => {
     onCompleteRef.current = options?.onComplete;
   }, [options?.onComplete]);
 
+  const clearRestartTimer = useCallback(() => {
+    if (restartTimerRef.current !== null) {
+      window.clearTimeout(restartTimerRef.current);
+      restartTimerRef.current = null;
+    }
+  }, []);
+
   useEffect(() => {
     return () => {
+      clearRestartTimer();
+      isActiveRef.current = false;
+      manualStopRef.current = false;
+      cancelledRef.current = true;
       if (recognitionRef.current) {
-        cancelledRef.current = true;
         try {
           recognitionRef.current.abort();
         } catch {
@@ -85,18 +109,149 @@ export function useVoiceRecognition(options?: UseVoiceRecognitionOptions) {
         recognitionRef.current = null;
       }
     };
-  }, []);
+  }, [clearRestartTimer]);
+
+  const launchSession = useCallback(() => {
+    if (!ctor || !isActiveRef.current) return;
+
+    sessionFinalRef.current = "";
+    interimRef.current = "";
+
+    const recognition = new ctor();
+    recognition.lang = "vi-VN";
+    recognition.continuous = true;
+    recognition.interimResults = true;
+    recognition.maxAlternatives = 1;
+
+    recognition.onstart = () => {
+      if (isActiveRef.current) {
+        setListening(true);
+      }
+    };
+
+    recognition.onresult = (event) => {
+      let sessionFinal = "";
+      let interim = "";
+
+      for (let i = 0; i < event.results.length; i += 1) {
+        const result = event.results[i];
+        const piece = result?.[0]?.transcript ?? "";
+        if (!piece) continue;
+        if (result.isFinal) {
+          sessionFinal += `${piece} `;
+        } else {
+          interim += `${piece} `;
+        }
+      }
+
+      sessionFinalRef.current = sessionFinal.trim();
+      interimRef.current = interim.trim();
+
+      setTranscriptState(joinParts(committedRef.current, sessionFinalRef.current));
+      setInterimTranscript(interimRef.current);
+    };
+
+    recognition.onerror = (event) => {
+      if (cancelledRef.current) return;
+      if (event.error === "aborted") return;
+
+      // Ignore transient silence so pausing mid-sentence does not abort recording
+      if (event.error === "no-speech" && isActiveRef.current) {
+        return;
+      }
+
+      let msg: string;
+      if (event.error === "not-allowed" || event.error === "service-not-allowed") {
+        msg = "Chưa được cấp quyền microphone. Vui lòng cho phép micro hoặc nhập lệnh văn bản.";
+      } else if (event.error === "audio-capture") {
+        msg = "Không tìm thấy thiết bị microphone. Hãy kiểm tra micro hoặc nhập lệnh văn bản.";
+      } else if (event.error === "no-speech") {
+        msg = "Không nghe thấy giọng nói. Bấm lại nút tròn để nói hoặc chuyển sang phím.";
+      } else {
+        msg = `Lỗi ghi âm: ${event.error}`;
+      }
+
+      clearRestartTimer();
+      isActiveRef.current = false;
+      manualStopRef.current = false;
+      errorRef.current = msg;
+      setError(msg);
+      setListening(false);
+      setInterimTranscript("");
+
+      try {
+        recognition.abort();
+      } catch {
+        // Ignore abort error after fatal mic failure
+      }
+      recognitionRef.current = null;
+      onCompleteRef.current?.("", msg);
+    };
+
+    recognition.onend = () => {
+      recognitionRef.current = null;
+
+      if (cancelledRef.current) {
+        cancelledRef.current = false;
+        setListening(false);
+        return;
+      }
+
+      const merged = joinParts(committedRef.current, sessionFinalRef.current, interimRef.current);
+      committedRef.current = merged;
+      sessionFinalRef.current = "";
+      interimRef.current = "";
+      setTranscriptState(merged);
+      setInterimTranscript("");
+
+      if (manualStopRef.current) {
+        manualStopRef.current = false;
+        isActiveRef.current = false;
+        setListening(false);
+        onCompleteRef.current?.(merged, errorRef.current);
+        return;
+      }
+
+      if (isActiveRef.current) {
+        setListening(true);
+        clearRestartTimer();
+        restartTimerRef.current = window.setTimeout(() => {
+          restartTimerRef.current = null;
+          launchSession();
+        }, 120);
+      } else {
+        setListening(false);
+      }
+    };
+
+    recognitionRef.current = recognition;
+    try {
+      recognition.start();
+    } catch {
+      recognitionRef.current = null;
+      isActiveRef.current = false;
+      manualStopRef.current = false;
+      setListening(false);
+      const msg = "Không thể khởi động microphone. Hãy thử lại.";
+      errorRef.current = msg;
+      setError(msg);
+      onCompleteRef.current?.("", msg);
+    }
+  }, [clearRestartTimer, ctor]);
 
   const setTranscript = useCallback((value: string) => {
-    finalRef.current = value;
+    committedRef.current = value;
+    sessionFinalRef.current = "";
     interimRef.current = "";
     setTranscriptState(value);
     setInterimTranscript("");
   }, []);
 
   const reset = useCallback(() => {
-    finalRef.current = "";
+    committedRef.current = "";
+    sessionFinalRef.current = "";
     interimRef.current = "";
+    errorRef.current = null;
     setTranscriptState("");
     setInterimTranscript("");
     setError(null);
@@ -108,114 +263,66 @@ export function useVoiceRecognition(options?: UseVoiceRecognitionOptions) {
       return;
     }
 
+    clearRestartTimer();
     if (recognitionRef.current) {
+      cancelledRef.current = true;
       try {
-        cancelledRef.current = true;
         recognitionRef.current.abort();
       } catch {
-        // Ignore abort error before restart
+        // Ignore abort before restarting cleanly
       }
       recognitionRef.current = null;
     }
 
     cancelledRef.current = false;
-    finalRef.current = "";
+    manualStopRef.current = false;
+    isActiveRef.current = true;
+    committedRef.current = "";
+    sessionFinalRef.current = "";
     interimRef.current = "";
     errorRef.current = null;
     setTranscriptState("");
     setInterimTranscript("");
     setError(null);
+    setListening(true);
 
-    const recognition = new ctor();
-    recognition.lang = "vi-VN";
-    recognition.continuous = false;
-    recognition.interimResults = true;
-    recognition.maxAlternatives = 1;
-
-    recognition.onstart = () => {
-      setListening(true);
-    };
-
-    recognition.onresult = (event) => {
-      let interim = "";
-      let appendedFinal = "";
-      for (let i = event.resultIndex; i < event.results.length; i += 1) {
-        const result = event.results[i];
-        const piece = result?.[0]?.transcript ?? "";
-        if (!piece) continue;
-        if (result.isFinal) {
-          appendedFinal += `${piece} `;
-        } else {
-          interim += piece;
-        }
-      }
-
-      if (appendedFinal) {
-        const nextFinal = `${finalRef.current} ${appendedFinal}`.trim();
-        finalRef.current = nextFinal;
-        setTranscriptState(nextFinal);
-      }
-
-      const trimmedInterim = interim.trim();
-      interimRef.current = trimmedInterim;
-      setInterimTranscript(trimmedInterim);
-    };
-
-    recognition.onerror = (event) => {
-      if (cancelledRef.current) return;
-      if (event.error === "aborted") return;
-      let msg: string;
-      if (event.error === "not-allowed" || event.error === "service-not-allowed") {
-        msg = "Chưa được cấp quyền microphone. Vui lòng cho phép micro hoặc nhập lệnh văn bản.";
-      } else if (event.error === "no-speech") {
-        msg = "Không nghe thấy giọng nói. Bấm lại orb để nói hoặc bấm biểu tượng phím.";
-      } else {
-        msg = `Lỗi ghi âm: ${event.error}`;
-      }
-      errorRef.current = msg;
-      setError(msg);
-    };
-
-    recognition.onend = () => {
-      recognitionRef.current = null;
-      setListening(false);
-      setInterimTranscript("");
-
-      if (cancelledRef.current) {
-        cancelledRef.current = false;
-        return;
-      }
-
-      const combined = `${finalRef.current} ${interimRef.current}`.trim();
-      finalRef.current = combined;
-      interimRef.current = "";
-      setTranscriptState(combined);
-      onCompleteRef.current?.(combined, errorRef.current);
-    };
-
-    recognitionRef.current = recognition;
-    try {
-      recognition.start();
-    } catch {
-      recognitionRef.current = null;
-      setListening(false);
-      setError("Không thể khởi động microphone. Hãy thử lại.");
-    }
-  }, [ctor]);
+    launchSession();
+  }, [clearRestartTimer, ctor, launchSession]);
 
   const stop = useCallback(() => {
-    if (!recognitionRef.current) return;
-    try {
-      recognitionRef.current.stop();
-    } catch {
-      setListening(false);
+    clearRestartTimer();
+    isActiveRef.current = false;
+    manualStopRef.current = true;
+
+    if (recognitionRef.current) {
+      try {
+        recognitionRef.current.stop();
+        return;
+      } catch {
+        // Fall through to immediate completion if stop throws
+      }
     }
-  }, []);
+
+    const finalText = joinParts(committedRef.current, sessionFinalRef.current, interimRef.current);
+    committedRef.current = finalText;
+    sessionFinalRef.current = "";
+    interimRef.current = "";
+    manualStopRef.current = false;
+    setTranscriptState(finalText);
+    setInterimTranscript("");
+    setListening(false);
+    onCompleteRef.current?.(finalText, errorRef.current);
+  }, [clearRestartTimer]);
 
   const cancel = useCallback(() => {
+    clearRestartTimer();
+    isActiveRef.current = false;
+    manualStopRef.current = false;
     cancelledRef.current = true;
-    finalRef.current = "";
+    committedRef.current = "";
+    sessionFinalRef.current = "";
     interimRef.current = "";
+    errorRef.current = null;
     setTranscriptState("");
     setInterimTranscript("");
     setError(null);
@@ -228,7 +335,7 @@ export function useVoiceRecognition(options?: UseVoiceRecognitionOptions) {
       recognitionRef.current = null;
     }
     setListening(false);
-  }, []);
+  }, [clearRestartTimer]);
 
   return {
     supported: Boolean(ctor),

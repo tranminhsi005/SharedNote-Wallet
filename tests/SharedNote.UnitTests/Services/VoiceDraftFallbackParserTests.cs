@@ -211,4 +211,40 @@ public sealed class VoiceDraftFallbackParserTests
         Assert.Equal("Tiền Giang", res.Draft.ProfileAddress);
         Assert.Null(res.Draft.ProfileDateOfBirth);
     }
+
+    [Theory]
+    [InlineData("Xóa ghi chú lịch họp")]
+    [InlineData("Xóa ví tiền mặt")]
+    [InlineData("Xóa công việc nộp báo cáo")]
+    [InlineData("Xóa giao dịch ăn trưa")]
+    [InlineData("Hủy chia sẻ ghi chú")]
+    [InlineData("Hãy xóa giúp tôi ghi chú này")]
+    public void Parse_DeleteRequests_ReturnsUnsupportedWithCleanRefusalMessage(string transcript)
+    {
+        var req = new VoiceDraftRequest
+        {
+            Transcript = transcript
+        };
+
+        var res = VoiceDraftFallbackParser.Parse(req);
+
+        Assert.Equal("unsupported", res.Intent);
+        Assert.Equal("Tôi không thể thực hiện công việc này.", res.Summary);
+        Assert.Empty(res.Warnings);
+        Assert.Empty(res.MissingFields);
+    }
+
+    [Fact]
+    public void Parse_CreateNoteMentioningDeleteInTitle_StaysCreateNote()
+    {
+        var req = new VoiceDraftRequest
+        {
+            Transcript = "Tạo ghi chú nhớ xóa file tạm"
+        };
+
+        var res = VoiceDraftFallbackParser.Parse(req);
+
+        Assert.Equal("create_note", res.Intent);
+        Assert.Equal("nhớ xóa file tạm", res.Draft.NoteTitle);
+    }
 }

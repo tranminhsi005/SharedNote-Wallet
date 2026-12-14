@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import {
   ArrowRight,
   History,
+  Info,
   Keyboard,
   Loader2,
   Mic,
@@ -61,7 +62,10 @@ function unwrapArray<T>(payload: unknown): T[] {
   return [];
 }
 
-function getTargetRoute(intent: Exclude<VoiceDraftIntent, "unknown">, targetId?: string | null): string | null {
+function getTargetRoute(
+  intent: Exclude<VoiceDraftIntent, "unknown" | "unsupported">,
+  targetId?: string | null,
+): string | null {
   switch (intent) {
     case "create_note":
       return "/notes";
@@ -184,7 +188,7 @@ export function VoiceAgentWidget({ currentUserKey }: Props) {
 
   const dispatchDraftToForm = useCallback(
     (response: VoiceDraftResponse, overrideTargetId?: string) => {
-      if (response.intent === "unknown") return;
+      if (response.intent === "unknown" || response.intent === "unsupported") return;
 
       const resolvedTargetId =
         overrideTargetId ||
@@ -299,7 +303,7 @@ export function VoiceAgentWidget({ currentUserKey }: Props) {
         });
         setMode("evidence");
 
-        if (result.intent !== "unknown") {
+        if (result.intent !== "unknown" && result.intent !== "unsupported") {
           const route = getTargetRoute(result.intent, fallbackTargetId);
           if (route) {
             dispatchDraftToForm(result, fallbackTargetId ?? undefined);
@@ -339,6 +343,8 @@ export function VoiceAgentWidget({ currentUserKey }: Props) {
   }, [voice.interimTranscript, voice.transcript]);
 
   const handleOrbClick = () => {
+    if (mode === "analyzing") return;
+
     if (voice.listening) {
       voice.stop();
       return;
@@ -369,7 +375,7 @@ export function VoiceAgentWidget({ currentUserKey }: Props) {
   };
 
   const needsTargetSelection = useMemo(() => {
-    if (!lastResponse || lastResponse.intent === "unknown") return null;
+    if (!lastResponse || lastResponse.intent === "unknown" || lastResponse.intent === "unsupported") return null;
     const kind = resolveTargetKind(lastResponse.intent);
     if (!kind) return null;
     const hasTarget = Boolean(
@@ -402,7 +408,7 @@ export function VoiceAgentWidget({ currentUserKey }: Props) {
               />
               <span>
                 {voice.listening
-                  ? "Đang nghe..."
+                  ? "Đang ghi âm..."
                   : mode === "analyzing"
                     ? "Đang điều hướng..."
                     : mode === "history"
@@ -457,8 +463,11 @@ export function VoiceAgentWidget({ currentUserKey }: Props) {
               <p className="ai-evidence-quote">
                 {liveSpeechText
                   ? `“${liveSpeechText}”`
-                  : "Hãy nói lệnh của bạn (ví dụ: Tạo ghi chú ngày mai kiểm tra)..."}
+                  : "Hãy nói hết câu của bạn, sau đó bấm lại nút tròn để phân tích..."}
               </p>
+              <div className="ai-bubble-hint">
+                Nói xong bấm lại nút tròn hoặc bấm Phân tích
+              </div>
               {voice.error && <div className="ai-bubble-error">{voice.error}</div>}
               <div className="ai-bubble-actions">
                 <button type="button" className="ai-bubble-ghost" onClick={handleCancelListening}>
@@ -471,7 +480,7 @@ export function VoiceAgentWidget({ currentUserKey }: Props) {
                   disabled={!voice.listening}
                 >
                   <MicOff size={13} />
-                  Xong
+                  Phân tích
                 </button>
               </div>
             </div>
@@ -507,65 +516,78 @@ export function VoiceAgentWidget({ currentUserKey }: Props) {
             </div>
           )}
 
-          {mode === "evidence" && (
-            <div className="ai-orb-bubble-body">
-              {activeEvidence && (
-                <>
-                  <p className="ai-evidence-quote">“{activeEvidence.transcript}”</p>
-                  <div className="ai-evidence-meta">
-                    <span className="ai-evidence-summary">{activeEvidence.summary}</span>
-                    {lastResponse && (
-                      <span className="ai-source-pill">
-                        {lastResponse.source === "gemini" ? "Gemini" : "Offline"}
-                      </span>
+          {mode === "evidence" && (() => {
+            const isUnsupported =
+              lastResponse?.intent === "unsupported" || activeEvidence?.intent === "unsupported";
+            return (
+              <div className="ai-orb-bubble-body">
+                {activeEvidence && (
+                  <>
+                    <p className="ai-evidence-quote">“{activeEvidence.transcript}”</p>
+                    {!isUnsupported && (
+                      <div className="ai-evidence-meta">
+                        <span className="ai-evidence-summary">{activeEvidence.summary}</span>
+                        {lastResponse && (
+                          <span className="ai-source-pill">
+                            {lastResponse.source === "gemini" ? "Gemini" : "Offline"}
+                          </span>
+                        )}
+                      </div>
                     )}
+                  </>
+                )}
+
+                {isUnsupported && !apiError && (
+                  <div className="ai-bubble-refusal">
+                    <Info size={14} />
+                    <span>{activeEvidence?.summary || "Tôi không thể thực hiện công việc này."}</span>
                   </div>
-                </>
-              )}
+                )}
 
-              {voice.error && <div className="ai-bubble-error">{voice.error}</div>}
-              {apiError && <div className="ai-bubble-error">{apiError}</div>}
+                {voice.error && <div className="ai-bubble-error">{voice.error}</div>}
+                {apiError && <div className="ai-bubble-error">{apiError}</div>}
 
-              {lastResponse?.intent === "unknown" && !apiError && (
-                <div className="ai-bubble-warn">
-                  Chưa rõ thao tác cần mở. Hãy bấm lại orb để nói rõ hơn hoặc chuyển sang phím.
-                </div>
-              )}
+                {lastResponse?.intent === "unknown" && !apiError && (
+                  <div className="ai-bubble-warn">
+                    Chưa rõ thao tác cần mở. Hãy bấm lại orb để nói rõ hơn hoặc chuyển sang phím.
+                  </div>
+                )}
 
-              {needsTargetSelection && (
-                <div className="ai-target-picker">
-                  <label className="ai-target-label">
-                    Chọn {needsTargetSelection === "wallet" ? "ví" : "ghi chú"} đích:
-                  </label>
-                  <div className="ai-target-row">
-                    <select
-                      className="ai-target-select"
-                      value={selectedTargetId}
-                      onChange={(e) => setSelectedTargetId(e.target.value)}
-                    >
-                      <option value="">
-                        -- Chọn {needsTargetSelection === "wallet" ? "ví" : "ghi chú"} --
-                      </option>
-                      {targetOptions.map((item) => (
-                        <option key={item.id} value={item.id}>
-                          {item.name}
+                {needsTargetSelection && (
+                  <div className="ai-target-picker">
+                    <label className="ai-target-label">
+                      Chọn {needsTargetSelection === "wallet" ? "ví" : "ghi chú"} đích:
+                    </label>
+                    <div className="ai-target-row">
+                      <select
+                        className="ai-target-select"
+                        value={selectedTargetId}
+                        onChange={(e) => setSelectedTargetId(e.target.value)}
+                      >
+                        <option value="">
+                          -- Chọn {needsTargetSelection === "wallet" ? "ví" : "ghi chú"} --
                         </option>
-                      ))}
-                    </select>
-                    <button
-                      type="button"
-                      className="ai-bubble-primary"
-                      disabled={!selectedTargetId}
-                      onClick={handleConfirmTarget}
-                    >
-                      Mở form
-                      <ArrowRight size={13} />
-                    </button>
+                        {targetOptions.map((item) => (
+                          <option key={item.id} value={item.id}>
+                            {item.name}
+                          </option>
+                        ))}
+                      </select>
+                      <button
+                        type="button"
+                        className="ai-bubble-primary"
+                        disabled={!selectedTargetId}
+                        onClick={handleConfirmTarget}
+                      >
+                        Mở form
+                        <ArrowRight size={13} />
+                      </button>
+                    </div>
                   </div>
-                </div>
-              )}
-            </div>
-          )}
+                )}
+              </div>
+            );
+          })()}
 
           {mode === "history" && (
             <div className="ai-orb-bubble-body">
@@ -606,8 +628,12 @@ export function VoiceAgentWidget({ currentUserKey }: Props) {
         type="button"
         className={`ai-neon-orb ${voice.listening ? "is-listening" : ""}`}
         onClick={handleOrbClick}
-        aria-label={voice.listening ? "Dừng ghi âm AI" : "Bấm để nói lệnh AI"}
-        title={voice.listening ? "Đang ghi âm — bấm để chốt lệnh" : "Bấm để nói lệnh AI"}
+        aria-label={voice.listening ? "Dừng ghi âm và phân tích" : "Bấm để nói lệnh AI"}
+        title={
+          voice.listening
+            ? "Đang ghi âm — bấm lại nút tròn để bắt đầu phân tích"
+            : "Bấm để nói lệnh AI"
+        }
       >
         <span className="ai-neon-orb-ring" aria-hidden="true" />
         <span className="ai-neon-orb-core" aria-hidden="true">
