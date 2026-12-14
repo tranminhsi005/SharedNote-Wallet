@@ -13,8 +13,8 @@ import {
   Loading,
   PageHeader,
 } from "../../components/ui";
-import { VoiceEvidenceBanner } from "../ai-agent/VoiceEvidenceBanner";
-import type { AiDraftHandoffState } from "../ai-agent/types";
+import { VoiceEvidenceBanner, focusFirstMissingField } from "../ai-agent/VoiceEvidenceBanner";
+import type { AiDraftHandoffState, VoiceDraftMissingField } from "../ai-agent/types";
 
 const localDateKey = (date: Date) =>
   `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
@@ -29,6 +29,7 @@ export function TodosPage() {
   const navigate = useNavigate();
   const qc = useQueryClient();
   const [aiEvidence, setAiEvidence] = useState<AiDraftHandoffState | null>(null);
+  const [aiChecked, setAiChecked] = useState(false);
   const notes = useQuery<Note[]>({
     queryKey: ["notes", "todo-source"],
     queryFn: async () => {
@@ -50,8 +51,18 @@ export function TodosPage() {
     setTitle(aiDraft.draft.todoTitle ?? "");
     setPriority(aiDraft.draft.todoPriority ? String(aiDraft.draft.todoPriority) : "");
     setAiEvidence(aiDraft);
+    setAiChecked(false);
     navigate(location.pathname + location.search, { replace: true, state: null });
   }, [location.pathname, location.search, location.state, navigate]);
+
+  const missingFields = useMemo<VoiceDraftMissingField[]>(() => {
+    if (!aiEvidence) return [];
+    const items: VoiceDraftMissingField[] = [];
+    if (!noteId) items.push({ field: "targetId", label: "Ghi chú đích", required: true, suggestion: "Chọn ghi chú chứa công việc" });
+    if (!title.trim()) items.push({ field: "todoTitle", label: "Tên công việc", required: true, suggestion: "Nhập tên công việc cần làm" });
+    if (!priority) items.push({ field: "todoPriority", label: "Độ ưu tiên", required: true, suggestion: "Chọn mức độ ưu tiên cho công việc" });
+    return items;
+  }, [aiEvidence, noteId, priority, title]);
   const [calendarMonth, setCalendarMonth] = useState(() => new Date());
   const [calendarSearch, setCalendarSearch] = useState("");
   const [status, setStatus] = useState("");
@@ -114,8 +125,20 @@ export function TodosPage() {
   return (
     <div className="content">
       <PageHeader eyebrow="Tiến độ công việc" title="Công việc" />
-      <Card className="todo-calendar-card" style={{ marginBottom: 16 }}>
-        <VoiceEvidenceBanner handoff={aiEvidence} onDismiss={() => setAiEvidence(null)} />
+      <Card id="ai-todos-card" className="todo-calendar-card" style={{ marginBottom: 16 }}>
+        <VoiceEvidenceBanner
+          handoff={aiEvidence}
+          liveMissing={missingFields}
+          checked={aiChecked}
+          onCheckMissing={() => {
+            setAiChecked(true);
+            focusFirstMissingField("#ai-todos-card");
+          }}
+          onDismiss={() => {
+            setAiEvidence(null);
+            setAiChecked(false);
+          }}
+        />
         <div
           className="form-grid"
           style={{ gridTemplateColumns: "2fr 1fr auto" }}
@@ -123,7 +146,7 @@ export function TodosPage() {
           <label>
             <span className="label">Chọn ghi chú</span>
             <select
-              className={`select ${aiEvidence && !noteId ? "is-missing" : ""}`}
+              className={`select ${aiChecked && !noteId ? "is-missing" : ""}`}
               value={noteId}
               onChange={(e) => setNoteId(e.target.value)}
               disabled={notes.isLoading || notes.isError}
@@ -147,7 +170,7 @@ export function TodosPage() {
           <label>
             <span className="label">Độ ưu tiên</span>
             <select
-              className={`select ${aiEvidence && !priority ? "is-missing" : ""}`}
+              className={`select ${aiChecked && !priority ? "is-missing" : ""}`}
               value={priority}
               onChange={(e) => setPriority(e.target.value)}
             >
@@ -167,7 +190,7 @@ export function TodosPage() {
           </Button>
         </div>
         <input
-          className={`input ${aiEvidence && !title.trim() ? "is-missing" : ""}`}
+          className={`input ${aiChecked && !title.trim() ? "is-missing" : ""}`}
           style={{ marginTop: 16 }}
           placeholder="Viết công việc mới..."
           value={title}

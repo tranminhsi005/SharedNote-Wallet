@@ -11,8 +11,8 @@ import {
   Loading,
   PageHeader,
 } from "../../components/ui";
-import { VoiceEvidenceBanner } from "../ai-agent/VoiceEvidenceBanner";
-import type { AiDraftHandoffState } from "../ai-agent/types";
+import { VoiceEvidenceBanner, focusFirstMissingField } from "../ai-agent/VoiceEvidenceBanner";
+import type { AiDraftHandoffState, VoiceDraftMissingField } from "../ai-agent/types";
 
 export function ProfilePage() {
   const location = useLocation();
@@ -20,6 +20,7 @@ export function ProfilePage() {
   const qc = useQueryClient();
   const [pendingDraft, setPendingDraft] = useState<AiDraftHandoffState | null>(null);
   const [aiEvidence, setAiEvidence] = useState<AiDraftHandoffState | null>(null);
+  const [aiChecked, setAiChecked] = useState(false);
   const q = useQuery({
     queryKey: ["me"],
     queryFn: async () => {
@@ -64,6 +65,7 @@ export function ProfilePage() {
           : base.dateOfBirth,
       });
       setAiEvidence(pendingDraft);
+      setAiChecked(false);
       setPendingDraft(null);
     } else {
       setForm(base);
@@ -143,17 +145,40 @@ export function ProfilePage() {
           </div>
         </div>
         <form
+          id="ai-profile-form"
           className="form-grid"
           onSubmit={(e) => {
             e.preventDefault();
             if (isDirty) save.mutate();
           }}
         >
-          <VoiceEvidenceBanner handoff={aiEvidence} onDismiss={() => setAiEvidence(null)} />
+          <VoiceEvidenceBanner
+            handoff={aiEvidence}
+            liveMissing={[
+              ...(!form.fullName.trim()
+                ? [{ field: "profileFullName", label: "Họ và tên", required: false, suggestion: "Nhập họ và tên hiển thị" }]
+                : []),
+              ...(!form.address.trim()
+                ? [{ field: "profileAddress", label: "Địa chỉ", required: false, suggestion: "Nhập địa chỉ nếu muốn cập nhật" }]
+                : []),
+              ...(!form.dateOfBirth.trim()
+                ? [{ field: "profileDateOfBirth", label: "Ngày sinh", required: false, suggestion: "Chọn ngày sinh nếu muốn cập nhật" }]
+                : []),
+            ] as VoiceDraftMissingField[]}
+            checked={aiChecked}
+            onCheckMissing={() => {
+              setAiChecked(true);
+              focusFirstMissingField("#ai-profile-form");
+            }}
+            onDismiss={() => {
+              setAiEvidence(null);
+              setAiChecked(false);
+            }}
+          />
           <label>
             <span className="label">Họ và tên</span>
             <input
-              className={`input ${aiEvidence && !form.fullName.trim() ? "is-missing" : ""}`}
+              className={`input ${aiChecked && !form.fullName.trim() ? "is-missing" : ""}`}
               value={form.fullName}
               placeholder="Nhập họ và tên..."
               onChange={(e) => setForm({ ...form, fullName: e.target.value })}
@@ -162,7 +187,7 @@ export function ProfilePage() {
           <label>
             <span className="label">Địa chỉ</span>
             <input
-              className={`input ${aiEvidence && !form.address.trim() ? "is-missing" : ""}`}
+              className={`input ${aiChecked && !form.address.trim() ? "is-missing" : ""}`}
               value={form.address}
               placeholder="Nhập địa chỉ..."
               onChange={(e) => setForm({ ...form, address: e.target.value })}
@@ -171,7 +196,7 @@ export function ProfilePage() {
           <label>
             <span className="label">Ngày sinh</span>
             <input
-              className={`input ${aiEvidence && !form.dateOfBirth.trim() ? "is-missing" : ""}`}
+              className={`input ${aiChecked && !form.dateOfBirth.trim() ? "is-missing" : ""}`}
               type="date"
               value={form.dateOfBirth}
               onChange={(e) =>

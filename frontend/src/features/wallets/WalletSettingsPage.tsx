@@ -14,8 +14,8 @@ import {
   PageHeader,
   Select,
 } from "../../components/ui";
-import { VoiceEvidenceBanner } from "../ai-agent/VoiceEvidenceBanner";
-import type { AiDraftHandoffState } from "../ai-agent/types";
+import { VoiceEvidenceBanner, focusFirstMissingField } from "../ai-agent/VoiceEvidenceBanner";
+import type { AiDraftHandoffState, VoiceDraftMissingField } from "../ai-agent/types";
 
 const unwrap = (response: any) =>
   Array.isArray(response.data)
@@ -52,6 +52,7 @@ export function WalletSettingsPage() {
   const [email, setEmail] = useState("");
   const [role, setRole] = useState("2");
   const [aiEvidence, setAiEvidence] = useState<AiDraftHandoffState | null>(null);
+  const [aiChecked, setAiChecked] = useState(false);
   const queryClient = useQueryClient();
 
   useEffect(() => {
@@ -61,8 +62,29 @@ export function WalletSettingsPage() {
     setEmail(aiDraft.draft.shareUsernameOrEmail ?? "");
     setRole(aiDraft.draft.walletRole ? String(aiDraft.draft.walletRole) : "");
     setAiEvidence(aiDraft);
+    setAiChecked(false);
     navigate(location.pathname + location.search, { replace: true, state: null });
   }, [location.pathname, location.search, location.state, navigate]);
+
+  const missingFields: VoiceDraftMissingField[] = [];
+  if (aiEvidence) {
+    if (!email.trim()) {
+      missingFields.push({
+        field: "shareUsernameOrEmail",
+        label: "Người nhận chia sẻ",
+        required: true,
+        suggestion: "Nhập username hoặc email người nhận",
+      });
+    }
+    if (!role) {
+      missingFields.push({
+        field: "walletRole",
+        label: "Quyền truy cập",
+        required: true,
+        suggestion: "Chọn Editor hoặc Viewer",
+      });
+    }
+  }
   const wallet = useQuery({
     queryKey: ["wallets", walletId],
     queryFn: async () => {
@@ -153,12 +175,24 @@ export function WalletSettingsPage() {
       </div>
       {tab === "members" && (
         <div className="grid two-grid">
-          <Card>
+          <Card id="ai-share-wallet-card">
             <h2 className="h2">Chia sẻ ví</h2>
-            <VoiceEvidenceBanner handoff={aiEvidence} onDismiss={() => setAiEvidence(null)} />
+            <VoiceEvidenceBanner
+              handoff={aiEvidence}
+              liveMissing={missingFields}
+              checked={aiChecked}
+              onCheckMissing={() => {
+                setAiChecked(true);
+                focusFirstMissingField("#ai-share-wallet-card");
+              }}
+              onDismiss={() => {
+                setAiEvidence(null);
+                setAiChecked(false);
+              }}
+            />
             <div className="form-grid" style={{ marginTop: 16 }}>
               <input
-                className={`input ${aiEvidence && !email.trim() ? "is-missing" : ""}`}
+                className={`input ${aiChecked && !email.trim() ? "is-missing" : ""}`}
                 placeholder="Username hoặc email"
                 value={email}
                 onChange={(event) => setEmail(event.target.value)}
@@ -166,7 +200,7 @@ export function WalletSettingsPage() {
               <label>
                 <span className="label">Quyền truy cập</span>
                 <Select
-                  className={aiEvidence && !role ? "is-missing" : ""}
+                  className={aiChecked && !role ? "is-missing" : ""}
                   value={role}
                   onChange={(event) => setRole(event.target.value)}
                 >

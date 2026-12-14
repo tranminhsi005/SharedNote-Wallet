@@ -30,8 +30,8 @@ import {
   SlidingNumber,
 } from "../../components/ui";
 import { AssetIcon } from "../../components/ui";
-import { VoiceEvidenceBanner } from "../ai-agent/VoiceEvidenceBanner";
-import type { AiDraftHandoffState } from "../ai-agent/types";
+import { VoiceEvidenceBanner, focusFirstMissingField } from "../ai-agent/VoiceEvidenceBanner";
+import type { AiDraftHandoffState, VoiceDraftMissingField } from "../ai-agent/types";
 export function WalletsPage() {
   const location = useLocation();
   const navigate = useNavigate();
@@ -44,6 +44,7 @@ export function WalletsPage() {
   });
   const [show, setShow] = useState(false);
   const [aiEvidence, setAiEvidence] = useState<AiDraftHandoffState | null>(null);
+  const [aiChecked, setAiChecked] = useState(false);
   const [form, setForm] = useState({
     name: "Ví cá nhân",
     type: "Personal",
@@ -75,9 +76,20 @@ export function WalletsPage() {
       description: aiDraft.draft.walletDescription ?? "",
     });
     setAiEvidence(aiDraft);
+    setAiChecked(false);
     setShow(true);
     navigate(location.pathname + location.search, { replace: true, state: null });
   }, [location.pathname, location.search, location.state, navigate]);
+
+  const createMissing: VoiceDraftMissingField[] = [];
+  if (aiEvidence) {
+    if (!form.name.trim()) createMissing.push({ field: "walletName", label: "Tên ví", required: true, suggestion: "Nhập tên cho ví mới" });
+    if (!form.type.trim()) createMissing.push({ field: "walletType", label: "Loại ví", required: true, suggestion: "Ví dụ: Personal, Shared hoặc Cash" });
+    if (!form.currency.trim()) createMissing.push({ field: "walletCurrency", label: "Tiền tệ", required: true, suggestion: "Ví dụ: VND, USD hoặc EUR" });
+    if (form.initialBalance.trim() === "") createMissing.push({ field: "walletInitialBalance", label: "Số dư ban đầu", required: true, suggestion: "Nhập số dư khởi tạo (ví dụ: 0)" });
+    if (!form.monthlyBudget.trim()) createMissing.push({ field: "walletMonthlyBudget", label: "Ngân sách tháng", required: false, suggestion: "Nhập hạn mức chi tiêu tháng nếu cần" });
+    if (!form.description.trim()) createMissing.push({ field: "walletDescription", label: "Mô tả ví", required: false, suggestion: "Thêm mô tả cho ví" });
+  }
 
   const openManualCreate = () => {
     setAiEvidence(null);
@@ -169,28 +181,41 @@ export function WalletsPage() {
       )}
       {show && (
         <div
+          id="ai-create-wallet-modal"
           className="overlay"
           style={{ display: "grid", placeItems: "center" }}
         >
           <Card style={{ width: "min(520px,calc(100% - 32px))" }}>
             <h2 className="h2">Tạo ví mới</h2>
-            <VoiceEvidenceBanner handoff={aiEvidence} onDismiss={() => setAiEvidence(null)} />
+            <VoiceEvidenceBanner
+              handoff={aiEvidence}
+              liveMissing={createMissing}
+              checked={aiChecked}
+              onCheckMissing={() => {
+                setAiChecked(true);
+                focusFirstMissingField("#ai-create-wallet-modal");
+              }}
+              onDismiss={() => {
+                setAiEvidence(null);
+                setAiChecked(false);
+              }}
+            />
             <div className="form-grid" style={{ marginTop: 18 }}>
               <input
-                className={`input ${aiEvidence && !form.name.trim() ? "is-missing" : ""}`}
+                className={`input ${aiChecked && !form.name.trim() ? "is-missing" : ""}`}
                 placeholder="Tên ví (bắt buộc)"
                 value={form.name}
                 onChange={(e) => setForm({ ...form, name: e.target.value })}
               />
               <div className="two-grid grid">
                 <input
-                  className={`input ${aiEvidence && !form.type.trim() ? "is-missing" : ""}`}
+                  className={`input ${aiChecked && !form.type.trim() ? "is-missing" : ""}`}
                   placeholder="Loại ví: Personal / Shared / Cash"
                   value={form.type}
                   onChange={(e) => setForm({ ...form, type: e.target.value })}
                 />
                 <input
-                  className={`input ${aiEvidence && !form.currency.trim() ? "is-missing" : ""}`}
+                  className={`input ${aiChecked && !form.currency.trim() ? "is-missing" : ""}`}
                   placeholder="Tiền tệ: VND / USD / EUR"
                   value={form.currency}
                   onChange={(e) =>
@@ -199,7 +224,7 @@ export function WalletsPage() {
                 />
               </div>
               <input
-                className={`input ${aiEvidence && form.initialBalance.trim() === "" ? "is-missing" : ""}`}
+                className={`input ${aiChecked && form.initialBalance.trim() === "" ? "is-missing" : ""}`}
                 type="number"
                 placeholder="Số dư ban đầu (bắt buộc)"
                 value={form.initialBalance}
@@ -218,7 +243,7 @@ export function WalletsPage() {
                 Cho phép số dư âm
               </label>
               <input
-                className={`input ${aiEvidence && !form.monthlyBudget.trim() ? "is-missing" : ""}`}
+                className={`input ${aiChecked && !form.monthlyBudget.trim() ? "is-missing" : ""}`}
                 type="number"
                 min="0"
                 placeholder="Ngân sách tháng (không bắt buộc)"
@@ -226,7 +251,7 @@ export function WalletsPage() {
                 onChange={(e) => setForm({ ...form, monthlyBudget: e.target.value })}
               />
               <textarea
-                className={`textarea ${aiEvidence && !form.description.trim() ? "is-missing" : ""}`}
+                className={`textarea ${aiChecked && !form.description.trim() ? "is-missing" : ""}`}
                 placeholder="Mô tả ví (không bắt buộc)"
                 value={form.description}
                 onChange={(e) =>
@@ -239,7 +264,7 @@ export function WalletsPage() {
                 </div>
               )}
               <div className="form-actions">
-                <Button variant="ghost" onClick={() => { setShow(false); setAiEvidence(null); create.reset(); }}>
+                <Button variant="ghost" onClick={() => { setShow(false); setAiEvidence(null); setAiChecked(false); create.reset(); }}>
                   Hủy
                 </Button>
                 <Button disabled={!canSubmitWallet} onClick={() => create.mutate()}>
@@ -275,9 +300,13 @@ export function WalletDetailPage() {
   const [txEditError, setTxEditError] = useState("");
   const [pendingDraft, setPendingDraft] = useState<AiDraftHandoffState | null>(null);
   const [txEvidence, setTxEvidence] = useState<AiDraftHandoffState | null>(null);
+  const [txChecked, setTxChecked] = useState(false);
   const [transferEvidence, setTransferEvidence] = useState<AiDraftHandoffState | null>(null);
+  const [transferChecked, setTransferChecked] = useState(false);
   const [walletEditEvidence, setWalletEditEvidence] = useState<AiDraftHandoffState | null>(null);
+  const [walletEditChecked, setWalletEditChecked] = useState(false);
   const [txEditEvidence, setTxEditEvidence] = useState<AiDraftHandoffState | null>(null);
+  const [txEditChecked, setTxEditChecked] = useState(false);
   const [editForm, setEditForm] = useState({
     name: "",
     type: "",
@@ -431,6 +460,7 @@ export function WalletDetailPage() {
       );
       setDescription(pendingDraft.draft.transactionDescription ?? "");
       setTxEvidence(pendingDraft);
+      setTxChecked(false);
       setPendingDraft(null);
       window.setTimeout(() => document.getElementById("wallet-tx-card")?.scrollIntoView({ behavior: "smooth", block: "center" }), 140);
       return;
@@ -444,6 +474,7 @@ export function WalletDetailPage() {
       );
       setTransferDescription(pendingDraft.draft.transferDescription ?? "");
       setTransferEvidence(pendingDraft);
+      setTransferChecked(false);
       setPendingDraft(null);
       window.setTimeout(() => document.getElementById("wallet-transfer-card")?.scrollIntoView({ behavior: "smooth", block: "center" }), 140);
       return;
@@ -464,6 +495,7 @@ export function WalletDetailPage() {
             : (wData.description || ""),
       });
       setWalletEditEvidence(pendingDraft);
+      setWalletEditChecked(false);
       setEditOpen(true);
       setPendingDraft(null);
       return;
@@ -485,6 +517,7 @@ export function WalletDetailPage() {
               : (matched.description || ""),
         });
         setTxEditEvidence(pendingDraft);
+        setTxEditChecked(false);
       }
       setPendingDraft(null);
     }
@@ -588,7 +621,26 @@ export function WalletDetailPage() {
       <div className="grid two-grid">
         <Card id="wallet-tx-card" className="wallet-card-action">
           <h2 className="h2">Thêm giao dịch</h2>
-          <VoiceEvidenceBanner handoff={txEvidence} onDismiss={() => setTxEvidence(null)} />
+          <VoiceEvidenceBanner
+            handoff={txEvidence}
+            liveMissing={[
+              ...(!description.trim()
+                ? [{ field: "transactionDescription", label: "Nội dung giao dịch", required: true, suggestion: "Nhập mô tả khoản thu/chi" }]
+                : []),
+              ...(!amount || Number(amount) <= 0
+                ? [{ field: "transactionAmount", label: "Số tiền", required: true, suggestion: "Nhập số tiền lớn hơn 0" }]
+                : []),
+            ]}
+            checked={txChecked}
+            onCheckMissing={() => {
+              setTxChecked(true);
+              focusFirstMissingField("#wallet-tx-card");
+            }}
+            onDismiss={() => {
+              setTxEvidence(null);
+              setTxChecked(false);
+            }}
+          />
           <div className="form-grid" style={{ marginTop: 18 }}>
             <div className="tx-type-toggle">
               <motion.span
@@ -614,7 +666,7 @@ export function WalletDetailPage() {
               </button>
             </div>
             <input
-              className={`input ${txEvidence && !description.trim() ? "is-missing" : ""}`}
+              className={`input ${txChecked && !description.trim() ? "is-missing" : ""}`}
               placeholder="Nội dung giao dịch"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
@@ -625,7 +677,7 @@ export function WalletDetailPage() {
               </div>
             )}
             <input
-              className={`input ${txEvidence && (!amount || Number(amount) <= 0) ? "is-missing" : ""}`}
+              className={`input ${txChecked && (!amount || Number(amount) <= 0) ? "is-missing" : ""}`}
               type="number"
               placeholder="Số tiền"
               value={amount}
@@ -712,7 +764,29 @@ export function WalletDetailPage() {
             </p>
           </div>
         </div>
-        <VoiceEvidenceBanner handoff={transferEvidence} onDismiss={() => setTransferEvidence(null)} />
+        <VoiceEvidenceBanner
+          handoff={transferEvidence}
+          liveMissing={[
+            ...(!toWalletId
+              ? [{ field: "toWalletId", label: "Ví đích", required: true, suggestion: "Chọn ví nhận cùng loại tiền tệ" }]
+              : []),
+            ...(!transferAmount || Number(transferAmount) <= 0
+              ? [{ field: "transferAmount", label: "Số tiền chuyển", required: true, suggestion: "Nhập số tiền cần chuyển lớn hơn 0" }]
+              : []),
+            ...(!transferDescription.trim()
+              ? [{ field: "transferDescription", label: "Mô tả chuyển tiền", required: false, suggestion: "Nhập nội dung chuyển khoản nếu cần" }]
+              : []),
+          ]}
+          checked={transferChecked}
+          onCheckMissing={() => {
+            setTransferChecked(true);
+            focusFirstMissingField("#wallet-transfer-card");
+          }}
+          onDismiss={() => {
+            setTransferEvidence(null);
+            setTransferChecked(false);
+          }}
+        />
         {transfer.error && (
           <div className="inline-error" style={{ marginTop: 14 }}>
             {extractApiError(transfer.error, "Số dư ví nguồn không đủ để chuyển số tiền này.")}
@@ -720,7 +794,7 @@ export function WalletDetailPage() {
         )}
         <div className="form-grid transfer-grid" style={{ marginTop: 16 }}>
           <select
-            className={`select ${transferEvidence && !toWalletId ? "is-missing" : ""}`}
+            className={`select ${transferChecked && !toWalletId ? "is-missing" : ""}`}
             value={toWalletId}
             onChange={(e) => setToWalletId(e.target.value)}
           >
@@ -734,7 +808,7 @@ export function WalletDetailPage() {
               ))}
           </select>
           <input
-            className={`input ${transferEvidence && (!transferAmount || Number(transferAmount) <= 0) ? "is-missing" : ""}`}
+            className={`input ${transferChecked && (!transferAmount || Number(transferAmount) <= 0) ? "is-missing" : ""}`}
             type="number"
             min="0.01"
             placeholder={`Số tiền (${w.currency})`}
@@ -742,7 +816,7 @@ export function WalletDetailPage() {
             onChange={(e) => setTransferAmount(e.target.value)}
           />
           <input
-            className={`input ${transferEvidence && !transferDescription.trim() ? "is-missing" : ""}`}
+            className={`input ${transferChecked && !transferDescription.trim() ? "is-missing" : ""}`}
             placeholder="Mô tả (không bắt buộc)"
             value={transferDescription}
             onChange={(e) => setTransferDescription(e.target.value)}
@@ -773,17 +847,43 @@ export function WalletDetailPage() {
       </Card>
       {editOpen && (
         <div
+          id="ai-wallet-edit-modal"
           className="overlay"
           style={{ display: "grid", placeItems: "center" }}
         >
           <Card style={{ width: "min(560px,calc(100% - 32px))" }}>
             <h2 className="h2">Chỉnh sửa ví</h2>
-            <VoiceEvidenceBanner handoff={walletEditEvidence} onDismiss={() => setWalletEditEvidence(null)} />
+            <VoiceEvidenceBanner
+              handoff={walletEditEvidence}
+              liveMissing={[
+                ...(!editForm.name.trim()
+                  ? [{ field: "walletName", label: "Tên ví", required: true, suggestion: "Nhập tên ví" }]
+                  : []),
+                ...(!editForm.type.trim()
+                  ? [{ field: "walletType", label: "Loại ví", required: true, suggestion: "Nhập loại ví" }]
+                  : []),
+                ...(!editForm.currency.trim()
+                  ? [{ field: "walletCurrency", label: "Tiền tệ", required: true, suggestion: "Nhập mã tiền tệ" }]
+                  : []),
+                ...(!editForm.description.trim()
+                  ? [{ field: "walletDescription", label: "Mô tả ví", required: false, suggestion: "Bổ sung mô tả ví nếu muốn" }]
+                  : []),
+              ]}
+              checked={walletEditChecked}
+              onCheckMissing={() => {
+                setWalletEditChecked(true);
+                focusFirstMissingField("#ai-wallet-edit-modal");
+              }}
+              onDismiss={() => {
+                setWalletEditEvidence(null);
+                setWalletEditChecked(false);
+              }}
+            />
             <div className="form-grid" style={{ marginTop: 18 }}>
               <label>
                 <span className="label">Tên ví</span>
                 <input
-                  className={`input ${walletEditEvidence && !editForm.name.trim() ? "is-missing" : ""}`}
+                  className={`input ${walletEditChecked && !editForm.name.trim() ? "is-missing" : ""}`}
                   value={editForm.name}
                   onChange={(e) =>
                     setEditForm({ ...editForm, name: e.target.value })
@@ -793,7 +893,7 @@ export function WalletDetailPage() {
               <label>
                 <span className="label">Loại ví</span>
                 <input
-                  className={`input ${walletEditEvidence && !editForm.type.trim() ? "is-missing" : ""}`}
+                  className={`input ${walletEditChecked && !editForm.type.trim() ? "is-missing" : ""}`}
                   value={editForm.type}
                   onChange={(e) =>
                     setEditForm({ ...editForm, type: e.target.value })
@@ -803,7 +903,7 @@ export function WalletDetailPage() {
               <label>
                 <span className="label">Tiền tệ</span>
                 <input
-                  className={`input ${walletEditEvidence && !editForm.currency.trim() ? "is-missing" : ""}`}
+                  className={`input ${walletEditChecked && !editForm.currency.trim() ? "is-missing" : ""}`}
                   value={editForm.currency}
                   onChange={(e) =>
                     setEditForm({ ...editForm, currency: e.target.value })
@@ -813,7 +913,7 @@ export function WalletDetailPage() {
               <label>
                 <span className="label">Mô tả</span>
                 <textarea
-                  className={`textarea ${walletEditEvidence && !editForm.description.trim() ? "is-missing" : ""}`}
+                  className={`textarea ${walletEditChecked && !editForm.description.trim() ? "is-missing" : ""}`}
                   value={editForm.description}
                   onChange={(e) =>
                     setEditForm({ ...editForm, description: e.target.value })
@@ -839,7 +939,7 @@ export function WalletDetailPage() {
                 </div>
               )}
               <div className="form-actions">
-                <Button variant="ghost" onClick={() => { setEditOpen(false); setWalletEditEvidence(null); }}>
+                <Button variant="ghost" onClick={() => { setEditOpen(false); setWalletEditEvidence(null); setWalletEditChecked(false); }}>
                   Hủy
                 </Button>
                 <Button
@@ -858,7 +958,7 @@ export function WalletDetailPage() {
           </Card>
         </div>
       )}
-      {transactionEdit && <div className="overlay" style={{ display: "grid", placeItems: "center" }}><Card style={{ width: "min(520px,calc(100% - 32px))" }}><div className="page-header"><h2 className="h2">Cập nhật giao dịch</h2><button className="icon-btn" onClick={() => { setTransactionEdit(null); setTxEditEvidence(null); setTxEditError(""); }}>×</button></div><VoiceEvidenceBanner handoff={txEditEvidence} onDismiss={() => setTxEditEvidence(null)} /><form className="form-grid" onSubmit={async (event) => { event.preventDefault(); setTxEditError(""); try { await api.put(`/wallets/${walletId}/transactions/${transactionEdit.id}`, { type: Number(transactionForm.type), amount: Number(transactionForm.amount), description: transactionForm.description, transactionDate: transactionEdit.transactionDate }); setTransactionEdit(null); setTxEditEvidence(null); await Promise.all([tx.refetch(), stats.refetch(), wallet.refetch()]); } catch (err: any) { setTxEditError(extractApiError(err, "Không thể cập nhật giao dịch.")); } }}><label><span className="label">Loại giao dịch</span><select className="select" value={transactionForm.type} onChange={e => setTransactionForm({ ...transactionForm, type: e.target.value })}><option value="1">Thu nhập</option><option value="2">Chi phí</option></select></label><label><span className="label">Số tiền</span><input className="input" type="number" min="0.01" step="0.01" required value={transactionForm.amount} onChange={e => setTransactionForm({ ...transactionForm, amount: e.target.value })} /></label><label><span className="label">Nội dung giao dịch</span><input className="input" required value={transactionForm.description} onChange={e => setTransactionForm({ ...transactionForm, description: e.target.value })} /></label>{txEditError && <div className="inline-error">{txEditError}</div>}<div className="form-actions"><Button variant="ghost" type="button" onClick={() => { setTransactionEdit(null); setTxEditEvidence(null); setTxEditError(""); }}>Hủy</Button><Button type="submit">Lưu thay đổi</Button></div></form></Card></div>}
+      {transactionEdit && <div id="ai-tx-edit-modal" className="overlay" style={{ display: "grid", placeItems: "center" }}><Card style={{ width: "min(520px,calc(100% - 32px))" }}><div className="page-header"><h2 className="h2">Cập nhật giao dịch</h2><button className="icon-btn" onClick={() => { setTransactionEdit(null); setTxEditEvidence(null); setTxEditChecked(false); setTxEditError(""); }}>×</button></div><VoiceEvidenceBanner handoff={txEditEvidence} liveMissing={[...(!transactionForm.amount || Number(transactionForm.amount) <= 0 ? [{ field: "transactionAmount", label: "Số tiền", required: true, suggestion: "Nhập số tiền lớn hơn 0" }] : []), ...(!transactionForm.description.trim() ? [{ field: "transactionDescription", label: "Nội dung giao dịch", required: true, suggestion: "Nhập mô tả giao dịch" }] : [])]} checked={txEditChecked} onCheckMissing={() => { setTxEditChecked(true); focusFirstMissingField("#ai-tx-edit-modal"); }} onDismiss={() => { setTxEditEvidence(null); setTxEditChecked(false); }} /><form className="form-grid" onSubmit={async (event) => { event.preventDefault(); setTxEditError(""); try { await api.put(`/wallets/${walletId}/transactions/${transactionEdit.id}`, { type: Number(transactionForm.type), amount: Number(transactionForm.amount), description: transactionForm.description, transactionDate: transactionEdit.transactionDate }); setTransactionEdit(null); setTxEditEvidence(null); setTxEditChecked(false); await Promise.all([tx.refetch(), stats.refetch(), wallet.refetch()]); } catch (err: any) { setTxEditError(extractApiError(err, "Không thể cập nhật giao dịch.")); } }}><label><span className="label">Loại giao dịch</span><select className="select" value={transactionForm.type} onChange={e => setTransactionForm({ ...transactionForm, type: e.target.value })}><option value="1">Thu nhập</option><option value="2">Chi phí</option></select></label><label><span className="label">Số tiền</span><input className={`input ${txEditChecked && (!transactionForm.amount || Number(transactionForm.amount) <= 0) ? "is-missing" : ""}`} type="number" min="0.01" step="0.01" required value={transactionForm.amount} onChange={e => setTransactionForm({ ...transactionForm, amount: e.target.value })} /></label><label><span className="label">Nội dung giao dịch</span><input className={`input ${txEditChecked && !transactionForm.description.trim() ? "is-missing" : ""}`} required value={transactionForm.description} onChange={e => setTransactionForm({ ...transactionForm, description: e.target.value })} /></label>{txEditError && <div className="inline-error">{txEditError}</div>}<div className="form-actions"><Button variant="ghost" type="button" onClick={() => { setTransactionEdit(null); setTxEditEvidence(null); setTxEditChecked(false); setTxEditError(""); }}>Hủy</Button><Button type="submit">Lưu thay đổi</Button></div></form></Card></div>}
     </div>
   );
 }
