@@ -1,0 +1,1730 @@
+{
+  ".codebase-memory/artifact.json": {
+    "mtime": 1792080682.6846533,
+    "seen": 1796226078.8221,
+    "ast_hash": "e85ad8551668c6e499e1328f6cb8acdf",
+    "semantic_hash": "e85ad8551668c6e499e1328f6cb8acdf"
+  },
+  "SharedNote.sln": {
+    "mtime": 1788323242.1057992,
+    "seen": 1796226078.8221064,
+    "ast_hash": "e4b5821103cc9712c7f2c71e7b8dc1a0",
+    "semantic_hash": "e4b5821103cc9712c7f2c71e7b8dc1a0"
+  },
+  "database/add-calendar-budget-recurring.sql": {
+    "mtime": 1795622042.063785,
+    "seen": 1796226078.8221092,
+    "ast_hash": "16467a56bd12498ea7b2ce4e16217a99",
+    "semantic_hash": "16467a56bd12498ea7b2ce4e16217a99"
+  },
+  "database/add_note_expiration.sql": {
+    "mtime": 1793464413.3829892,
+    "seen": 1796226078.8221107,
+    "ast_hash": "f9dac94ac7468f21e3bdce627746acf5",
+    "semantic_hash": "f9dac94ac7468f21e3bdce627746acf5"
+  },
+  "database/cleanup-removed-features.sql": {
+    "mtime": 1793022864.1702425,
+    "seen": 1796226078.822112,
+    "ast_hash": "0df2bfc6711069a8a2511aa5d9ea6bd0",
+    "semantic_hash": "0df2bfc6711069a8a2511aa5d9ea6bd0"
+  },
+  "database/notification-targets.sql": {
+    "mtime": 1791387263.247052,
+    "seen": 1796226078.8221133,
+    "ast_hash": "da881d7df140de619ec33c41372d7a8e",
+    "semantic_hash": "da881d7df140de619ec33c41372d7a8e"
+  },
+  "database/remove-budgets.sql": {
+    "mtime": 1793532136.8580298,
+    "seen": 1796226078.8221147,
+    "ast_hash": "a55a9356ebd64ec3eedc2e32765bb79f",
+    "semantic_hash": "a55a9356ebd64ec3eedc2e32765bb79f"
+  },
+  "database/remove-wallet-categories.sql": {
+    "mtime": 1791988899.9162655,
+    "seen": 1796226078.822116,
+    "ast_hash": "e6a845220afaf927b7a731fa550bcd88",
+    "semantic_hash": "e6a845220afaf927b7a731fa550bcd88"
+  },
+  "frontend/package.json": {
+    "mtime": 1790699040.6893215,
+    "seen": 1796226078.822117,
+    "ast_hash": "59e9f6580856a736b5dcf3917c952c39",
+    "semantic_hash": "59e9f6580856a736b5dcf3917c952c39"
+  },
+  "frontend/src/app/App.tsx": {
+    "mtime": 1795625303.2787094,
+    "seen": 1796226078.8221183,
+    "ast_hash": "7827b2e8ab8b30bcc61d9a789ded026c",
+    "semantic_hash": "7827b2e8ab8b30bcc61d9a789ded026c"
+  },
+  "frontend/src/components/ui.tsx": {
+    "mtime": 1793275572.0398588,
+    "seen": 1796226078.8221195,
+    "ast_hash": "3c0c0bb30b42c4c19149fcb048262caf",
+    "semantic_hash": "3c0c0bb30b42c4c19149fcb048262caf"
+  },
+  "frontend/src/features/auth/pages.tsx": {
+    "mtime": 1795674286.2671125,
+    "seen": 1796226078.822121,
+    "ast_hash": "caaa3e02b176c61f951389f1950ca8b7",
+    "semantic_hash": "caaa3e02b176c61f951389f1950ca8b7"
+  },
+  "frontend/src/features/dashboard/DashboardAllWalletsPage.tsx": {
+    "mtime": 1793031703.4618423,
+    "seen": 1796226078.822122,
+    "ast_hash": "fa3dfb827dfc6830b3783cdbfe7cefd1",
+    "semantic_hash": "fa3dfb827dfc6830b3783cdbfe7cefd1"
+  },
+  "frontend/src/features/dashboard/DashboardPage.tsx": {
+    "mtime": 1793029963.6783793,
+    "seen": 1796226078.8221233,
+    "ast_hash": "15de1c08a5e01148a784509650518aab",
+    "semantic_hash": "15de1c08a5e01148a784509650518aab"
+  },
+  "frontend/src/features/notes/pages.tsx": {
+    "mtime": 1795676829.7233615,
+    "seen": 1796226078.8221245,
+    "ast_hash": "d1a150876ee25b65fbde0f2809a1630c",
+    "semantic_hash": "d1a150876ee25b65fbde0f2809a1630c"
+  },
+  "frontend/src/features/notifications/NotificationsPage.tsx": {
+    "mtime": 1795622561.1118357,
+    "seen": 1796226078.822126,
+    "ast_hash": "70a46e343ab6d7707749d984bded47dd",
+    "semantic_hash": "70a46e343ab6d7707749d984bded47dd"
+  },
+  "frontend/src/features/profile/ProfilePage.tsx": {
+    "mtime": 1791472861.961255,
+    "seen": 1796226078.8221269,
+    "ast_hash": "f662379e2da373fa375ca522e64dfef6",
+    "semantic_hash": "f662379e2da373fa375ca522e64dfef6"
+  },
+  "frontend/src/features/todos/TodosPage.tsx": {
+    "mtime": 1795754957.513484,
+    "seen": 1796226078.822128,
+    "ast_hash": "72d9c4fdceed1be6299b9887993bc9a9",
+    "semantic_hash": "72d9c4fdceed1be6299b9887993bc9a9"
+  },
+  "frontend/src/features/wallets/WalletSettingsPage.tsx": {
+    "mtime": 1793276159.6930323,
+    "seen": 1796226078.8221295,
+    "ast_hash": "30cb3a30f143af74fe773cd0c70011f8",
+    "semantic_hash": "30cb3a30f143af74fe773cd0c70011f8"
+  },
+  "frontend/src/features/wallets/pages.tsx": {
+    "mtime": 1795756251.9540849,
+    "seen": 1796226078.8221304,
+    "ast_hash": "d9ce237c16f72a612e2e5e97119004b6",
+    "semantic_hash": "d9ce237c16f72a612e2e5e97119004b6"
+  },
+  "frontend/src/lib/apiClient.ts": {
+    "mtime": 1790699877.6906948,
+    "seen": 1796226078.8221316,
+    "ast_hash": "49d0b12b9e5aee5e3d84f6de32264c96",
+    "semantic_hash": "49d0b12b9e5aee5e3d84f6de32264c96"
+  },
+  "frontend/src/lib/authStorage.ts": {
+    "mtime": 1790699055.003013,
+    "seen": 1796226078.8221328,
+    "ast_hash": "04dd135f97d4290303464a141c5ca5e6",
+    "semantic_hash": "04dd135f97d4290303464a141c5ca5e6"
+  },
+  "frontend/src/lib/format.ts": {
+    "mtime": 1795627263.661173,
+    "seen": 1796226078.8221343,
+    "ast_hash": "003926ef9596d9be125d708cf7fd92f8",
+    "semantic_hash": "003926ef9596d9be125d708cf7fd92f8"
+  },
+  "frontend/src/lib/types.ts": {
+    "mtime": 1795624625.3599434,
+    "seen": 1796226078.8221354,
+    "ast_hash": "c6afd907b5ce137492e9aacc311ef511",
+    "semantic_hash": "c6afd907b5ce137492e9aacc311ef511"
+  },
+  "frontend/src/main.tsx": {
+    "mtime": 1790699667.384256,
+    "seen": 1796226078.822137,
+    "ast_hash": "c0e0c8d08bf3fb6d92f9c25aa50da219",
+    "semantic_hash": "c0e0c8d08bf3fb6d92f9c25aa50da219"
+  },
+  "frontend/src/styles/globals.css": {
+    "mtime": 1795755355.376092,
+    "seen": 1796226078.8221383,
+    "ast_hash": "0beed5c9e6d8aaed062fb87964dcd8d7",
+    "semantic_hash": "0beed5c9e6d8aaed062fb87964dcd8d7"
+  },
+  "frontend/src/vite-env.d.ts": {
+    "mtime": 1790699476.620479,
+    "seen": 1796226078.8221395,
+    "ast_hash": "0352474ba2918efe13895edbc3780d94",
+    "semantic_hash": "0352474ba2918efe13895edbc3780d94"
+  },
+  "frontend/tsconfig.app.json": {
+    "mtime": 1790699042.7265754,
+    "seen": 1796226078.8221405,
+    "ast_hash": "de1b95405f9318dec2c7f3b84d4896cb",
+    "semantic_hash": "de1b95405f9318dec2c7f3b84d4896cb"
+  },
+  "frontend/tsconfig.json": {
+    "mtime": 1790699041.6954153,
+    "seen": 1796226078.8221416,
+    "ast_hash": "cebcd0aef9a53b9c724ac53266f03437",
+    "semantic_hash": "cebcd0aef9a53b9c724ac53266f03437"
+  },
+  "frontend/tsconfig.node.json": {
+    "mtime": 1790699044.4967754,
+    "seen": 1796226078.822143,
+    "ast_hash": "7ea9250b761475b73d50a5b4b8d2d30f",
+    "semantic_hash": "7ea9250b761475b73d50a5b4b8d2d30f"
+  },
+  "frontend/vite.config.d.ts": {
+    "mtime": 1790699314.6877677,
+    "seen": 1796226078.8221443,
+    "ast_hash": "9fcf75521f4c43fd8b75300e0f63b867",
+    "semantic_hash": "9fcf75521f4c43fd8b75300e0f63b867"
+  },
+  "frontend/vite.config.js": {
+    "mtime": 1793025720.7656152,
+    "seen": 1796226078.8221452,
+    "ast_hash": "73791989cc02a48d082e937f9c3ae467",
+    "semantic_hash": "73791989cc02a48d082e937f9c3ae467"
+  },
+  "frontend/vite.config.ts": {
+    "mtime": 1790699045.499146,
+    "seen": 1796226078.8221464,
+    "ast_hash": "30279e60edf782e031dabf57937c7586",
+    "semantic_hash": "30279e60edf782e031dabf57937c7586"
+  },
+  "src/SharedNote.API/Controllers/AuthController.cs": {
+    "mtime": 1795674249.2540033,
+    "seen": 1796226078.8221476,
+    "ast_hash": "c00e338885b19afd7c0c8e909b4b690b",
+    "semantic_hash": "c00e338885b19afd7c0c8e909b4b690b"
+  },
+  "src/SharedNote.API/Controllers/CommentsController.cs": {
+    "mtime": 1789401096.2451823,
+    "seen": 1796226078.8221488,
+    "ast_hash": "57a908788faa5c898a2b10624291973f",
+    "semantic_hash": "57a908788faa5c898a2b10624291973f"
+  },
+  "src/SharedNote.API/Controllers/NotesController.cs": {
+    "mtime": 1795676805.567603,
+    "seen": 1796226078.82215,
+    "ast_hash": "4b4ce8b46df93eff22a7222f43ac9f46",
+    "semantic_hash": "4b4ce8b46df93eff22a7222f43ac9f46"
+  },
+  "src/SharedNote.API/Controllers/NotificationsController.cs": {
+    "mtime": 1789401096.2371347,
+    "seen": 1796226078.8221512,
+    "ast_hash": "6271786ca7c699f299ef91508ef29aa1",
+    "semantic_hash": "6271786ca7c699f299ef91508ef29aa1"
+  },
+  "src/SharedNote.API/Controllers/SearchController.cs": {
+    "mtime": 1795625303.0097094,
+    "seen": 1796226078.8221524,
+    "ast_hash": "94ae454c46f6926c8a644f5dd7310e63",
+    "semantic_hash": "94ae454c46f6926c8a644f5dd7310e63"
+  },
+  "src/SharedNote.API/Controllers/SharingController.cs": {
+    "mtime": 1789375826.640612,
+    "seen": 1796226078.8221536,
+    "ast_hash": "1c741dafc302944df822f70b50c73c76",
+    "semantic_hash": "1c741dafc302944df822f70b50c73c76"
+  },
+  "src/SharedNote.API/Controllers/TodosController.cs": {
+    "mtime": 1795621950.9302907,
+    "seen": 1796226078.822155,
+    "ast_hash": "b387f76983ab8d4698428c6400a10cb5",
+    "semantic_hash": "b387f76983ab8d4698428c6400a10cb5"
+  },
+  "src/SharedNote.API/Controllers/UserController.cs": {
+    "mtime": 1788457986.3906753,
+    "seen": 1796226078.8221562,
+    "ast_hash": "9b920fc42f8a1dc7673132e580e98d3e",
+    "semantic_hash": "9b920fc42f8a1dc7673132e580e98d3e"
+  },
+  "src/SharedNote.API/Controllers/WalletAuditLogsController.cs": {
+    "mtime": 1790605081.8814354,
+    "seen": 1796226078.8221579,
+    "ast_hash": "0ec6702c62b6ccb85675fd23cdcb7db1",
+    "semantic_hash": "0ec6702c62b6ccb85675fd23cdcb7db1"
+  },
+  "src/SharedNote.API/Controllers/WalletMembersController.cs": {
+    "mtime": 1789572348.9378364,
+    "seen": 1796226078.822159,
+    "ast_hash": "b46750ab1c84715a5d2aac06dd0b2045",
+    "semantic_hash": "b46750ab1c84715a5d2aac06dd0b2045"
+  },
+  "src/SharedNote.API/Controllers/WalletStatisticsController.cs": {
+    "mtime": 1790585653.0758367,
+    "seen": 1796226078.8221612,
+    "ast_hash": "72e5d76e7641f743296ce3a255938b8d",
+    "semantic_hash": "72e5d76e7641f743296ce3a255938b8d"
+  },
+  "src/SharedNote.API/Controllers/WalletTransactionsController.cs": {
+    "mtime": 1795623676.954511,
+    "seen": 1796226078.8221624,
+    "ast_hash": "7410584c9e034e500720fa6e9a9fa5e2",
+    "semantic_hash": "7410584c9e034e500720fa6e9a9fa5e2"
+  },
+  "src/SharedNote.API/Controllers/WalletTransfersController.cs": {
+    "mtime": 1790518538.009652,
+    "seen": 1796226078.8221638,
+    "ast_hash": "41408656707589e0ac5e88f546013f66",
+    "semantic_hash": "41408656707589e0ac5e88f546013f66"
+  },
+  "src/SharedNote.API/Controllers/WalletsController.cs": {
+    "mtime": 1795676805.964967,
+    "seen": 1796226078.8221648,
+    "ast_hash": "1f9b57ba68b87b56f1f0c7856d66a0bb",
+    "semantic_hash": "1f9b57ba68b87b56f1f0c7856d66a0bb"
+  },
+  "src/SharedNote.API/Middleware/GlobalExceptionHandler.cs": {
+    "mtime": 1789374981.1601293,
+    "seen": 1796226078.822166,
+    "ast_hash": "8a7f3af82fd41c5f8130710cc0e2549a",
+    "semantic_hash": "8a7f3af82fd41c5f8130710cc0e2549a"
+  },
+  "src/SharedNote.API/Middleware/ValidationFilter.cs": {
+    "mtime": 1788458327.548205,
+    "seen": 1796226078.8221674,
+    "ast_hash": "24a77790cb4c5652b1d6c36cf9bc8e66",
+    "semantic_hash": "24a77790cb4c5652b1d6c36cf9bc8e66"
+  },
+  "src/SharedNote.API/Program.cs": {
+    "mtime": 1793535391.913678,
+    "seen": 1796226078.8221686,
+    "ast_hash": "f600438462578925d0d62df8d0912a03",
+    "semantic_hash": "f600438462578925d0d62df8d0912a03"
+  },
+  "src/SharedNote.API/Properties/launchSettings.json": {
+    "mtime": 1788323173.832594,
+    "seen": 1796226078.8221698,
+    "ast_hash": "3c07ce5a947a6407d7156648e0afb855",
+    "semantic_hash": "3c07ce5a947a6407d7156648e0afb855"
+  },
+  "src/SharedNote.API/Services/CurrentUserService.cs": {
+    "mtime": 1788456393.6249774,
+    "seen": 1796226078.822171,
+    "ast_hash": "c474794630ea3738d97847169081a7e9",
+    "semantic_hash": "c474794630ea3738d97847169081a7e9"
+  },
+  "src/SharedNote.API/SharedNote.API.csproj": {
+    "mtime": 1788456393.6509864,
+    "seen": 1796226078.8221724,
+    "ast_hash": "1b2502285bd30930d2fad615a918b278",
+    "semantic_hash": "1b2502285bd30930d2fad615a918b278"
+  },
+  "src/SharedNote.API/appsettings.Development.json": {
+    "mtime": 1788323173.798891,
+    "seen": 1796226078.8221734,
+    "ast_hash": "804b473502a4c415cf75db61c56c32aa",
+    "semantic_hash": "804b473502a4c415cf75db61c56c32aa"
+  },
+  "src/SharedNote.API/appsettings.json": {
+    "mtime": 1793463162.0197458,
+    "seen": 1796226078.8221748,
+    "ast_hash": "4d41cdb5665c64150c8a89e2a67dfe1e",
+    "semantic_hash": "4d41cdb5665c64150c8a89e2a67dfe1e"
+  },
+  "src/SharedNote.Application/Authorization/INoteAccessService.cs": {
+    "mtime": 1789374981.2774658,
+    "seen": 1796226078.8221757,
+    "ast_hash": "303a973f8e3de3cce4f69d9638fcd1c1",
+    "semantic_hash": "303a973f8e3de3cce4f69d9638fcd1c1"
+  },
+  "src/SharedNote.Application/Authorization/NoteAccessResult.cs": {
+    "mtime": 1789374981.2872953,
+    "seen": 1796226078.822177,
+    "ast_hash": "b5f8ce14296feb5f0011b7ca543e388f",
+    "semantic_hash": "b5f8ce14296feb5f0011b7ca543e388f"
+  },
+  "src/SharedNote.Application/Authorization/NoteAccessService.cs": {
+    "mtime": 1789374981.262445,
+    "seen": 1796226078.8221784,
+    "ast_hash": "ec931cf6896b4f3cbd19330e124bcb58",
+    "semantic_hash": "ec931cf6896b4f3cbd19330e124bcb58"
+  },
+  "src/SharedNote.Application/Authorization/Wallets/IWalletAccessService.cs": {
+    "mtime": 1789572288.041685,
+    "seen": 1796226078.82218,
+    "ast_hash": "ea48eb35929938909bb1bd6af1a79a9c",
+    "semantic_hash": "ea48eb35929938909bb1bd6af1a79a9c"
+  },
+  "src/SharedNote.Application/Authorization/Wallets/WalletAccessService.cs": {
+    "mtime": 1789572288.0110524,
+    "seen": 1796226078.8221822,
+    "ast_hash": "67cfdd8ec648476c94f4d2d8d93e983f",
+    "semantic_hash": "67cfdd8ec648476c94f4d2d8d93e983f"
+  },
+  "src/SharedNote.Application/Common/ApiResponse.cs": {
+    "mtime": 1788446211.3717816,
+    "seen": 1796226078.822184,
+    "ast_hash": "793cede0a96cc22d382a410d3436919f",
+    "semantic_hash": "793cede0a96cc22d382a410d3436919f"
+  },
+  "src/SharedNote.Application/Common/ApplicationAssemblyMarker.cs": {
+    "mtime": 1788448605.60804,
+    "seen": 1796226078.8221862,
+    "ast_hash": "ffa94c7bf835c593aa761f3ecaab1e41",
+    "semantic_hash": "ffa94c7bf835c593aa761f3ecaab1e41"
+  },
+  "src/SharedNote.Application/Common/Exceptions/ConflictException.cs": {
+    "mtime": 1788450523.825012,
+    "seen": 1796226078.8221884,
+    "ast_hash": "1ce0edab0f583d014d9018f119bcb587",
+    "semantic_hash": "1ce0edab0f583d014d9018f119bcb587"
+  },
+  "src/SharedNote.Application/Common/Exceptions/ForbiddenException.cs": {
+    "mtime": 1789374981.2556772,
+    "seen": 1796226078.82219,
+    "ast_hash": "45d82149e0cd20d2501351c896931bbe",
+    "semantic_hash": "45d82149e0cd20d2501351c896931bbe"
+  },
+  "src/SharedNote.Application/Common/Exceptions/NotFoundException.cs": {
+    "mtime": 1788450523.8314476,
+    "seen": 1796226078.8221922,
+    "ast_hash": "aaccd996b144bb0d8337f1cb565e32a4",
+    "semantic_hash": "aaccd996b144bb0d8337f1cb565e32a4"
+  },
+  "src/SharedNote.Application/Common/Exceptions/UnauthorizedException.cs": {
+    "mtime": 1788450523.8126633,
+    "seen": 1796226078.8221939,
+    "ast_hash": "97afa9e332fc23d8e3e686e6d2949f9f",
+    "semantic_hash": "97afa9e332fc23d8e3e686e6d2949f9f"
+  },
+  "src/SharedNote.Application/Common/Models/WalletStatisticsData.cs": {
+    "mtime": 1795623647.9219892,
+    "seen": 1796226078.8221958,
+    "ast_hash": "d6dd98b01a6a4c513e439ce4239ce2b9",
+    "semantic_hash": "d6dd98b01a6a4c513e439ce4239ce2b9"
+  },
+  "src/SharedNote.Application/Common/PagedResult.cs": {
+    "mtime": 1789271224.7030845,
+    "seen": 1796226078.8221974,
+    "ast_hash": "68d49f5ed802201ba443a32f9e80686c",
+    "semantic_hash": "68d49f5ed802201ba443a32f9e80686c"
+  },
+  "src/SharedNote.Application/Constants/WalletAuditActions.cs": {
+    "mtime": 1790603217.4668224,
+    "seen": 1796226078.8221996,
+    "ast_hash": "0bcab0583bb8fe3fca33d851ac62507a",
+    "semantic_hash": "0bcab0583bb8fe3fca33d851ac62507a"
+  },
+  "src/SharedNote.Application/Constants/WalletAuditEntityTypes.cs": {
+    "mtime": 1790603217.4564419,
+    "seen": 1796226078.8222013,
+    "ast_hash": "d107988f804417d1027c3bbee5871154",
+    "semantic_hash": "d107988f804417d1027c3bbee5871154"
+  },
+  "src/SharedNote.Application/DTOs/Auth/AuthResponse.cs": {
+    "mtime": 1788333246.2925408,
+    "seen": 1796226078.8222034,
+    "ast_hash": "61a3af40babc85cfbf7d5c9951750fdd",
+    "semantic_hash": "61a3af40babc85cfbf7d5c9951750fdd"
+  },
+  "src/SharedNote.Application/DTOs/Auth/LoginRequest.cs": {
+    "mtime": 1788332986.202072,
+    "seen": 1796226078.822205,
+    "ast_hash": "694a0b2da672806e31ad53e0a4bb1966",
+    "semantic_hash": "694a0b2da672806e31ad53e0a4bb1966"
+  },
+  "src/SharedNote.Application/DTOs/Auth/RefreshTokenRequest.cs": {
+    "mtime": 1788333246.306834,
+    "seen": 1796226078.8222072,
+    "ast_hash": "a3c766d69fd125d000e0c6002c54f554",
+    "semantic_hash": "a3c766d69fd125d000e0c6002c54f554"
+  },
+  "src/SharedNote.Application/DTOs/Auth/RegisterRequest.cs": {
+    "mtime": 1788332986.2123723,
+    "seen": 1796226078.8222094,
+    "ast_hash": "14c8a96870ed163022003616bc96f415",
+    "semantic_hash": "14c8a96870ed163022003616bc96f415"
+  },
+  "src/SharedNote.Application/DTOs/Auth/ResetPasswordRequest.cs": {
+    "mtime": 1795674248.1393664,
+    "seen": 1796226078.8222115,
+    "ast_hash": "a741d5352cb6e549c243a8ab77a3ddc7",
+    "semantic_hash": "a741d5352cb6e549c243a8ab77a3ddc7"
+  },
+  "src/SharedNote.Application/DTOs/Auth/SendEmailVerificationRequest.cs": {
+    "mtime": 1793459309.7571137,
+    "seen": 1796226078.8222134,
+    "ast_hash": "8d06ece02dfe2661a669aecd8d46a154",
+    "semantic_hash": "8d06ece02dfe2661a669aecd8d46a154"
+  },
+  "src/SharedNote.Application/DTOs/Auth/VerifyEmailRequest.cs": {
+    "mtime": 1793459309.9962273,
+    "seen": 1796226078.8222153,
+    "ast_hash": "60575b2f7c7dbcf7a73e58f8588ec69c",
+    "semantic_hash": "60575b2f7c7dbcf7a73e58f8588ec69c"
+  },
+  "src/SharedNote.Application/DTOs/Comments/CommentResponse.cs": {
+    "mtime": 1790778084.115484,
+    "seen": 1796226078.8222175,
+    "ast_hash": "a24b34665a42177d4d582aee18784373",
+    "semantic_hash": "a24b34665a42177d4d582aee18784373"
+  },
+  "src/SharedNote.Application/DTOs/Comments/CreateCommentRequest.cs": {
+    "mtime": 1789400404.505725,
+    "seen": 1796226078.8222194,
+    "ast_hash": "3fcbd15c431e4fce17569f8e98c3ab66",
+    "semantic_hash": "3fcbd15c431e4fce17569f8e98c3ab66"
+  },
+  "src/SharedNote.Application/DTOs/Comments/UpdateCommentRequest.cs": {
+    "mtime": 1789400404.5179105,
+    "seen": 1796226078.8222213,
+    "ast_hash": "a6220503e64b11f708d3fc04328c6a6b",
+    "semantic_hash": "a6220503e64b11f708d3fc04328c6a6b"
+  },
+  "src/SharedNote.Application/DTOs/Notes/CreateNoteRequest.cs": {
+    "mtime": 1795622196.2997217,
+    "seen": 1796226078.8222234,
+    "ast_hash": "d2e38c6a2ccb55a005913a3d2b3bc957",
+    "semantic_hash": "d2e38c6a2ccb55a005913a3d2b3bc957"
+  },
+  "src/SharedNote.Application/DTOs/Notes/NoteListItemResponse.cs": {
+    "mtime": 1795624590.380205,
+    "seen": 1796226078.8222253,
+    "ast_hash": "91c032aec6ad1a67333f0e70719cba8a",
+    "semantic_hash": "91c032aec6ad1a67333f0e70719cba8a"
+  },
+  "src/SharedNote.Application/DTOs/Notes/NoteQuery.cs": {
+    "mtime": 1793464387.7628589,
+    "seen": 1796226078.8222275,
+    "ast_hash": "07f11b3ea5556b421d8d5b7edcd0930a",
+    "semantic_hash": "07f11b3ea5556b421d8d5b7edcd0930a"
+  },
+  "src/SharedNote.Application/DTOs/Notes/NoteResponse.cs": {
+    "mtime": 1795622196.7333088,
+    "seen": 1796226078.8222294,
+    "ast_hash": "6f5e3488a00a2f5965e1d2395713612d",
+    "semantic_hash": "6f5e3488a00a2f5965e1d2395713612d"
+  },
+  "src/SharedNote.Application/DTOs/Notes/TrashNoteResponse.cs": {
+    "mtime": 1789312557.5727315,
+    "seen": 1796226078.8222313,
+    "ast_hash": "9c93d063deed66090fdc19686f18c77f",
+    "semantic_hash": "9c93d063deed66090fdc19686f18c77f"
+  },
+  "src/SharedNote.Application/DTOs/Notes/UpdateNoteRequest.cs": {
+    "mtime": 1795622196.518339,
+    "seen": 1796226078.8222334,
+    "ast_hash": "830cfc67cf7de2f00c3d9bd456028202",
+    "semantic_hash": "830cfc67cf7de2f00c3d9bd456028202"
+  },
+  "src/SharedNote.Application/DTOs/Notifications/NotificationResponse.cs": {
+    "mtime": 1791386026.6775546,
+    "seen": 1796226078.8222368,
+    "ast_hash": "3a4821e8c10bb41239da5065aa5efb2f",
+    "semantic_hash": "3a4821e8c10bb41239da5065aa5efb2f"
+  },
+  "src/SharedNote.Application/DTOs/Sharing/ShareNoteRequest.cs": {
+    "mtime": 1789375826.6912048,
+    "seen": 1796226078.8222384,
+    "ast_hash": "f4d103f5db2fcc4d99d1238b0eadd8eb",
+    "semantic_hash": "f4d103f5db2fcc4d99d1238b0eadd8eb"
+  },
+  "src/SharedNote.Application/DTOs/Sharing/SharedUserResponse.cs": {
+    "mtime": 1789375826.6814146,
+    "seen": 1796226078.8222406,
+    "ast_hash": "6c7daae24103bb64f84a524149b5f075",
+    "semantic_hash": "6c7daae24103bb64f84a524149b5f075"
+  },
+  "src/SharedNote.Application/DTOs/Todos/CreateTodoRequest.cs": {
+    "mtime": 1789314210.268236,
+    "seen": 1796226078.8222425,
+    "ast_hash": "16b015467a1ca16717a66a5809ecb841",
+    "semantic_hash": "16b015467a1ca16717a66a5809ecb841"
+  },
+  "src/SharedNote.Application/DTOs/Todos/TodoQuery.cs": {
+    "mtime": 1795621913.5144243,
+    "seen": 1796226078.8222446,
+    "ast_hash": "27905b4eb154a885075cdb17378985f7",
+    "semantic_hash": "27905b4eb154a885075cdb17378985f7"
+  },
+  "src/SharedNote.Application/DTOs/Todos/TodoResponse.cs": {
+    "mtime": 1795621913.8384523,
+    "seen": 1796226078.8222463,
+    "ast_hash": "44defc8d923d0f178ea01e7ed3a785cd",
+    "semantic_hash": "44defc8d923d0f178ea01e7ed3a785cd"
+  },
+  "src/SharedNote.Application/DTOs/Todos/UpdateTodoRequest.cs": {
+    "mtime": 1789314339.319852,
+    "seen": 1796226078.8222482,
+    "ast_hash": "b03282c28187b3e08b8c532f69df04f2",
+    "semantic_hash": "b03282c28187b3e08b8c532f69df04f2"
+  },
+  "src/SharedNote.Application/DTOs/Users/ChangePasswordRequest.cs": {
+    "mtime": 1788456462.7632701,
+    "seen": 1796226078.82225,
+    "ast_hash": "192d79cde1decc2b0d2bf246ddcd2af0",
+    "semantic_hash": "192d79cde1decc2b0d2bf246ddcd2af0"
+  },
+  "src/SharedNote.Application/DTOs/Users/UpdateProfileRequest.cs": {
+    "mtime": 1788456462.7735817,
+    "seen": 1796226078.822252,
+    "ast_hash": "e07f6da7035516b6f8655c7ec8553c60",
+    "semantic_hash": "e07f6da7035516b6f8655c7ec8553c60"
+  },
+  "src/SharedNote.Application/DTOs/Users/UserResponse.cs": {
+    "mtime": 1788456393.5990925,
+    "seen": 1796226078.822254,
+    "ast_hash": "7084fbccebfe5d0027195b4a2daf9eec",
+    "semantic_hash": "7084fbccebfe5d0027195b4a2daf9eec"
+  },
+  "src/SharedNote.Application/DTOs/WalletAuditLogs/GetWalletAuditLogsRequest.cs": {
+    "mtime": 1790603217.4444745,
+    "seen": 1796226078.8222558,
+    "ast_hash": "daa500c91772ba6e6b17184cff57d2d6",
+    "semantic_hash": "daa500c91772ba6e6b17184cff57d2d6"
+  },
+  "src/SharedNote.Application/DTOs/WalletAuditLogs/GetWalletAuditLogsRequestValidator.cs": {
+    "mtime": 1790605081.950009,
+    "seen": 1796226078.822258,
+    "ast_hash": "b3f0d0f3c39e73fc5d2ee9a8470e70af",
+    "semantic_hash": "b3f0d0f3c39e73fc5d2ee9a8470e70af"
+  },
+  "src/SharedNote.Application/DTOs/WalletAuditLogs/WalletAuditLogPagedResponse.cs": {
+    "mtime": 1790603217.4347365,
+    "seen": 1796226078.8222597,
+    "ast_hash": "9f2de20566ca0450d143b7a33d8f1e80",
+    "semantic_hash": "9f2de20566ca0450d143b7a33d8f1e80"
+  },
+  "src/SharedNote.Application/DTOs/WalletAuditLogs/WalletAuditLogResponse.cs": {
+    "mtime": 1793276565.5558908,
+    "seen": 1796226078.8222616,
+    "ast_hash": "7a6176848f45765cc67ef2fdec94d6dc",
+    "semantic_hash": "7a6176848f45765cc67ef2fdec94d6dc"
+  },
+  "src/SharedNote.Application/DTOs/Wallets/AddWalletMemberRequest.cs": {
+    "mtime": 1789572288.1032238,
+    "seen": 1796226078.8222635,
+    "ast_hash": "c62c10e74782fc12291640b4903d6068",
+    "semantic_hash": "c62c10e74782fc12291640b4903d6068"
+  },
+  "src/SharedNote.Application/DTOs/Wallets/CreateWalletRequest.cs": {
+    "mtime": 1795622312.404439,
+    "seen": 1796226078.8222656,
+    "ast_hash": "ddb25ab710408fe607b433a0492ba069",
+    "semantic_hash": "ddb25ab710408fe607b433a0492ba069"
+  },
+  "src/SharedNote.Application/DTOs/Wallets/Statistics/GetWalletStatisticsRequest.cs": {
+    "mtime": 1790585653.2742846,
+    "seen": 1796226078.8222673,
+    "ast_hash": "7ea5d093f92198282cdefc74f84c7bd6",
+    "semantic_hash": "7ea5d093f92198282cdefc74f84c7bd6"
+  },
+  "src/SharedNote.Application/DTOs/Wallets/Statistics/WalletDashboardResponse.cs": {
+    "mtime": 1790585653.2378602,
+    "seen": 1796226078.8222694,
+    "ast_hash": "74e5aeecea62ceb2b94ae19fe2423fd6",
+    "semantic_hash": "74e5aeecea62ceb2b94ae19fe2423fd6"
+  },
+  "src/SharedNote.Application/DTOs/Wallets/Statistics/WalletStatisticsResponse.cs": {
+    "mtime": 1795623648.196005,
+    "seen": 1796226078.8222716,
+    "ast_hash": "f33bd2d43a40cfa98d79aca265868772",
+    "semantic_hash": "f33bd2d43a40cfa98d79aca265868772"
+  },
+  "src/SharedNote.Application/DTOs/Wallets/Transactions/CreateWalletTransactionRequest.cs": {
+    "mtime": 1792076432.7106247,
+    "seen": 1796226078.8222735,
+    "ast_hash": "24b0dd118b44be157a64926f6133cd13",
+    "semantic_hash": "24b0dd118b44be157a64926f6133cd13"
+  },
+  "src/SharedNote.Application/DTOs/Wallets/Transactions/GetWalletTransactionsRequest.cs": {
+    "mtime": 1792076451.8905475,
+    "seen": 1796226078.8222756,
+    "ast_hash": "5799402a2c726a15d0dbd63ebfe0dbab",
+    "semantic_hash": "5799402a2c726a15d0dbd63ebfe0dbab"
+  },
+  "src/SharedNote.Application/DTOs/Wallets/Transactions/UpdateWalletTransactionRequest.cs": {
+    "mtime": 1792076439.0791085,
+    "seen": 1796226078.8222773,
+    "ast_hash": "a757461be7577ac8c14d5dddd55873b7",
+    "semantic_hash": "a757461be7577ac8c14d5dddd55873b7"
+  },
+  "src/SharedNote.Application/DTOs/Wallets/Transactions/WalletTransactionPagedResponse.cs": {
+    "mtime": 1790521468.317347,
+    "seen": 1796226078.8222792,
+    "ast_hash": "c49874852b00b357c14201e14c644f17",
+    "semantic_hash": "c49874852b00b357c14201e14c644f17"
+  },
+  "src/SharedNote.Application/DTOs/Wallets/Transactions/WalletTransactionResponse.cs": {
+    "mtime": 1792076445.6356926,
+    "seen": 1796226078.822281,
+    "ast_hash": "da046becdb660ddb12acc3cab49432ec",
+    "semantic_hash": "da046becdb660ddb12acc3cab49432ec"
+  },
+  "src/SharedNote.Application/DTOs/Wallets/Transfers/CreateWalletTransferRequest.cs": {
+    "mtime": 1790518538.249976,
+    "seen": 1796226078.822283,
+    "ast_hash": "c72bf6c4e99530cf88fd458e98952823",
+    "semantic_hash": "c72bf6c4e99530cf88fd458e98952823"
+  },
+  "src/SharedNote.Application/DTOs/Wallets/Transfers/WalletTransferResponse.cs": {
+    "mtime": 1791351539.4591024,
+    "seen": 1796226078.822285,
+    "ast_hash": "3c51e54266375ce86c2ff71894e8d65a",
+    "semantic_hash": "3c51e54266375ce86c2ff71894e8d65a"
+  },
+  "src/SharedNote.Application/DTOs/Wallets/UpdateWalletMemberRoleRequest.cs": {
+    "mtime": 1789572288.0924034,
+    "seen": 1796226078.8222868,
+    "ast_hash": "4869d7a7b551385a26929d5ef011ac8f",
+    "semantic_hash": "4869d7a7b551385a26929d5ef011ac8f"
+  },
+  "src/SharedNote.Application/DTOs/Wallets/UpdateWalletRequest.cs": {
+    "mtime": 1795622312.6135843,
+    "seen": 1796226078.8222888,
+    "ast_hash": "03eb5ae5c34dada8d8ac971a727fcc05",
+    "semantic_hash": "03eb5ae5c34dada8d8ac971a727fcc05"
+  },
+  "src/SharedNote.Application/DTOs/Wallets/WalletMemberResponse.cs": {
+    "mtime": 1789572288.0817714,
+    "seen": 1796226078.8222904,
+    "ast_hash": "28a6f674bc1b991babf6636616e95b11",
+    "semantic_hash": "28a6f674bc1b991babf6636616e95b11"
+  },
+  "src/SharedNote.Application/DTOs/Wallets/WalletResponse.cs": {
+    "mtime": 1795622312.8157227,
+    "seen": 1796226078.8222923,
+    "ast_hash": "6e64a1bedb3c0fc25c9a53d96852e461",
+    "semantic_hash": "6e64a1bedb3c0fc25c9a53d96852e461"
+  },
+  "src/SharedNote.Application/Extensions/DependencyInjection.cs": {
+    "mtime": 1793459309.274892,
+    "seen": 1796226078.822294,
+    "ast_hash": "c97af3191e092861be2b4609b3a3fc59",
+    "semantic_hash": "c97af3191e092861be2b4609b3a3fc59"
+  },
+  "src/SharedNote.Application/Interfaces/Auth/IJwtTokenService.cs": {
+    "mtime": 1788446720.5026174,
+    "seen": 1796226078.822296,
+    "ast_hash": "e6ef1c59768413e0da8c373b8414e44c",
+    "semantic_hash": "e6ef1c59768413e0da8c373b8414e44c"
+  },
+  "src/SharedNote.Application/Interfaces/Auth/IPasswordHasher.cs": {
+    "mtime": 1788446630.1797705,
+    "seen": 1796226078.8222978,
+    "ast_hash": "c91adcd32ca6d4771d495e2a5949fc8b",
+    "semantic_hash": "c91adcd32ca6d4771d495e2a5949fc8b"
+  },
+  "src/SharedNote.Application/Interfaces/Auth/IRefreshTokenService.cs": {
+    "mtime": 1788448605.62408,
+    "seen": 1796226078.8222997,
+    "ast_hash": "d86187b9199932903fb5bd8785f2e0d4",
+    "semantic_hash": "d86187b9199932903fb5bd8785f2e0d4"
+  },
+  "src/SharedNote.Application/Interfaces/ICurrentUserService.cs": {
+    "mtime": 1788451694.162898,
+    "seen": 1796226078.8223016,
+    "ast_hash": "056ad885f855c06262e879cefb58fbad",
+    "semantic_hash": "056ad885f855c06262e879cefb58fbad"
+  },
+  "src/SharedNote.Application/Interfaces/IEmailSender.cs": {
+    "mtime": 1793459286.755582,
+    "seen": 1796226078.8223038,
+    "ast_hash": "f6d974f8081c05dff907c4e51d1a3a2e",
+    "semantic_hash": "f6d974f8081c05dff907c4e51d1a3a2e"
+  },
+  "src/SharedNote.Application/Interfaces/IUnitOfWorkTransaction.cs": {
+    "mtime": 1789679398.7882638,
+    "seen": 1796226078.8223054,
+    "ast_hash": "641be816342ce1487fd4ba94c4bf0ce2",
+    "semantic_hash": "641be816342ce1487fd4ba94c4bf0ce2"
+  },
+  "src/SharedNote.Application/Interfaces/Repositories/IAuditLogRepository.cs": {
+    "mtime": 1789402055.8939776,
+    "seen": 1796226078.8223073,
+    "ast_hash": "0c8f3b157c880a4dadd7ee4639743e4c",
+    "semantic_hash": "0c8f3b157c880a4dadd7ee4639743e4c"
+  },
+  "src/SharedNote.Application/Interfaces/Repositories/ICommentRepository.cs": {
+    "mtime": 1789401096.3371859,
+    "seen": 1796226078.8223095,
+    "ast_hash": "2cd31a509849c005de50c2246db2c94f",
+    "semantic_hash": "2cd31a509849c005de50c2246db2c94f"
+  },
+  "src/SharedNote.Application/Interfaces/Repositories/INoteRepository.cs": {
+    "mtime": 1789375450.8000162,
+    "seen": 1796226078.8223112,
+    "ast_hash": "0abd168f51f03cfbbaef072d9ce2a977",
+    "semantic_hash": "0abd168f51f03cfbbaef072d9ce2a977"
+  },
+  "src/SharedNote.Application/Interfaces/Repositories/INoteShareRepository.cs": {
+    "mtime": 1789374981.2716482,
+    "seen": 1796226078.822313,
+    "ast_hash": "a6abcce0d1d33358992a65ac00beaf93",
+    "semantic_hash": "a6abcce0d1d33358992a65ac00beaf93"
+  },
+  "src/SharedNote.Application/Interfaces/Repositories/INotificationRepository.cs": {
+    "mtime": 1789405766.9726174,
+    "seen": 1796226078.8223145,
+    "ast_hash": "0839249c85c858844b3109ee4f5dd8bf",
+    "semantic_hash": "0839249c85c858844b3109ee4f5dd8bf"
+  },
+  "src/SharedNote.Application/Interfaces/Repositories/IRefreshTokenRepository.cs": {
+    "mtime": 1788446386.5366874,
+    "seen": 1796226078.8223162,
+    "ast_hash": "97d486a3d3a65a958d78d6e7ed08743c",
+    "semantic_hash": "97d486a3d3a65a958d78d6e7ed08743c"
+  },
+  "src/SharedNote.Application/Interfaces/Repositories/ITodoRepository.cs": {
+    "mtime": 1795621926.3185961,
+    "seen": 1796226078.8223183,
+    "ast_hash": "5d572082f2a693953181a7e207f7bbb5",
+    "semantic_hash": "5d572082f2a693953181a7e207f7bbb5"
+  },
+  "src/SharedNote.Application/Interfaces/Repositories/IUnitOfWork.cs": {
+    "mtime": 1790176617.6840532,
+    "seen": 1796226078.8223202,
+    "ast_hash": "33cdab71bba37c0a614c014d51ac1d0d",
+    "semantic_hash": "33cdab71bba37c0a614c014d51ac1d0d"
+  },
+  "src/SharedNote.Application/Interfaces/Repositories/IUserRepository.cs": {
+    "mtime": 1788447757.3338442,
+    "seen": 1796226078.822322,
+    "ast_hash": "a80a672c2cf2c2af6d493af3b1d30b4e",
+    "semantic_hash": "a80a672c2cf2c2af6d493af3b1d30b4e"
+  },
+  "src/SharedNote.Application/Interfaces/Repositories/IWalletAuditLogRepository.cs": {
+    "mtime": 1790603217.4287233,
+    "seen": 1796226078.8223236,
+    "ast_hash": "45dd66eb4d17af9ca8ba3cf9daf90551",
+    "semantic_hash": "45dd66eb4d17af9ca8ba3cf9daf90551"
+  },
+  "src/SharedNote.Application/Interfaces/Repositories/IWalletMemberRepository.cs": {
+    "mtime": 1789572288.0208354,
+    "seen": 1796226078.8223255,
+    "ast_hash": "2378c0906e4e3241ba12dda18abc1868",
+    "semantic_hash": "2378c0906e4e3241ba12dda18abc1868"
+  },
+  "src/SharedNote.Application/Interfaces/Repositories/IWalletRepository.cs": {
+    "mtime": 1790518538.179987,
+    "seen": 1796226078.8223274,
+    "ast_hash": "521e2f00c4c189b80ff5a41a2dd2b8f8",
+    "semantic_hash": "521e2f00c4c189b80ff5a41a2dd2b8f8"
+  },
+  "src/SharedNote.Application/Interfaces/Repositories/IWalletStatisticsRepository.cs": {
+    "mtime": 1790585653.15024,
+    "seen": 1796226078.8223293,
+    "ast_hash": "1df496dcb608b6e477f052971c7eaf9c",
+    "semantic_hash": "1df496dcb608b6e477f052971c7eaf9c"
+  },
+  "src/SharedNote.Application/Interfaces/Repositories/IWalletTransactionRepository.cs": {
+    "mtime": 1795622342.7082913,
+    "seen": 1796226078.8223312,
+    "ast_hash": "ea883cc1dbca5166829fe5a2d8add0b0",
+    "semantic_hash": "ea883cc1dbca5166829fe5a2d8add0b0"
+  },
+  "src/SharedNote.Application/Interfaces/Repositories/IWalletTransferRepository.cs": {
+    "mtime": 1790518538.2011867,
+    "seen": 1796226078.8223329,
+    "ast_hash": "90c2a45ea6b33e8a3c8a18e6a392b176",
+    "semantic_hash": "90c2a45ea6b33e8a3c8a18e6a392b176"
+  },
+  "src/SharedNote.Application/Interfaces/Services/IWalletAuditLogService.cs": {
+    "mtime": 1790603217.4181585,
+    "seen": 1796226078.822335,
+    "ast_hash": "b4de4fd7474c3f49a4e33c97086e2fc1",
+    "semantic_hash": "b4de4fd7474c3f49a4e33c97086e2fc1"
+  },
+  "src/SharedNote.Application/Interfaces/Services/IWalletStatisticsService.cs": {
+    "mtime": 1790585653.139017,
+    "seen": 1796226078.822337,
+    "ast_hash": "0b0098d97758925b52148567aa6fe036",
+    "semantic_hash": "0b0098d97758925b52148567aa6fe036"
+  },
+  "src/SharedNote.Application/Interfaces/Services/IWalletTransactionService.cs": {
+    "mtime": 1795623676.416191,
+    "seen": 1796226078.8223388,
+    "ast_hash": "e6599bb50ed8b0c2b22bf9df0db279b6",
+    "semantic_hash": "e6599bb50ed8b0c2b22bf9df0db279b6"
+  },
+  "src/SharedNote.Application/Interfaces/Services/IWalletTransferService.cs": {
+    "mtime": 1790518538.1637967,
+    "seen": 1796226078.822341,
+    "ast_hash": "375a4e42d053eec1ce568114c5baa873",
+    "semantic_hash": "375a4e42d053eec1ce568114c5baa873"
+  },
+  "src/SharedNote.Application/Models/NoteFilter.cs": {
+    "mtime": 1793464387.5310853,
+    "seen": 1796226078.8223426,
+    "ast_hash": "bdbeac5697ea0ac222535896ef6d0020",
+    "semantic_hash": "bdbeac5697ea0ac222535896ef6d0020"
+  },
+  "src/SharedNote.Application/Models/Notes/NoteListItemData.cs": {
+    "mtime": 1795624590.6106002,
+    "seen": 1796226078.8223445,
+    "ast_hash": "6d7f4634c0cc4412c2f5f8de71b8ff1b",
+    "semantic_hash": "6d7f4634c0cc4412c2f5f8de71b8ff1b"
+  },
+  "src/SharedNote.Application/Models/Notes/NoteQueryResult.cs": {
+    "mtime": 1789375826.69952,
+    "seen": 1796226078.8223462,
+    "ast_hash": "85012ea12ac2bc27fca81ad67606b643",
+    "semantic_hash": "85012ea12ac2bc27fca81ad67606b643"
+  },
+  "src/SharedNote.Application/Services/Audit/AuditLogService.cs": {
+    "mtime": 1789404511.0632782,
+    "seen": 1796226078.8223484,
+    "ast_hash": "115027fb01109a681c3dd6391b4a52e2",
+    "semantic_hash": "115027fb01109a681c3dd6391b4a52e2"
+  },
+  "src/SharedNote.Application/Services/Audit/IAuditLogService.cs": {
+    "mtime": 1789402055.8839154,
+    "seen": 1796226078.82235,
+    "ast_hash": "f4c0ce5ba8229dbb7ec778dbe126e5a7",
+    "semantic_hash": "f4c0ce5ba8229dbb7ec778dbe126e5a7"
+  },
+  "src/SharedNote.Application/Services/Auth/AuthService.cs": {
+    "mtime": 1795674248.8799765,
+    "seen": 1796226078.8223522,
+    "ast_hash": "d9b19a6c954e065a7ad6d238756add16",
+    "semantic_hash": "d9b19a6c954e065a7ad6d238756add16"
+  },
+  "src/SharedNote.Application/Services/Auth/EmailVerificationService.cs": {
+    "mtime": 1793459463.5007532,
+    "seen": 1796226078.8223538,
+    "ast_hash": "9ea98b1017793c90cd8ee63c360a62ce",
+    "semantic_hash": "9ea98b1017793c90cd8ee63c360a62ce"
+  },
+  "src/SharedNote.Application/Services/Auth/IAuthService.cs": {
+    "mtime": 1795674248.501937,
+    "seen": 1796226078.822356,
+    "ast_hash": "ad0fedcbdb0f6e24b100bb8e6d09e934",
+    "semantic_hash": "ad0fedcbdb0f6e24b100bb8e6d09e934"
+  },
+  "src/SharedNote.Application/Services/Auth/IEmailVerificationService.cs": {
+    "mtime": 1793459463.2618132,
+    "seen": 1796226078.8223581,
+    "ast_hash": "77cb242a44a15bad7d42fa8c05c5f319",
+    "semantic_hash": "77cb242a44a15bad7d42fa8c05c5f319"
+  },
+  "src/SharedNote.Application/Services/Comments/CommentService.cs": {
+    "mtime": 1791386249.93741,
+    "seen": 1796226078.8223598,
+    "ast_hash": "0b41f67754f0fa311d1ca39db638a057",
+    "semantic_hash": "0b41f67754f0fa311d1ca39db638a057"
+  },
+  "src/SharedNote.Application/Services/Comments/ICommentService.cs": {
+    "mtime": 1789401096.3294866,
+    "seen": 1796226078.8223617,
+    "ast_hash": "4ac4f3cbd4dd360ec9d045132f1b9285",
+    "semantic_hash": "4ac4f3cbd4dd360ec9d045132f1b9285"
+  },
+  "src/SharedNote.Application/Services/Notes/INoteService.cs": {
+    "mtime": 1795676804.009084,
+    "seen": 1796226078.8223634,
+    "ast_hash": "274635bf2636c940d2ca302ca739548d",
+    "semantic_hash": "274635bf2636c940d2ca302ca739548d"
+  },
+  "src/SharedNote.Application/Services/Notes/NoteService.cs": {
+    "mtime": 1795676804.7404466,
+    "seen": 1796226078.8223655,
+    "ast_hash": "f27d174ce84139fada163dcc78fdfd41",
+    "semantic_hash": "f27d174ce84139fada163dcc78fdfd41"
+  },
+  "src/SharedNote.Application/Services/Notifications/INotificationService.cs": {
+    "mtime": 1789405766.9632833,
+    "seen": 1796226078.8223674,
+    "ast_hash": "cccc20d45e660b797bd933014f302670",
+    "semantic_hash": "cccc20d45e660b797bd933014f302670"
+  },
+  "src/SharedNote.Application/Services/Notifications/INotificationWriter.cs": {
+    "mtime": 1791386026.1306746,
+    "seen": 1796226078.8223693,
+    "ast_hash": "4c0211d6ed4ad80629eb5345b30e6671",
+    "semantic_hash": "4c0211d6ed4ad80629eb5345b30e6671"
+  },
+  "src/SharedNote.Application/Services/Notifications/NotificationService.cs": {
+    "mtime": 1791386026.9647167,
+    "seen": 1796226078.8223712,
+    "ast_hash": "a63367350ca2e64cd495bfda5eeb661d",
+    "semantic_hash": "a63367350ca2e64cd495bfda5eeb661d"
+  },
+  "src/SharedNote.Application/Services/Notifications/NotificationWriter.cs": {
+    "mtime": 1791386026.3787434,
+    "seen": 1796226078.822373,
+    "ast_hash": "0ee693e4dd65252119883fa7c3f9fbae",
+    "semantic_hash": "0ee693e4dd65252119883fa7c3f9fbae"
+  },
+  "src/SharedNote.Application/Services/Sharing/ISharingService.cs": {
+    "mtime": 1789375826.6685588,
+    "seen": 1796226078.8223746,
+    "ast_hash": "6423f50697f9238e2ceebdb994e84061",
+    "semantic_hash": "6423f50697f9238e2ceebdb994e84061"
+  },
+  "src/SharedNote.Application/Services/Sharing/SharingService.cs": {
+    "mtime": 1791386105.7582917,
+    "seen": 1796226078.8223767,
+    "ast_hash": "06a7f20bf13c7fcb58b7ba6217a3c75e",
+    "semantic_hash": "06a7f20bf13c7fcb58b7ba6217a3c75e"
+  },
+  "src/SharedNote.Application/Services/Todos/ITodoService.cs": {
+    "mtime": 1795621926.5468187,
+    "seen": 1796226078.8223784,
+    "ast_hash": "18797e95819942a1b451c0d45f4da970",
+    "semantic_hash": "18797e95819942a1b451c0d45f4da970"
+  },
+  "src/SharedNote.Application/Services/Todos/TodoService.cs": {
+    "mtime": 1795675776.6923985,
+    "seen": 1796226078.8223803,
+    "ast_hash": "5ee8563c0b149f03bbc5c586fd7e60dd",
+    "semantic_hash": "5ee8563c0b149f03bbc5c586fd7e60dd"
+  },
+  "src/SharedNote.Application/Services/Users/IUserService.cs": {
+    "mtime": 1788456562.7828417,
+    "seen": 1796226078.822382,
+    "ast_hash": "162f88d301c2151fec69d5ffa79fbe3c",
+    "semantic_hash": "162f88d301c2151fec69d5ffa79fbe3c"
+  },
+  "src/SharedNote.Application/Services/Users/UserService.cs": {
+    "mtime": 1788457986.431933,
+    "seen": 1796226078.822384,
+    "ast_hash": "9527209b6eabdc41529a388e47353dd7",
+    "semantic_hash": "9527209b6eabdc41529a388e47353dd7"
+  },
+  "src/SharedNote.Application/Services/WalletAuditLogs/WalletAuditLogService.cs": {
+    "mtime": 1790603393.0978036,
+    "seen": 1796226078.822386,
+    "ast_hash": "a4ce7c485af2efc6357eadc05af30654",
+    "semantic_hash": "a4ce7c485af2efc6357eadc05af30654"
+  },
+  "src/SharedNote.Application/Services/Wallets/IWalletMemberService.cs": {
+    "mtime": 1789572287.974523,
+    "seen": 1796226078.8223877,
+    "ast_hash": "b9594d962e1f07140f1c055d6bd32d7f",
+    "semantic_hash": "b9594d962e1f07140f1c055d6bd32d7f"
+  },
+  "src/SharedNote.Application/Services/Wallets/IWalletService.cs": {
+    "mtime": 1795676804.3748236,
+    "seen": 1796226078.8223896,
+    "ast_hash": "f64527f7ad03506842749f380bf4d2db",
+    "semantic_hash": "f64527f7ad03506842749f380bf4d2db"
+  },
+  "src/SharedNote.Application/Services/Wallets/WalletMemberService.cs": {
+    "mtime": 1793024884.0220244,
+    "seen": 1796226078.8223913,
+    "ast_hash": "bc850f54b5a768f091452242f0c929bc",
+    "semantic_hash": "bc850f54b5a768f091452242f0c929bc"
+  },
+  "src/SharedNote.Application/Services/Wallets/WalletService.cs": {
+    "mtime": 1795676805.1387575,
+    "seen": 1796226078.8223932,
+    "ast_hash": "73e9a48ccc91f3b25487021a390706ab",
+    "semantic_hash": "73e9a48ccc91f3b25487021a390706ab"
+  },
+  "src/SharedNote.Application/Services/Wallets/WalletStatisticsService.cs": {
+    "mtime": 1795623657.3596425,
+    "seen": 1796226078.822395,
+    "ast_hash": "0657317dd9862e2b6b27bbdad5526175",
+    "semantic_hash": "0657317dd9862e2b6b27bbdad5526175"
+  },
+  "src/SharedNote.Application/Services/Wallets/WalletTransactionService.cs": {
+    "mtime": 1795623676.6893628,
+    "seen": 1796226078.822399,
+    "ast_hash": "b08bf0c5b29986cd54f966ce1cbd793e",
+    "semantic_hash": "b08bf0c5b29986cd54f966ce1cbd793e"
+  },
+  "src/SharedNote.Application/Services/Wallets/WalletTransferService.cs": {
+    "mtime": 1791351546.3299367,
+    "seen": 1796226078.822401,
+    "ast_hash": "d2321e2dc5f655084a70a29ef5692ce4",
+    "semantic_hash": "d2321e2dc5f655084a70a29ef5692ce4"
+  },
+  "src/SharedNote.Application/SharedNote.Application.csproj": {
+    "mtime": 1790603217.497738,
+    "seen": 1796226078.8224027,
+    "ast_hash": "a61ad69fe5a609b82e3bf0dda589e149",
+    "semantic_hash": "a61ad69fe5a609b82e3bf0dda589e149"
+  },
+  "src/SharedNote.Application/Validators/Auth/LoginRequestValidator.cs": {
+    "mtime": 1788447010.0550196,
+    "seen": 1796226078.8224049,
+    "ast_hash": "d3cc82f277c91b651dcc418676409dec",
+    "semantic_hash": "d3cc82f277c91b651dcc418676409dec"
+  },
+  "src/SharedNote.Application/Validators/Auth/RefreshTokenRequestValidator.cs": {
+    "mtime": 1788447010.0485897,
+    "seen": 1796226078.8224068,
+    "ast_hash": "b63dbca3e10abaab8ca54e7fdf13a05d",
+    "semantic_hash": "b63dbca3e10abaab8ca54e7fdf13a05d"
+  },
+  "src/SharedNote.Application/Validators/Auth/RegisterRequestValidator.cs": {
+    "mtime": 1788457986.4134119,
+    "seen": 1796226078.8224087,
+    "ast_hash": "129fc82503c8a27bec520ed13b7744cf",
+    "semantic_hash": "129fc82503c8a27bec520ed13b7744cf"
+  },
+  "src/SharedNote.Application/Validators/Comments/CreateCommentRequestValidator.cs": {
+    "mtime": 1789401096.3919318,
+    "seen": 1796226078.8224106,
+    "ast_hash": "f6058bb6ba58c026c54d039a16fe6bdb",
+    "semantic_hash": "f6058bb6ba58c026c54d039a16fe6bdb"
+  },
+  "src/SharedNote.Application/Validators/Comments/UpdateCommentRequestValidator.cs": {
+    "mtime": 1789401096.3503747,
+    "seen": 1796226078.8224123,
+    "ast_hash": "ad1878aa6e7facc7c0fc2d51a2d3bd50",
+    "semantic_hash": "ad1878aa6e7facc7c0fc2d51a2d3bd50"
+  },
+  "src/SharedNote.Application/Validators/Notes/CreateNoteRequestValidator.cs": {
+    "mtime": 1789271224.7202137,
+    "seen": 1796226078.8224142,
+    "ast_hash": "6a7518c2106a2cdf03184ec0620a33af",
+    "semantic_hash": "6a7518c2106a2cdf03184ec0620a33af"
+  },
+  "src/SharedNote.Application/Validators/Notes/UpdateNoteRequestValidator.cs": {
+    "mtime": 1789271224.7115965,
+    "seen": 1796226078.8224158,
+    "ast_hash": "a68c9500d121ea264c7c0235141b5165",
+    "semantic_hash": "a68c9500d121ea264c7c0235141b5165"
+  },
+  "src/SharedNote.Application/Validators/Sharing/ShareNoteRequestValidator.cs": {
+    "mtime": 1789375826.6752193,
+    "seen": 1796226078.8224177,
+    "ast_hash": "88ca5b72e39e1cfca3a835dbbf00a37a",
+    "semantic_hash": "88ca5b72e39e1cfca3a835dbbf00a37a"
+  },
+  "src/SharedNote.Application/Validators/Todos/CreateTodoRequestValidator.cs": {
+    "mtime": 1789314660.1758094,
+    "seen": 1796226078.8224196,
+    "ast_hash": "ef3b357d8018abed098289382b93970a",
+    "semantic_hash": "ef3b357d8018abed098289382b93970a"
+  },
+  "src/SharedNote.Application/Validators/Todos/UpdateTodoRequestValidator.cs": {
+    "mtime": 1789314660.167831,
+    "seen": 1796226078.8224216,
+    "ast_hash": "cff032aa8b3ca051262524180ea0d64e",
+    "semantic_hash": "cff032aa8b3ca051262524180ea0d64e"
+  },
+  "src/SharedNote.Application/Validators/Users/ChangePasswordRequestValidator.cs": {
+    "mtime": 1788456562.7626617,
+    "seen": 1796226078.8224232,
+    "ast_hash": "2d113530320ca0da7a09aa8adca9b2f4",
+    "semantic_hash": "2d113530320ca0da7a09aa8adca9b2f4"
+  },
+  "src/SharedNote.Application/Validators/Users/UpdateProfileRequestValidator.cs": {
+    "mtime": 1788456562.773697,
+    "seen": 1796226078.8224251,
+    "ast_hash": "5af7cd1ce37c45de3fc3606f47ef81b3",
+    "semantic_hash": "5af7cd1ce37c45de3fc3606f47ef81b3"
+  },
+  "src/SharedNote.Application/Validators/Wallets/AddWalletMemberRequestValidator.cs": {
+    "mtime": 1789572288.0510302,
+    "seen": 1796226078.8224273,
+    "ast_hash": "a539a80cf472227854a28053a1c1e110",
+    "semantic_hash": "a539a80cf472227854a28053a1c1e110"
+  },
+  "src/SharedNote.Application/Validators/Wallets/CreateWalletRequestValidator.cs": {
+    "mtime": 1789572288.072903,
+    "seen": 1796226078.8224294,
+    "ast_hash": "40089d16487a8317dbc892626baf5720",
+    "semantic_hash": "40089d16487a8317dbc892626baf5720"
+  },
+  "src/SharedNote.Application/Validators/Wallets/Statistics/GetWalletStatisticsRequestValidator.cs": {
+    "mtime": 1790585653.2686245,
+    "seen": 1796226078.8224316,
+    "ast_hash": "b9ef49f872f0270afb20cf78f4a8ee60",
+    "semantic_hash": "b9ef49f872f0270afb20cf78f4a8ee60"
+  },
+  "src/SharedNote.Application/Validators/Wallets/Transactions/CreateWalletTransactionRequestValidator.cs": {
+    "mtime": 1789679398.815815,
+    "seen": 1796226078.8224332,
+    "ast_hash": "b020c2fe46753ebc80832aca954c1808",
+    "semantic_hash": "b020c2fe46753ebc80832aca954c1808"
+  },
+  "src/SharedNote.Application/Validators/Wallets/Transactions/GetWalletTransactionsRequestValidator.cs": {
+    "mtime": 1790521468.309547,
+    "seen": 1796226078.8224356,
+    "ast_hash": "996bba8c0bffa8e5978e20d0b5f4773f",
+    "semantic_hash": "996bba8c0bffa8e5978e20d0b5f4773f"
+  },
+  "src/SharedNote.Application/Validators/Wallets/Transactions/UpdateWalletTransactionRequestValidator.cs": {
+    "mtime": 1790179388.4389927,
+    "seen": 1796226078.8224373,
+    "ast_hash": "6ec81cb87009bf459832b71590d1fa13",
+    "semantic_hash": "6ec81cb87009bf459832b71590d1fa13"
+  },
+  "src/SharedNote.Application/Validators/Wallets/Transfers/CreateWalletTransferRequestValidator.cs": {
+    "mtime": 1790518538.221352,
+    "seen": 1796226078.8224392,
+    "ast_hash": "f611ab1a4c84f9bf88cbfbdffbb42f31",
+    "semantic_hash": "f611ab1a4c84f9bf88cbfbdffbb42f31"
+  },
+  "src/SharedNote.Application/Validators/Wallets/UpdateWalletRequestValidator.cs": {
+    "mtime": 1789572288.0619826,
+    "seen": 1796226078.8224409,
+    "ast_hash": "f6d59406bf7cdc32cfd436bf0ba1bcba",
+    "semantic_hash": "f6d59406bf7cdc32cfd436bf0ba1bcba"
+  },
+  "src/SharedNote.Domain/Constants/DomainConstants.cs": {
+    "mtime": 1788328949.8706515,
+    "seen": 1796226078.8224428,
+    "ast_hash": "6e48a554b958dfe66124a947298690ae",
+    "semantic_hash": "6e48a554b958dfe66124a947298690ae"
+  },
+  "src/SharedNote.Domain/Entities/AuditLog.cs": {
+    "mtime": 1789402055.8464022,
+    "seen": 1796226078.822445,
+    "ast_hash": "6111e13b67570c31d636f8b78ecfdbbc",
+    "semantic_hash": "6111e13b67570c31d636f8b78ecfdbbc"
+  },
+  "src/SharedNote.Domain/Entities/Comment.cs": {
+    "mtime": 1789400250.4078376,
+    "seen": 1796226078.8224466,
+    "ast_hash": "ee99eaf29555861fe9ef0c8851877a50",
+    "semantic_hash": "ee99eaf29555861fe9ef0c8851877a50"
+  },
+  "src/SharedNote.Domain/Entities/Note.cs": {
+    "mtime": 1795622485.4863472,
+    "seen": 1796226078.8224485,
+    "ast_hash": "d766836dd8ccebfde12dcc8fb2996ce2",
+    "semantic_hash": "d766836dd8ccebfde12dcc8fb2996ce2"
+  },
+  "src/SharedNote.Domain/Entities/NoteShare.cs": {
+    "mtime": 1788329121.6776214,
+    "seen": 1796226078.8224502,
+    "ast_hash": "01322e4809b2f9350c7d97089e5c580b",
+    "semantic_hash": "01322e4809b2f9350c7d97089e5c580b"
+  },
+  "src/SharedNote.Domain/Entities/NoteTag.cs": {
+    "mtime": 1788327977.37139,
+    "seen": 1796226078.822452,
+    "ast_hash": "5736bed5429fa20cd783453952d1238f",
+    "semantic_hash": "5736bed5429fa20cd783453952d1238f"
+  },
+  "src/SharedNote.Domain/Entities/NoteVersion.cs": {
+    "mtime": 1788327977.3362856,
+    "seen": 1796226078.822454,
+    "ast_hash": "0ed80827d3048434cf4884a0f66f09a4",
+    "semantic_hash": "0ed80827d3048434cf4884a0f66f09a4"
+  },
+  "src/SharedNote.Domain/Entities/Notification.cs": {
+    "mtime": 1791386025.861185,
+    "seen": 1796226078.8224561,
+    "ast_hash": "8affe3a459a0cfcf95cd555bf8bf1591",
+    "semantic_hash": "8affe3a459a0cfcf95cd555bf8bf1591"
+  },
+  "src/SharedNote.Domain/Entities/RefreshToken.cs": {
+    "mtime": 1788324629.7239394,
+    "seen": 1796226078.8224578,
+    "ast_hash": "5020de0ef9bdd247446097003616d388",
+    "semantic_hash": "5020de0ef9bdd247446097003616d388"
+  },
+  "src/SharedNote.Domain/Entities/Tag.cs": {
+    "mtime": 1788325123.3802652,
+    "seen": 1796226078.82246,
+    "ast_hash": "0056c1a27187130fe9cbb7973ae67b2f",
+    "semantic_hash": "0056c1a27187130fe9cbb7973ae67b2f"
+  },
+  "src/SharedNote.Domain/Entities/Todo.cs": {
+    "mtime": 1788325123.414924,
+    "seen": 1796226078.8224616,
+    "ast_hash": "8a5e659fe17dee444133240f03559f15",
+    "semantic_hash": "8a5e659fe17dee444133240f03559f15"
+  },
+  "src/SharedNote.Domain/Entities/User.cs": {
+    "mtime": 1789570562.6653912,
+    "seen": 1796226078.8224635,
+    "ast_hash": "76c76873a6b2f7d064c89df4dc6e0c85",
+    "semantic_hash": "76c76873a6b2f7d064c89df4dc6e0c85"
+  },
+  "src/SharedNote.Domain/Entities/Wallet.cs": {
+    "mtime": 1795622312.1799848,
+    "seen": 1796226078.8224654,
+    "ast_hash": "8d1f7e21ca60d6122d5884d671b24a27",
+    "semantic_hash": "8d1f7e21ca60d6122d5884d671b24a27"
+  },
+  "src/SharedNote.Domain/Entities/WalletAuditLog.cs": {
+    "mtime": 1790603217.3603234,
+    "seen": 1796226078.8224673,
+    "ast_hash": "8f96de1e300a454f48574aaf49b2f35b",
+    "semantic_hash": "8f96de1e300a454f48574aaf49b2f35b"
+  },
+  "src/SharedNote.Domain/Entities/WalletMember.cs": {
+    "mtime": 1789570448.6002169,
+    "seen": 1796226078.8224692,
+    "ast_hash": "8f27688823643589a5650610ae7d9ea4",
+    "semantic_hash": "8f27688823643589a5650610ae7d9ea4"
+  },
+  "src/SharedNote.Domain/Entities/WalletTransaction.cs": {
+    "mtime": 1792076305.8645158,
+    "seen": 1796226078.822471,
+    "ast_hash": "106b14f1ebafd89c8d4445a6e3e26ce8",
+    "semantic_hash": "106b14f1ebafd89c8d4445a6e3e26ce8"
+  },
+  "src/SharedNote.Domain/Entities/WalletTransfer.cs": {
+    "mtime": 1790518538.1021593,
+    "seen": 1796226078.822473,
+    "ast_hash": "5f9eafa1e1215223a07f8c9e0fd31a20",
+    "semantic_hash": "5f9eafa1e1215223a07f8c9e0fd31a20"
+  },
+  "src/SharedNote.Domain/Enums/AuditAction.cs": {
+    "mtime": 1789401096.2046568,
+    "seen": 1796226078.8224747,
+    "ast_hash": "1d023a0ffaed948ab1ae2ed0cfdd49e0",
+    "semantic_hash": "1d023a0ffaed948ab1ae2ed0cfdd49e0"
+  },
+  "src/SharedNote.Domain/Enums/NotePermission.cs": {
+    "mtime": 1788329103.0308914,
+    "seen": 1796226078.8224766,
+    "ast_hash": "845b3338d3fd9a55ce192085c317d9c1",
+    "semantic_hash": "845b3338d3fd9a55ce192085c317d9c1"
+  },
+  "src/SharedNote.Domain/Enums/NotificationType.cs": {
+    "mtime": 1795622354.3284223,
+    "seen": 1796226078.8224783,
+    "ast_hash": "1c2d0e27a2938bd1d7a4a094f6764450",
+    "semantic_hash": "1c2d0e27a2938bd1d7a4a094f6764450"
+  },
+  "src/SharedNote.Domain/Enums/TodoPriority.cs": {
+    "mtime": 1788324629.7623198,
+    "seen": 1796226078.8224802,
+    "ast_hash": "da82ca04bb9b4d387fdb1414181e87ab",
+    "semantic_hash": "da82ca04bb9b4d387fdb1414181e87ab"
+  },
+  "src/SharedNote.Domain/Enums/WalletMemberRole.cs": {
+    "mtime": 1789570448.6195207,
+    "seen": 1796226078.822482,
+    "ast_hash": "69b3d613b3bc06fa185f945028a81eb1",
+    "semantic_hash": "69b3d613b3bc06fa185f945028a81eb1"
+  },
+  "src/SharedNote.Domain/Enums/WalletTransactionType.cs": {
+    "mtime": 1789570225.8105512,
+    "seen": 1796226078.822484,
+    "ast_hash": "00da28e232077cbe7cb7a22aea2d0c4a",
+    "semantic_hash": "00da28e232077cbe7cb7a22aea2d0c4a"
+  },
+  "src/SharedNote.Domain/Exceptions/DomainException.cs": {
+    "mtime": 1788328618.0239675,
+    "seen": 1796226078.8224857,
+    "ast_hash": "a25c7255794f9566447d914ffd886407",
+    "semantic_hash": "a25c7255794f9566447d914ffd886407"
+  },
+  "src/SharedNote.Domain/Exceptions/InvalidDomainOperationException.cs": {
+    "mtime": 1788328949.8765752,
+    "seen": 1796226078.8224878,
+    "ast_hash": "53613442c0682ba05bf124bba2b570dc",
+    "semantic_hash": "53613442c0682ba05bf124bba2b570dc"
+  },
+  "src/SharedNote.Domain/SharedNote.Domain.csproj": {
+    "mtime": 1788328949.8815353,
+    "seen": 1796226078.8224895,
+    "ast_hash": "573de4b3fd1dd317bafffa2e70e435f8",
+    "semantic_hash": "573de4b3fd1dd317bafffa2e70e435f8"
+  },
+  "src/SharedNote.Infrastructure/Authentication/JwtSettings.cs": {
+    "mtime": 1788460038.4809258,
+    "seen": 1796226078.8224914,
+    "ast_hash": "b3d0373ac8d75c5647efab3a023e31ef",
+    "semantic_hash": "b3d0373ac8d75c5647efab3a023e31ef"
+  },
+  "src/SharedNote.Infrastructure/Authentication/JwtTokenService.cs": {
+    "mtime": 1788460932.6947782,
+    "seen": 1796226078.822493,
+    "ast_hash": "149c26a1a912cba97482d7b9f8b75485",
+    "semantic_hash": "149c26a1a912cba97482d7b9f8b75485"
+  },
+  "src/SharedNote.Infrastructure/Configurations/AuditLogConfiguration.cs": {
+    "mtime": 1789404511.057036,
+    "seen": 1796226078.8224952,
+    "ast_hash": "f8c4bdc3dfb26c81967386032c7199aa",
+    "semantic_hash": "f8c4bdc3dfb26c81967386032c7199aa"
+  },
+  "src/SharedNote.Infrastructure/Configurations/CommentConfiguration.cs": {
+    "mtime": 1789403692.5815656,
+    "seen": 1796226078.8224974,
+    "ast_hash": "7b54291eca93560c78e54bdc4b1ff633",
+    "semantic_hash": "7b54291eca93560c78e54bdc4b1ff633"
+  },
+  "src/SharedNote.Infrastructure/Configurations/NoteConfiguration.cs": {
+    "mtime": 1795622196.07018,
+    "seen": 1796226078.822499,
+    "ast_hash": "30548438afef45432150c0654330e20c",
+    "semantic_hash": "30548438afef45432150c0654330e20c"
+  },
+  "src/SharedNote.Infrastructure/Configurations/NoteShareConfiguration.cs": {
+    "mtime": 1788330539.4377851,
+    "seen": 1796226078.8225012,
+    "ast_hash": "6f79b14485c68d973810b07ad66dbdd0",
+    "semantic_hash": "6f79b14485c68d973810b07ad66dbdd0"
+  },
+  "src/SharedNote.Infrastructure/Configurations/NoteTagConfiguration.cs": {
+    "mtime": 1788330539.4145057,
+    "seen": 1796226078.822503,
+    "ast_hash": "01d733924058e1e82e67189594037475",
+    "semantic_hash": "01d733924058e1e82e67189594037475"
+  },
+  "src/SharedNote.Infrastructure/Configurations/NoteVersionConfiguration.cs": {
+    "mtime": 1788330539.3829176,
+    "seen": 1796226078.822505,
+    "ast_hash": "556d2f8ae45b4ce2d5adc1e119ad8275",
+    "semantic_hash": "556d2f8ae45b4ce2d5adc1e119ad8275"
+  },
+  "src/SharedNote.Infrastructure/Configurations/NotificationConfiguration.cs": {
+    "mtime": 1791386027.8477418,
+    "seen": 1796226078.8225067,
+    "ast_hash": "cff70f17b4b728b0250f26d2eef080a4",
+    "semantic_hash": "cff70f17b4b728b0250f26d2eef080a4"
+  },
+  "src/SharedNote.Infrastructure/Configurations/RefreshTokenConfiguration.cs": {
+    "mtime": 1788329784.6595335,
+    "seen": 1796226078.8225086,
+    "ast_hash": "dd456947d44b9b3dfe00f7b6c2529816",
+    "semantic_hash": "dd456947d44b9b3dfe00f7b6c2529816"
+  },
+  "src/SharedNote.Infrastructure/Configurations/TagConfiguration.cs": {
+    "mtime": 1788330539.4223547,
+    "seen": 1796226078.8225102,
+    "ast_hash": "099997ccab5081b38fd5a4913c29ded7",
+    "semantic_hash": "099997ccab5081b38fd5a4913c29ded7"
+  },
+  "src/SharedNote.Infrastructure/Configurations/TodoConfiguration.cs": {
+    "mtime": 1788330539.4500146,
+    "seen": 1796226078.8225121,
+    "ast_hash": "3ca1ec435dae68953fab1196c9139b84",
+    "semantic_hash": "3ca1ec435dae68953fab1196c9139b84"
+  },
+  "src/SharedNote.Infrastructure/Configurations/UserConfiguration.cs": {
+    "mtime": 1789404511.0488183,
+    "seen": 1796226078.8225138,
+    "ast_hash": "0988e4cc2e31407bf5fdc05c60d610d9",
+    "semantic_hash": "0988e4cc2e31407bf5fdc05c60d610d9"
+  },
+  "src/SharedNote.Infrastructure/Configurations/WalletAuditLogConfiguration.cs": {
+    "mtime": 1790603217.3964078,
+    "seen": 1796226078.822516,
+    "ast_hash": "c6673e6f94b6c8ed71aadd77d6607325",
+    "semantic_hash": "c6673e6f94b6c8ed71aadd77d6607325"
+  },
+  "src/SharedNote.Infrastructure/Configurations/WalletConfiguration.cs": {
+    "mtime": 1795622322.5949006,
+    "seen": 1796226078.8225179,
+    "ast_hash": "7cc6d432edb2f64f88b9931279203649",
+    "semantic_hash": "7cc6d432edb2f64f88b9931279203649"
+  },
+  "src/SharedNote.Infrastructure/Configurations/WalletMemberConfiguration.cs": {
+    "mtime": 1789570644.9619567,
+    "seen": 1796226078.8225198,
+    "ast_hash": "dbc3b49060416b79d34060dac4d7db1c",
+    "semantic_hash": "dbc3b49060416b79d34060dac4d7db1c"
+  },
+  "src/SharedNote.Infrastructure/Configurations/WalletTransactionConfiguration.cs": {
+    "mtime": 1792076540.8472395,
+    "seen": 1796226078.8225217,
+    "ast_hash": "160d863128ffa5a7bc4e62b2d7f105cd",
+    "semantic_hash": "160d863128ffa5a7bc4e62b2d7f105cd"
+  },
+  "src/SharedNote.Infrastructure/Configurations/WalletTransferConfiguration.cs": {
+    "mtime": 1790518538.0759566,
+    "seen": 1796226078.8225236,
+    "ast_hash": "0490021375cfc955434b7f2d35b696d0",
+    "semantic_hash": "0490021375cfc955434b7f2d35b696d0"
+  },
+  "src/SharedNote.Infrastructure/Data/AppDbContext.cs": {
+    "mtime": 1792076374.926984,
+    "seen": 1796226078.8225257,
+    "ast_hash": "9a920760e5b9c6b66702d23b96ab43c0",
+    "semantic_hash": "9a920760e5b9c6b66702d23b96ab43c0"
+  },
+  "src/SharedNote.Infrastructure/Data/Migrations/20260902064544_InitialCreate.Designer.cs": {
+    "mtime": 1788331544.0821052,
+    "seen": 1796226078.8225274,
+    "ast_hash": "f69203196889229c2814f8804b0b2730",
+    "semantic_hash": "f69203196889229c2814f8804b0b2730"
+  },
+  "src/SharedNote.Infrastructure/Data/Migrations/20260902064544_InitialCreate.cs": {
+    "mtime": 1788331544.0821052,
+    "seen": 1796226078.8225293,
+    "ast_hash": "27e07ad8fb087401c873621b7e68b97d",
+    "semantic_hash": "27e07ad8fb087401c873621b7e68b97d"
+  },
+  "src/SharedNote.Infrastructure/Data/Migrations/20260916135602_AddAuditLogDetails.Designer.cs": {
+    "mtime": 1789566962.9907956,
+    "seen": 1796226078.822531,
+    "ast_hash": "6bb66464ac39d7e31ea486d95fed887b",
+    "semantic_hash": "6bb66464ac39d7e31ea486d95fed887b"
+  },
+  "src/SharedNote.Infrastructure/Data/Migrations/20260916135602_AddAuditLogDetails.cs": {
+    "mtime": 1789566962.9907956,
+    "seen": 1796226078.8225331,
+    "ast_hash": "6e8a3126086f8c1034148385a4ad6930",
+    "semantic_hash": "6e8a3126086f8c1034148385a4ad6930"
+  },
+  "src/SharedNote.Infrastructure/Data/Migrations/20260916150038_AddManageWallets.Designer.cs": {
+    "mtime": 1789570838.313568,
+    "seen": 1796226078.8225348,
+    "ast_hash": "1794776763972179efa5ae8e78209bbe",
+    "semantic_hash": "1794776763972179efa5ae8e78209bbe"
+  },
+  "src/SharedNote.Infrastructure/Data/Migrations/20260916150038_AddManageWallets.cs": {
+    "mtime": 1792576867.1441455,
+    "seen": 1796226078.8225372,
+    "ast_hash": "ea978a75745071ebc5a7763a6045ff64",
+    "semantic_hash": "ea978a75745071ebc5a7763a6045ff64"
+  },
+  "src/SharedNote.Infrastructure/Data/Migrations/20260917140008_AddWalletConcurrencyToken.Designer.cs": {
+    "mtime": 1789653608.8429065,
+    "seen": 1796226078.8225393,
+    "ast_hash": "b92cadfaee991ae290ae4c9ff2281182",
+    "semantic_hash": "b92cadfaee991ae290ae4c9ff2281182"
+  },
+  "src/SharedNote.Infrastructure/Data/Migrations/20260917140008_AddWalletConcurrencyToken.cs": {
+    "mtime": 1789653608.8407836,
+    "seen": 1796226078.8225412,
+    "ast_hash": "b216b4fa339fbcdc061340d524adcd8b",
+    "semantic_hash": "b216b4fa339fbcdc061340d524adcd8b"
+  },
+  "src/SharedNote.Infrastructure/Data/Migrations/20260927141610_AddWalletTransfers.Designer.cs": {
+    "mtime": 1790518570.5529952,
+    "seen": 1796226078.8225434,
+    "ast_hash": "75de3ccbccc60ff1690d2a2ffa18fa9c",
+    "semantic_hash": "75de3ccbccc60ff1690d2a2ffa18fa9c"
+  },
+  "src/SharedNote.Infrastructure/Data/Migrations/20260927141610_AddWalletTransfers.cs": {
+    "mtime": 1790518570.5529952,
+    "seen": 1796226078.8225453,
+    "ast_hash": "8a0b96f5a7b5eb92ff8470471ff73465",
+    "semantic_hash": "8a0b96f5a7b5eb92ff8470471ff73465"
+  },
+  "src/SharedNote.Infrastructure/Data/Migrations/20260928142240_AddWalletAuditLogs.Designer.cs": {
+    "mtime": 1790705257.6374004,
+    "seen": 1796226078.8225472,
+    "ast_hash": "afd1be049b54342ac6f46680f3cf3594",
+    "semantic_hash": "afd1be049b54342ac6f46680f3cf3594"
+  },
+  "src/SharedNote.Infrastructure/Data/Migrations/20260928142240_AddWalletAuditLogs.cs": {
+    "mtime": 1790605361.0085824,
+    "seen": 1796226078.822549,
+    "ast_hash": "c090a174763d7e211e18304408ea5bd0",
+    "semantic_hash": "c090a174763d7e211e18304408ea5bd0"
+  },
+  "src/SharedNote.Infrastructure/Data/Migrations/20261007151557_AddNotificationTargets.Designer.cs": {
+    "mtime": 1791386157.453415,
+    "seen": 1796226078.822551,
+    "ast_hash": "59291707c24b3056cfb69363c2530e64",
+    "semantic_hash": "59291707c24b3056cfb69363c2530e64"
+  },
+  "src/SharedNote.Infrastructure/Data/Migrations/20261007151557_AddNotificationTargets.cs": {
+    "mtime": 1791387278.821676,
+    "seen": 1796226078.822553,
+    "ast_hash": "e94b98fb52d369eff43a2d830ca6e856",
+    "semantic_hash": "e94b98fb52d369eff43a2d830ca6e856"
+  },
+  "src/SharedNote.Infrastructure/Data/Migrations/20261101062000_AddNoteExpiresAtDropIsArchived.Designer.cs": {
+    "mtime": 1793514799.5358355,
+    "seen": 1796226078.8225546,
+    "ast_hash": "0f160abfeff0f564bc3d6e3a0a866a8c",
+    "semantic_hash": "0f160abfeff0f564bc3d6e3a0a866a8c"
+  },
+  "src/SharedNote.Infrastructure/Data/Migrations/20261101062000_AddNoteExpiresAtDropIsArchived.cs": {
+    "mtime": 1793514820.17762,
+    "seen": 1796226078.8225567,
+    "ast_hash": "273e894dabc41a4599069308dbc78493",
+    "semantic_hash": "273e894dabc41a4599069308dbc78493"
+  },
+  "src/SharedNote.Infrastructure/Data/Migrations/AppDbContextModelSnapshot.cs": {
+    "mtime": 1793514805.986094,
+    "seen": 1796226078.8225584,
+    "ast_hash": "41ad9005e552cec0f46ebed54962137a",
+    "semantic_hash": "41ad9005e552cec0f46ebed54962137a"
+  },
+  "src/SharedNote.Infrastructure/Data/UnitOfWorkTransaction.cs": {
+    "mtime": 1789679398.7409883,
+    "seen": 1796226078.8225605,
+    "ast_hash": "168df6fce5f3709f93b46636ae4d4dde",
+    "semantic_hash": "168df6fce5f3709f93b46636ae4d4dde"
+  },
+  "src/SharedNote.Infrastructure/Extensions/DependencyInjection.cs": {
+    "mtime": 1793463189.6882825,
+    "seen": 1796226078.8225622,
+    "ast_hash": "ed4405eed8656f88ee0e55d961f1f867",
+    "semantic_hash": "ed4405eed8656f88ee0e55d961f1f867"
+  },
+  "src/SharedNote.Infrastructure/Repositories/AuditLogRepository.cs": {
+    "mtime": 1789402055.8670034,
+    "seen": 1796226078.8225641,
+    "ast_hash": "80e9dd1df5c6ad8f4dff72dc85ec811f",
+    "semantic_hash": "80e9dd1df5c6ad8f4dff72dc85ec811f"
+  },
+  "src/SharedNote.Infrastructure/Repositories/CommentRepository.cs": {
+    "mtime": 1789401096.265091,
+    "seen": 1796226078.8225658,
+    "ast_hash": "d3b466cd502d10a0ddc26cde7a358a33",
+    "semantic_hash": "d3b466cd502d10a0ddc26cde7a358a33"
+  },
+  "src/SharedNote.Infrastructure/Repositories/NoteRepository.cs": {
+    "mtime": 1795675777.0920396,
+    "seen": 1796226078.822568,
+    "ast_hash": "758c4f4316df9ce37f122f450f6f2e2b",
+    "semantic_hash": "758c4f4316df9ce37f122f450f6f2e2b"
+  },
+  "src/SharedNote.Infrastructure/Repositories/NoteShareRepository.cs": {
+    "mtime": 1789374981.1910589,
+    "seen": 1796226078.8225698,
+    "ast_hash": "f348cc2cb1d2c617f1dfeabd5139e3f8",
+    "semantic_hash": "f348cc2cb1d2c617f1dfeabd5139e3f8"
+  },
+  "src/SharedNote.Infrastructure/Repositories/NotificationRepository.cs": {
+    "mtime": 1789405766.9356906,
+    "seen": 1796226078.8225715,
+    "ast_hash": "66354ac85979282692bd2a466d692975",
+    "semantic_hash": "66354ac85979282692bd2a466d692975"
+  },
+  "src/SharedNote.Infrastructure/Repositories/RefreshTokenRepository.cs": {
+    "mtime": 1788447187.9975028,
+    "seen": 1796226078.8225737,
+    "ast_hash": "eefca17dd8b727664246c1e251ed174f",
+    "semantic_hash": "eefca17dd8b727664246c1e251ed174f"
+  },
+  "src/SharedNote.Infrastructure/Repositories/TodoRepository.cs": {
+    "mtime": 1795627974.8863802,
+    "seen": 1796226078.8225753,
+    "ast_hash": "79c8196fdf0975f44a46c2325f084c86",
+    "semantic_hash": "79c8196fdf0975f44a46c2325f084c86"
+  },
+  "src/SharedNote.Infrastructure/Repositories/UnitOfWork.cs": {
+    "mtime": 1790176617.6420734,
+    "seen": 1796226078.8225775,
+    "ast_hash": "0435e200e60416a2c2ebbe21404245b8",
+    "semantic_hash": "0435e200e60416a2c2ebbe21404245b8"
+  },
+  "src/SharedNote.Infrastructure/Repositories/UserRepository.cs": {
+    "mtime": 1793024884.0220244,
+    "seen": 1796226078.8225791,
+    "ast_hash": "0d0fa27e4e550073bc80ac36114a364a",
+    "semantic_hash": "0d0fa27e4e550073bc80ac36114a364a"
+  },
+  "src/SharedNote.Infrastructure/Repositories/WalletAuditLogRepository.cs": {
+    "mtime": 1791351540.119139,
+    "seen": 1796226078.822581,
+    "ast_hash": "6359047502c484347ab6240276e59a96",
+    "semantic_hash": "6359047502c484347ab6240276e59a96"
+  },
+  "src/SharedNote.Infrastructure/Repositories/WalletMemberRepository.cs": {
+    "mtime": 1789572287.929518,
+    "seen": 1796226078.822583,
+    "ast_hash": "3a57c04f65ac6e023c734bcde69122cd",
+    "semantic_hash": "3a57c04f65ac6e023c734bcde69122cd"
+  },
+  "src/SharedNote.Infrastructure/Repositories/WalletRepository.cs": {
+    "mtime": 1790518538.047735,
+    "seen": 1796226078.8225849,
+    "ast_hash": "cf0a447dd3494f0bb17f3c1f039937dd",
+    "semantic_hash": "cf0a447dd3494f0bb17f3c1f039937dd"
+  },
+  "src/SharedNote.Infrastructure/Repositories/WalletStatisticsRepository.cs": {
+    "mtime": 1795628814.310534,
+    "seen": 1796226078.8225865,
+    "ast_hash": "a2c6428f511c12c3d1e23e755c147ac1",
+    "semantic_hash": "a2c6428f511c12c3d1e23e755c147ac1"
+  },
+  "src/SharedNote.Infrastructure/Repositories/WalletTransactionRepository.cs": {
+    "mtime": 1795623173.9534636,
+    "seen": 1796226078.8225884,
+    "ast_hash": "019bc3572daae04757cdf9b86f9ed51f",
+    "semantic_hash": "019bc3572daae04757cdf9b86f9ed51f"
+  },
+  "src/SharedNote.Infrastructure/Repositories/WalletTransferRepository.cs": {
+    "mtime": 1790518538.0657496,
+    "seen": 1796226078.8225904,
+    "ast_hash": "7af0ab8852809e843c16ff5239225179",
+    "semantic_hash": "7af0ab8852809e843c16ff5239225179"
+  },
+  "src/SharedNote.Infrastructure/Security/PasswordHasherService.cs": {
+    "mtime": 1788447757.3704205,
+    "seen": 1796226078.8225923,
+    "ast_hash": "3df83e5a4f92f7047bbfaf7ee91c1856",
+    "semantic_hash": "3df83e5a4f92f7047bbfaf7ee91c1856"
+  },
+  "src/SharedNote.Infrastructure/Security/RefreshTokenService.cs": {
+    "mtime": 1788448605.5989864,
+    "seen": 1796226078.8225942,
+    "ast_hash": "b0d21228750135e59586f0b9fec6eb51",
+    "semantic_hash": "b0d21228750135e59586f0b9fec6eb51"
+  },
+  "src/SharedNote.Infrastructure/Services/BrevoEmailSender.cs": {
+    "mtime": 1793463145.1032367,
+    "seen": 1796226078.8225958,
+    "ast_hash": "ce0fba2504a002f50230784c99b9ecc7",
+    "semantic_hash": "ce0fba2504a002f50230784c99b9ecc7"
+  },
+  "src/SharedNote.Infrastructure/Services/TodoReminderHostedService.cs": {
+    "mtime": 1795675790.487666,
+    "seen": 1796226078.822598,
+    "ast_hash": "1d176888e60ccbd9e590fedcbb8bb319",
+    "semantic_hash": "1d176888e60ccbd9e590fedcbb8bb319"
+  },
+  "src/SharedNote.Infrastructure/SharedNote.Infrastructure.csproj": {
+    "mtime": 1788447757.3905263,
+    "seen": 1796226078.8225996,
+    "ast_hash": "9142582ea47addf489c50930ad23f01c",
+    "semantic_hash": "9142582ea47addf489c50930ad23f01c"
+  },
+  "tests/SharedNote.IntegrationTests/SharedNote.IntegrationTests.csproj": {
+    "mtime": 1788324137.1027565,
+    "seen": 1796226078.8226018,
+    "ast_hash": "bfa3f9d077e9a23d03826ccca0abdb29",
+    "semantic_hash": "bfa3f9d077e9a23d03826ccca0abdb29"
+  },
+  "tests/SharedNote.IntegrationTests/UnitTest1.cs": {
+    "mtime": 1788323218.0296922,
+    "seen": 1796226078.8226035,
+    "ast_hash": "406f7915ea204c491907b5b68e410d63",
+    "semantic_hash": "406f7915ea204c491907b5b68e410d63"
+  },
+  "tests/SharedNote.UnitTests/SharedNote.UnitTests.csproj": {
+    "mtime": 1788324175.2864172,
+    "seen": 1796226078.8226056,
+    "ast_hash": "e71643485293860c841a70d67a66ecaa",
+    "semantic_hash": "e71643485293860c841a70d67a66ecaa"
+  },
+  "tests/SharedNote.UnitTests/UnitTest1.cs": {
+    "mtime": 1788323184.8380182,
+    "seen": 1796226078.8226073,
+    "ast_hash": "b028bc64d2e44251856f62ded6c39eb2",
+    "semantic_hash": "b028bc64d2e44251856f62ded6c39eb2"
+  },
+  "BACKEND_MEMORY.md": {
+    "mtime": 1792080832.7155266,
+    "seen": 1796226078.8226092,
+    "ast_hash": "0b9d5d51221caa575b00c1297f04d375",
+    "semantic_hash": "0b9d5d51221caa575b00c1297f04d375"
+  },
+  "FRONTEND_BUILD_PROMPT.md": {
+    "mtime": 1790705326.5849893,
+    "seen": 1796226078.8226109,
+    "ast_hash": "2c9d149615d4ce68d0cce7541de23d87",
+    "semantic_hash": "2c9d149615d4ce68d0cce7541de23d87"
+  },
+  "FRONTEND_MEMORY.md": {
+    "mtime": 1792574565.5293193,
+    "seen": 1796226078.822613,
+    "ast_hash": "c545807b6091f3c5c85363165ef5b415",
+    "semantic_hash": "c545807b6091f3c5c85363165ef5b415"
+  },
+  "PROJECT_WORKFLOW.md": {
+    "mtime": 1796134723.5196235,
+    "seen": 1796226078.8226147,
+    "ast_hash": "04c018c333c1e977cf1dabcd03830b9a",
+    "semantic_hash": "04c018c333c1e977cf1dabcd03830b9a"
+  },
+  "frontend-backend-codebase-memory.md": {
+    "mtime": 1795678450.2734015,
+    "seen": 1796226078.8226166,
+    "ast_hash": "21c80ea67dbbf55fbca100a11d96aa8b",
+    "semantic_hash": "21c80ea67dbbf55fbca100a11d96aa8b"
+  },
+  "frontend/index.html": {
+    "mtime": 1793022852.381901,
+    "seen": 1796226078.8226185,
+    "ast_hash": "c6be93409042a65ba5cfd8c5b22b6c2b",
+    "semantic_hash": "c6be93409042a65ba5cfd8c5b22b6c2b"
+  }
+}

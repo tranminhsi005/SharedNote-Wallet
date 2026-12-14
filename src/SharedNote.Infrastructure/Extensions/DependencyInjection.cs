@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -11,7 +11,9 @@ using SharedNote.Infrastructure.Data;
 using SharedNote.Infrastructure.Repositories;
 using SharedNote.Infrastructure.Security;
 using SharedNote.Infrastructure.Services;
+using Microsoft.Extensions.Logging;
 using SharedNote.Application.Interfaces;
+using SharedNote.Application.Interfaces.Services;
 
 namespace SharedNote.Infrastructure.Extensions;
 
@@ -61,6 +63,19 @@ public static class DependencyInjection
             return new BrevoEmailSender(
                 client,
                 serviceProvider.GetRequiredService<IConfiguration>());
+        });
+        services.AddSingleton<IVoiceDraftService>(serviceProvider =>
+        {
+            var client = new HttpClient
+            {
+                BaseAddress = new Uri("https://generativelanguage.googleapis.com/"),
+                Timeout = TimeSpan.FromSeconds(20)
+            };
+
+            return new GeminiVoiceDraftService(
+                client,
+                serviceProvider.GetRequiredService<IConfiguration>(),
+                serviceProvider.GetRequiredService<ILogger<GeminiVoiceDraftService>>());
         });
         services.AddHostedService<TodoReminderHostedService>();
 

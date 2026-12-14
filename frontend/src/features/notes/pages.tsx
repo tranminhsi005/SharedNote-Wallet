@@ -1,12 +1,14 @@
 import { FormEvent, useEffect, useMemo, useState } from 'react';
 import { motion } from 'framer-motion';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { CalendarDays, Check, ChevronLeft, ChevronRight, Edit3, MessageCircle, Pin, Plus, RotateCcw, Search, Share2, Trash2, X } from 'lucide-react';
 import { api } from '../../lib/apiClient';
 import type { ApiResponse, Comment, Note, SharedUser, Todo } from '../../lib/types';
 import { date, dateTime } from '../../lib/format';
 import { AssetIcon, Button, Card, Empty, ErrorBox, Loading, PageHeader, Pagination, Select } from '../../components/ui';
+import { VoiceEvidenceBanner } from '../ai-agent/VoiceEvidenceBanner';
+import type { AiDraftHandoffState } from '../ai-agent/types';
 
 const unwrapList = (response: any) => response.data?.data ?? response.data ?? [];
 const priorityLabel = (priority: number) => priority === 4 ? 'Khẩn cấp' : priority === 3 ? 'Cao' : priority === 2 ? 'Trung bình' : 'Thấp';
@@ -29,13 +31,34 @@ function NoteCard({ note, onAction }: { note: Note; onAction: (path: string, met
 }
 
 export function NotesPage() {
+  const location = useLocation();
+  const navigate = useNavigate();
   const [searchInput, setSearchInput] = useState('');
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
   const [view, setView] = useState<'active' | 'expired'>('active');
   const [show, setShow] = useState(false);
+  const [aiEvidence, setAiEvidence] = useState<AiDraftHandoffState | null>(null);
   const [form, setForm] = useState({ title: '', content: '', color: '', expiresAt: '', hasRecurringReminder: false, recurrenceUnit: 'day', recurrenceInterval: '1', recurrenceAt: '' });
   const queryClient = useQueryClient();
+
+  useEffect(() => {
+    const aiDraft = (location.state as { aiDraft?: AiDraftHandoffState } | null)?.aiDraft;
+    if (!aiDraft || aiDraft.intent !== 'create_note') return;
+    setForm({
+      title: aiDraft.draft.noteTitle ?? '',
+      content: aiDraft.draft.noteContent ?? '',
+      color: aiDraft.draft.noteColor ?? '',
+      expiresAt: aiDraft.draft.noteExpiresAt ? aiDraft.draft.noteExpiresAt.slice(0, 16) : '',
+      hasRecurringReminder: Boolean(aiDraft.draft.hasRecurringReminder),
+      recurrenceUnit: aiDraft.draft.recurrenceUnit ?? 'day',
+      recurrenceInterval: aiDraft.draft.recurrenceInterval ? String(aiDraft.draft.recurrenceInterval) : '1',
+      recurrenceAt: aiDraft.draft.recurrenceAt ? aiDraft.draft.recurrenceAt.slice(0, 16) : '',
+    });
+    setAiEvidence(aiDraft);
+    setShow(true);
+    navigate(location.pathname + location.search, { replace: true, state: null });
+  }, [location.pathname, location.search, location.state, navigate]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => { setSearch(searchInput.trim()); setPage(1); }, 200);
@@ -53,6 +76,7 @@ export function NotesPage() {
   const create = async () => {
     await api.post('/notes', { ...form, expiresAt: form.expiresAt ? new Date(form.expiresAt).toISOString() : null, recurrenceInterval: form.hasRecurringReminder ? Number(form.recurrenceInterval) : null, recurrenceAt: form.hasRecurringReminder && form.recurrenceAt ? new Date(form.recurrenceAt).toISOString() : null });
     setShow(false);
+    setAiEvidence(null);
     setForm({ title: '', content: '', color: '', expiresAt: '', hasRecurringReminder: false, recurrenceUnit: 'day', recurrenceInterval: '1', recurrenceAt: '' });
     queryClient.invalidateQueries({ queryKey: ['notes'] });
   };
@@ -101,27 +125,30 @@ export function NotesPage() {
     </div>
     {query.isLoading ? <Loading /> : query.isError ? <ErrorBox onRetry={() => query.refetch()} /> : query.data?.items.length ? <div className="grid notes-grid" style={{ gridTemplateColumns: 'repeat(auto-fill,minmax(260px,1fr))', opacity: query.isFetching ? 0.5 : 1, transition: 'opacity 0.2s' }}>{query.data.items.map((note: Note) => <NoteCard key={note.id} note={note} onAction={action} />)}</div> : <Card><Empty title={search ? 'Không tìm thấy ghi chú' : view === 'expired' ? 'Chưa có ghi chú quá hạn' : 'Chưa có ghi chú'}>{view === 'expired' ? 'Các ghi chú đến hạn hoặc có công việc quá hạn sẽ hiển thị ở đây.' : 'Hãy tạo ghi chú đầu tiên.'}</Empty></Card>}
     {!!pagination && <Pagination page={page} totalPages={pagination.totalPages} onChange={setPage} />}
-    {show && <div className="overlay" style={{ display: 'grid', placeItems: 'center' }}><Card style={{ width: 'min(560px,calc(100% - 32px))' }}><div className="page-header" style={{ marginBottom: 20 }}><h2 className="h2">Ghi chú mới</h2><button className="icon-btn" onClick={() => setShow(false)}><X size={16} /></button></div><form className="form-grid" onSubmit={(event: FormEvent) => { event.preventDefault(); void create(); }}><label><span className="label">Tiêu đề</span><input className="input" required value={form.title} onChange={event => setForm({ ...form, title: event.target.value })} /></label><label><span className="label">Nội dung</span><textarea className="textarea" value={form.content} onChange={event => setForm({ ...form, content: event.target.value })} /></label><label><span className="label">Hết hạn (tùy chọn)</span><input className="input" type="datetime-local" value={form.expiresAt} onChange={event => setForm({ ...form, expiresAt: event.target.value })} /></label><label className="checkbox-row"><input type="checkbox" checked={form.hasRecurringReminder} onChange={event => setForm({ ...form, hasRecurringReminder: event.target.checked })} /><span>Nhắc nhở định kỳ</span></label>{form.hasRecurringReminder && <><div className="form-grid" style={{ gridTemplateColumns: "1fr 1fr" }}><label><span className="label">Lặp theo</span><select className="select" value={form.recurrenceUnit} onChange={event => setForm({ ...form, recurrenceUnit: event.target.value })}><option value="day">Ngày</option><option value="month">Tháng</option><option value="year">Năm</option></select></label><label><span className="label">Mỗi</span><input className="input" type="number" min="1" value={form.recurrenceInterval} onChange={event => setForm({ ...form, recurrenceInterval: event.target.value })} /></label></div><label><span className="label">Bắt đầu nhắc lúc</span><input className="input" required type="datetime-local" value={form.recurrenceAt || form.expiresAt} onChange={event => setForm({ ...form, recurrenceAt: event.target.value })} /></label></>}<label><span className="label">Màu ghi chú (tùy chọn)</span><input type="color" value={form.color || '#C6FF3D'} onChange={event => setForm({ ...form, color: event.target.value })} style={{ width: 64, height: 40, padding: 3, background: 'transparent', border: '1px solid var(--border)', borderRadius: 8 }} /></label><div className="form-actions"><Button variant="ghost" type="button" onClick={() => setShow(false)}>Hủy</Button><Button type="submit">Tạo ghi chú</Button></div></form></Card></div>}
+    {show && <div className="overlay" style={{ display: 'grid', placeItems: 'center' }}><Card style={{ width: 'min(560px,calc(100% - 32px))' }}><div className="page-header" style={{ marginBottom: 20 }}><h2 className="h2">Ghi chú mới</h2><button className="icon-btn" onClick={() => { setShow(false); setAiEvidence(null); }}><X size={16} /></button></div><VoiceEvidenceBanner handoff={aiEvidence} onDismiss={() => setAiEvidence(null)} /><form className="form-grid" onSubmit={(event: FormEvent) => { event.preventDefault(); void create(); }}><label><span className="label">Tiêu đề</span><input className="input" required value={form.title} onChange={event => setForm({ ...form, title: event.target.value })} /></label><label><span className="label">Nội dung</span><textarea className="textarea" value={form.content} onChange={event => setForm({ ...form, content: event.target.value })} /></label><label><span className="label">Hết hạn (tùy chọn)</span><input className="input" type="datetime-local" value={form.expiresAt} onChange={event => setForm({ ...form, expiresAt: event.target.value })} /></label><label className="checkbox-row"><input type="checkbox" checked={form.hasRecurringReminder} onChange={event => setForm({ ...form, hasRecurringReminder: event.target.checked })} /><span>Nhắc nhở định kỳ</span></label>{form.hasRecurringReminder && <><div className="form-grid" style={{ gridTemplateColumns: "1fr 1fr" }}><label><span className="label">Lặp theo</span><select className="select" value={form.recurrenceUnit} onChange={event => setForm({ ...form, recurrenceUnit: event.target.value })}><option value="day">Ngày</option><option value="month">Tháng</option><option value="year">Năm</option></select></label><label><span className="label">Mỗi</span><input className="input" type="number" min="1" value={form.recurrenceInterval} onChange={event => setForm({ ...form, recurrenceInterval: event.target.value })} /></label></div><label><span className="label">Bắt đầu nhắc lúc</span><input className="input" required type="datetime-local" value={form.recurrenceAt || form.expiresAt} onChange={event => setForm({ ...form, recurrenceAt: event.target.value })} /></label></>}<label><span className="label">Màu ghi chú (tùy chọn)</span><input type="color" value={form.color || '#C6FF3D'} onChange={event => setForm({ ...form, color: event.target.value })} style={{ width: 64, height: 40, padding: 3, background: 'transparent', border: '1px solid var(--border)', borderRadius: 8 }} /></label><div className="form-actions"><Button variant="ghost" type="button" onClick={() => { setShow(false); setAiEvidence(null); }}>Hủy</Button><Button type="submit">Tạo ghi chú</Button></div></form></Card></div>}
   </div>;
 }
 
-function ShareDialog({ noteId, shares, onClose, onRefresh }: { noteId: string; shares: SharedUser[]; onClose: () => void; onRefresh: () => void }) {
-  const [usernameOrEmail, setUsernameOrEmail] = useState('');
-  const [permission, setPermission] = useState('1');
+function ShareDialog({ noteId, shares, initialDraft, evidence, onDismissEvidence, onClose, onRefresh }: { noteId: string; shares: SharedUser[]; initialDraft?: { usernameOrEmail?: string; permission?: string } | null; evidence?: AiDraftHandoffState | null; onDismissEvidence?: () => void; onClose: () => void; onRefresh: () => void }) {
+  const [usernameOrEmail, setUsernameOrEmail] = useState(initialDraft?.usernameOrEmail ?? '');
+  const [permission, setPermission] = useState(initialDraft ? (initialDraft.permission ?? '') : '1');
   const [error, setError] = useState('');
-  const addShare = async () => { if (!usernameOrEmail.trim()) return; setError(''); try { await api.post(`/notes/${noteId}/shares`, { usernameOrEmail: usernameOrEmail.trim(), permission: Number(permission) }); setUsernameOrEmail(''); onRefresh(); } catch (requestError: any) { setError(requestError?.response?.data?.message || 'Không tìm thấy người dùng này.'); } };
+  const addShare = async () => { if (!usernameOrEmail.trim() || !permission) return; setError(''); try { await api.post(`/notes/${noteId}/shares`, { usernameOrEmail: usernameOrEmail.trim(), permission: Number(permission) }); setUsernameOrEmail(''); onDismissEvidence?.(); onRefresh(); } catch (requestError: any) { setError(requestError?.response?.data?.message || 'Không tìm thấy người dùng này.'); } };
   const updateShare = async (userId: string, value: string) => { await api.put(`/notes/${noteId}/shares/${userId}`, null, { params: { permission: Number(value) } }); onRefresh(); };
   const revokeShare = async (userId: string) => { await api.delete(`/notes/${noteId}/shares/${userId}`); onRefresh(); };
-  return <div className="overlay" style={{ display: 'grid', placeItems: 'center' }}><Card style={{ width: 'min(680px,calc(100% - 32px))' }}><div className="page-header" style={{ marginBottom: 18 }}><h2 className="h2">Chia sẻ ghi chú</h2><button className="icon-btn" onClick={onClose}><X size={16} /></button></div><div className="share-input-row" style={{ display: 'flex', gap: 8, marginBottom: 8 }}><input className="input" placeholder="Username hoặc email" value={usernameOrEmail} onChange={event => setUsernameOrEmail(event.target.value)} /><select className="select" value={permission} onChange={event => setPermission(event.target.value)}><option value="1">Viewer</option><option value="2">Commenter</option><option value="3">Editor</option></select><Button onClick={addShare}>Thêm</Button></div>{error && <div className="inline-error">{error}</div>}<div className="list">{shares.map(item => <div className="list-row" key={item.userId}><div className="grow"><strong>{item.fullName || item.username}</strong><small className="muted" style={{ display: 'block' }}>{item.username}</small></div><select className="select" value={String(item.permission)} onChange={event => void updateShare(item.userId, event.target.value)} style={{ width: 125 }}><option value="1">Viewer</option><option value="2">Commenter</option><option value="3">Editor</option></select><button className="icon-btn" onClick={() => void revokeShare(item.userId)} aria-label="Thu hồi quyền"><Trash2 size={15} /></button></div>)}</div></Card></div>;
+  return <div className="overlay" style={{ display: 'grid', placeItems: 'center' }}><Card style={{ width: 'min(680px,calc(100% - 32px))' }}><div className="page-header" style={{ marginBottom: 18 }}><h2 className="h2">Chia sẻ ghi chú</h2><button className="icon-btn" onClick={onClose}><X size={16} /></button></div><VoiceEvidenceBanner handoff={evidence ?? null} onDismiss={onDismissEvidence} /><div className="share-input-row" style={{ display: 'flex', gap: 8, marginBottom: 8 }}><input className="input" placeholder="Username hoặc email" value={usernameOrEmail} onChange={event => setUsernameOrEmail(event.target.value)} /><select className="select" value={permission} onChange={event => setPermission(event.target.value)}><option value="" disabled>-- Chọn quyền --</option><option value="1">Viewer</option><option value="2">Commenter</option><option value="3">Editor</option></select><Button disabled={!usernameOrEmail.trim() || !permission} onClick={addShare}>Thêm</Button></div>{error && <div className="inline-error">{error}</div>}<div className="list">{shares.map(item => <div className="list-row" key={item.userId}><div className="grow"><strong>{item.fullName || item.username}</strong><small className="muted" style={{ display: 'block' }}>{item.username}</small></div><select className="select" value={String(item.permission)} onChange={event => void updateShare(item.userId, event.target.value)} style={{ width: 125 }}><option value="1">Viewer</option><option value="2">Commenter</option><option value="3">Editor</option></select><button className="icon-btn" onClick={() => void revokeShare(item.userId)} aria-label="Thu hồi quyền"><Trash2 size={15} /></button></div>)}</div></Card></div>;
 }
 
 export function NoteDetailPage() {
   const { noteId } = useParams();
+  const location = useLocation();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [editing, setEditing] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
+  const [shareDraft, setShareDraft] = useState<{ usernameOrEmail?: string; permission?: string } | null>(null);
+  const [shareEvidence, setShareEvidence] = useState<AiDraftHandoffState | null>(null);
   const [comment, setComment] = useState('');
   const [editingComment, setEditingComment] = useState<{ id: string; content: string } | null>(null);
   const [form, setForm] = useState<Note | null>(null);
@@ -131,6 +158,17 @@ export function NoteDetailPage() {
   const comments = useQuery({ queryKey: ['comments', noteId], queryFn: async () => unwrapList(await api.get<any>(`/notes/${noteId}/comments`)), enabled: !!noteId });
   const shares = useQuery({ queryKey: ['shares', noteId], queryFn: async () => unwrapList(await api.get<any>(`/notes/${noteId}/shares`)), enabled: !!noteId && !!noteQuery.data?.canManage });
   const todos = useQuery({ queryKey: ['todos', noteId], queryFn: async () => unwrapList(await api.get<any>(`/notes/${noteId}/todos`)), enabled: !!noteId });
+  useEffect(() => {
+    const aiDraft = (location.state as { aiDraft?: AiDraftHandoffState } | null)?.aiDraft;
+    if (!aiDraft || aiDraft.intent !== 'share_note') return;
+    setShareDraft({
+      usernameOrEmail: aiDraft.draft.shareUsernameOrEmail ?? '',
+      permission: aiDraft.draft.notePermission ? String(aiDraft.draft.notePermission) : '',
+    });
+    setShareEvidence(aiDraft);
+    setShareOpen(true);
+    navigate(location.pathname + location.search, { replace: true, state: null });
+  }, [location.pathname, location.search, location.state, navigate]);
   useEffect(() => {
     const commentId = searchParams.get('comment');
     if (!commentId || comments.isLoading) return;
@@ -165,7 +203,7 @@ export function NoteDetailPage() {
       <Card><div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}><h2 className="h2">Công việc</h2><button className="icon-btn" disabled={!canEdit} onClick={() => openTodo()} aria-label="Thêm công việc"><AssetIcon name="add.png" size={17} /></button></div>{todos.isLoading ? <Loading /> : todos.isError ? <ErrorBox onRetry={() => todos.refetch()} /> : sortedTodos.length ? <div className="list">{sortedTodos.map((todo: Todo) => <div className="list-row" key={todo.id} style={{ opacity: todo.isCompleted ? .55 : 1 }}><button className={`icon-btn ${todo.isCompleted ? 'badge-accent' : ''}`} disabled={!canEdit} onClick={() => void toggleTodo(todo)} aria-label="Đánh dấu hoàn thành"><AssetIcon name="tick.png" size={15} /></button><div className="grow" style={{ textDecoration: todo.isCompleted ? 'line-through' : 'none' }}><strong>{todo.title}</strong><small className="muted" style={{ display: 'block' }}>{priorityLabel(todo.priority)}{todo.dueDate ? ` · Hạn ${date(todo.dueDate)}` : ''}</small></div>{!todo.isCompleted && <span className={`badge ${todo.priority >= 3 ? 'badge-danger' : 'badge-accent'}`}>P{todo.priority}</span>}{canEdit && <button className="icon-btn" onClick={() => openTodo(todo)} aria-label="Sửa công việc"><AssetIcon name="edit.png" size={14} /></button>}{canEdit && <button className="icon-btn" onClick={() => void deleteTodo(todo)} aria-label="Xóa công việc"><AssetIcon name="delete.png" size={14} /></button>}</div>)}</div> : <Empty title="Chưa có công việc">Bấm dấu cộng để thêm công việc.</Empty>}</Card>
     </div>
     <Card style={{ marginTop: 16 }}><h2 className="h2"><MessageCircle size={17} /> Bình luận</h2><div className="list" style={{ marginTop: 14 }}>{comments.data?.map((item: Comment) => <div className="list-row" id={`comment-${item.id}`} key={item.id}><div className="avatar">{(item.fullName || item.username).slice(0, 1).toUpperCase()}</div><div className="grow">{editingComment?.id === item.id ? <div style={{ display: 'flex', gap: 8 }}><input className="input" value={editingComment.content} onChange={event => setEditingComment({ ...editingComment, content: event.target.value })} /><Button onClick={() => void saveComment()}>Lưu</Button><Button variant="ghost" onClick={() => setEditingComment(null)}>Hủy</Button></div> : <><strong>{item.fullName || item.username}</strong><p style={{ margin: '4px 0', color: '#ddd', whiteSpace: 'pre-wrap' }}>{item.content}</p><small className="muted">{date(item.createdAt)}</small>{(item.canEdit || item.canDelete) && <div style={{ display: 'flex', gap: 6, marginTop: 8 }}>{item.canEdit && <button className="btn btn-ghost" onClick={() => setEditingComment({ id: item.id, content: item.content })}>Sửa</button>}{item.canDelete && <button className="btn btn-danger" onClick={() => void deleteComment(item.id)}>Xóa</button>}</div>}</>}</div></div>)}</div><div style={{ display: 'flex', gap: 8, marginTop: 14 }}><input className="input" disabled={!noteQuery.data.canComment} placeholder={noteQuery.data.canComment ? 'Viết bình luận...' : 'Bạn không có quyền bình luận'} value={comment} onChange={event => setComment(event.target.value)} onKeyDown={event => { if (event.key === 'Enter') void addComment(); }} /><Button disabled={!noteQuery.data.canComment || !comment.trim()} onClick={() => void addComment()}><MessageCircle size={15} /></Button></div></Card>
-    {shareOpen && <ShareDialog noteId={noteId!} shares={shares.data || []} onClose={() => setShareOpen(false)} onRefresh={() => queryClient.invalidateQueries({ queryKey: ['shares', noteId] })} />}
+    {shareOpen && <ShareDialog noteId={noteId!} shares={shares.data || []} initialDraft={shareDraft} evidence={shareEvidence} onDismissEvidence={() => setShareEvidence(null)} onClose={() => { setShareOpen(false); setShareDraft(null); setShareEvidence(null); }} onRefresh={() => queryClient.invalidateQueries({ queryKey: ['shares', noteId] })} />}
     {todoDialog.open && <div className="overlay" style={{ display: 'grid', placeItems: 'center' }}><Card style={{ width: 'min(520px,calc(100% - 32px))' }}><div className="page-header" style={{ marginBottom: 18 }}><h2 className="h2">{todoDialog.id ? 'Chỉnh sửa công việc' : 'Công việc mới'}</h2><button className="icon-btn" onClick={() => setTodoDialog({ open: false })}><X size={16} /></button></div><form className="form-grid" onSubmit={event => { event.preventDefault(); void saveTodo(); }}><label><span className="label">Tên công việc</span><input className="input" required value={todoForm.title} onChange={event => setTodoForm({ ...todoForm, title: event.target.value })} /></label><label><span className="label">Mức độ ưu tiên</span><select className="select" value={todoForm.priority} onChange={event => setTodoForm({ ...todoForm, priority: event.target.value })}><option value="4">Khẩn cấp</option><option value="3">Cao</option><option value="2">Trung bình</option><option value="1">Thấp</option></select></label><label><span className="label"><CalendarDays size={14} /> Hạn hoàn thành</span><input className="input" type="datetime-local" disabled={Boolean(note.hasRecurringReminder)} value={todoForm.dueDate} onChange={event => setTodoForm({ ...todoForm, dueDate: event.target.value })} />{note.hasRecurringReminder && <small className="muted">Ghi chú định kỳ: công việc không có hạn riêng.</small>}</label><div className="form-actions"><Button variant="ghost" type="button" onClick={() => setTodoDialog({ open: false })}>Hủy</Button><Button type="submit">Lưu công việc</Button></div></form></Card></div>}
   </div>;
 }

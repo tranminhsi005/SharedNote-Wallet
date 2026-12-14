@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -10,7 +10,7 @@ import {
   Settings,
   Wallet as WalletIcon,
 } from "lucide-react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { api } from "../../lib/apiClient";
 import type {
   ApiResponse,
@@ -30,7 +30,11 @@ import {
   SlidingNumber,
 } from "../../components/ui";
 import { AssetIcon } from "../../components/ui";
+import { VoiceEvidenceBanner } from "../ai-agent/VoiceEvidenceBanner";
+import type { AiDraftHandoffState } from "../ai-agent/types";
 export function WalletsPage() {
+  const location = useLocation();
+  const navigate = useNavigate();
   const q = useQuery({
     queryKey: ["wallets"],
     queryFn: async () => {
@@ -39,6 +43,7 @@ export function WalletsPage() {
     },
   });
   const [show, setShow] = useState(false);
+  const [aiEvidence, setAiEvidence] = useState<AiDraftHandoffState | null>(null);
   const [form, setForm] = useState({
     name: "Ví cá nhân",
     type: "Personal",
@@ -48,6 +53,46 @@ export function WalletsPage() {
     monthlyBudget: "",
     description: "",
   });
+
+  useEffect(() => {
+    const aiDraft = (location.state as { aiDraft?: AiDraftHandoffState } | null)?.aiDraft;
+    if (!aiDraft || aiDraft.intent !== "create_wallet") return;
+    setForm({
+      name: aiDraft.draft.walletName ?? "",
+      type: aiDraft.draft.walletType ?? "",
+      currency: aiDraft.draft.walletCurrency ?? "",
+      initialBalance:
+        aiDraft.draft.walletInitialBalance !== null &&
+        aiDraft.draft.walletInitialBalance !== undefined
+          ? String(aiDraft.draft.walletInitialBalance)
+          : "",
+      allowNegativeBalance: Boolean(aiDraft.draft.walletAllowNegativeBalance),
+      monthlyBudget:
+        aiDraft.draft.walletMonthlyBudget !== null &&
+        aiDraft.draft.walletMonthlyBudget !== undefined
+          ? String(aiDraft.draft.walletMonthlyBudget)
+          : "",
+      description: aiDraft.draft.walletDescription ?? "",
+    });
+    setAiEvidence(aiDraft);
+    setShow(true);
+    navigate(location.pathname + location.search, { replace: true, state: null });
+  }, [location.pathname, location.search, location.state, navigate]);
+
+  const openManualCreate = () => {
+    setAiEvidence(null);
+    setForm({
+      name: "Ví cá nhân",
+      type: "Personal",
+      currency: "VND",
+      initialBalance: "0",
+      allowNegativeBalance: false,
+      monthlyBudget: "",
+      description: "",
+    });
+    setShow(true);
+  };
+
   const qc = useQueryClient();
   const create = useMutation({
     mutationFn: () =>
@@ -58,16 +103,24 @@ export function WalletsPage() {
       }),
     onSuccess: () => {
       setShow(false);
+      setAiEvidence(null);
       qc.invalidateQueries({ queryKey: ["wallets"] });
     },
   });
+  const canSubmitWallet =
+    Boolean(form.name.trim()) &&
+    Boolean(form.type.trim()) &&
+    Boolean(form.currency.trim()) &&
+    form.initialBalance.trim() !== "" &&
+    !Number.isNaN(Number(form.initialBalance)) &&
+    !create.isPending;
   return (
     <div className="content wallets-v1">
       <PageHeader
         eyebrow=""
         title="Ví cá nhân"
         action={
-          <Button onClick={() => setShow(true)}>
+          <Button onClick={openManualCreate}>
             <AssetIcon name="add.png" size={16} /> Tạo ví
           </Button>
         }
@@ -121,23 +174,24 @@ export function WalletsPage() {
         >
           <Card style={{ width: "min(520px,calc(100% - 32px))" }}>
             <h2 className="h2">Tạo ví mới</h2>
+            <VoiceEvidenceBanner handoff={aiEvidence} onDismiss={() => setAiEvidence(null)} />
             <div className="form-grid" style={{ marginTop: 18 }}>
               <input
                 className="input"
-                placeholder="Tên ví"
+                placeholder="Tên ví (bắt buộc)"
                 value={form.name}
                 onChange={(e) => setForm({ ...form, name: e.target.value })}
               />
               <div className="two-grid grid">
                 <input
                   className="input"
-                  placeholder="Loại ví"
+                  placeholder="Loại ví: Personal / Shared / Cash"
                   value={form.type}
                   onChange={(e) => setForm({ ...form, type: e.target.value })}
                 />
                 <input
                   className="input"
-                  placeholder="Tiền tệ"
+                  placeholder="Tiền tệ: VND / USD / EUR"
                   value={form.currency}
                   onChange={(e) =>
                     setForm({ ...form, currency: e.target.value })
@@ -147,7 +201,7 @@ export function WalletsPage() {
               <input
                 className="input"
                 type="number"
-                placeholder="Số dư ban đầu"
+                placeholder="Số dư ban đầu (bắt buộc)"
                 value={form.initialBalance}
                 onChange={(e) =>
                   setForm({ ...form, initialBalance: e.target.value })
@@ -180,10 +234,10 @@ export function WalletsPage() {
                 }
               />
               <div className="form-actions">
-                <Button variant="ghost" onClick={() => setShow(false)}>
+                <Button variant="ghost" onClick={() => { setShow(false); setAiEvidence(null); }}>
                   Hủy
                 </Button>
-                <Button onClick={() => create.mutate()}>Tạo ví</Button>
+                <Button disabled={!canSubmitWallet} onClick={() => create.mutate()}>Tạo ví</Button>
               </div>
             </div>
           </Card>

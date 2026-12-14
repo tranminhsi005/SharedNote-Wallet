@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, useParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { api } from "../../lib/apiClient";
 import type { AuditLog, Transfer, Wallet, WalletMember } from "../../lib/types";
 import { date, money } from "../../lib/format";
@@ -14,6 +14,8 @@ import {
   PageHeader,
   Select,
 } from "../../components/ui";
+import { VoiceEvidenceBanner } from "../ai-agent/VoiceEvidenceBanner";
+import type { AiDraftHandoffState } from "../ai-agent/types";
 
 const unwrap = (response: any) =>
   Array.isArray(response.data)
@@ -44,10 +46,23 @@ const entityName = (entity: string) =>
 
 export function WalletSettingsPage() {
   const { walletId } = useParams();
+  const location = useLocation();
+  const navigate = useNavigate();
   const [tab, setTab] = useState<"members" | "transfers" | "audit">("members");
   const [email, setEmail] = useState("");
   const [role, setRole] = useState("2");
+  const [aiEvidence, setAiEvidence] = useState<AiDraftHandoffState | null>(null);
   const queryClient = useQueryClient();
+
+  useEffect(() => {
+    const aiDraft = (location.state as { aiDraft?: AiDraftHandoffState } | null)?.aiDraft;
+    if (!aiDraft || aiDraft.intent !== "share_wallet") return;
+    setTab("members");
+    setEmail(aiDraft.draft.shareUsernameOrEmail ?? "");
+    setRole(aiDraft.draft.walletRole ? String(aiDraft.draft.walletRole) : "");
+    setAiEvidence(aiDraft);
+    navigate(location.pathname + location.search, { replace: true, state: null });
+  }, [location.pathname, location.search, location.state, navigate]);
   const wallet = useQuery({
     queryKey: ["wallets", walletId],
     queryFn: async () => {
@@ -85,6 +100,7 @@ export function WalletSettingsPage() {
       }),
     onSuccess: () => {
       setEmail("");
+      setAiEvidence(null);
       queryClient.invalidateQueries({ queryKey: ["members", walletId] });
     },
   });
@@ -139,6 +155,7 @@ export function WalletSettingsPage() {
         <div className="grid two-grid">
           <Card>
             <h2 className="h2">Chia sẻ ví</h2>
+            <VoiceEvidenceBanner handoff={aiEvidence} onDismiss={() => setAiEvidence(null)} />
             <div className="form-grid" style={{ marginTop: 16 }}>
               <input
                 className="input"
@@ -152,12 +169,13 @@ export function WalletSettingsPage() {
                   value={role}
                   onChange={(event) => setRole(event.target.value)}
                 >
+                  <option value="" disabled>-- Chọn vai trò --</option>
                   <option value="2">Editor</option>
                   <option value="3">Viewer</option>
                 </Select>
               </label>
               <Button
-                disabled={!email || !canManage}
+                disabled={!email.trim() || !role || !canManage || mutation.isPending}
                 onClick={() => mutation.mutate()}
               >
                 <AssetIcon name="share.png" size={15} /> Chia sẻ ví

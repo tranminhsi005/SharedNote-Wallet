@@ -37,6 +37,7 @@ import { WalletSettingsPage } from "../features/wallets/WalletSettingsPage";
 import { ProfilePage } from "../features/profile/ProfilePage";
 import { NotificationsPage } from "../features/notifications/NotificationsPage";
 import { TodosPage } from "../features/todos/TodosPage";
+import { VoiceAgentWidget } from "../features/ai-agent/VoiceAgentWidget";
 
 const nav = [
   { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
@@ -237,6 +238,7 @@ function Shell() {
         </div>
         <Outlet />
       </main>
+      <VoiceAgentWidget currentUserKey={user?.id} />
     </div>
   );
 }
