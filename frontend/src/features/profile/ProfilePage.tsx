@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useLocation, useNavigate } from "react-router-dom";
 import { api } from "../../lib/apiClient";
 import type { ApiResponse, User } from "../../lib/types";
-import { initials } from "../../lib/format";
+import { extractApiError, initials } from "../../lib/format";
 import {
   Button,
   Card,
@@ -10,9 +11,15 @@ import {
   Loading,
   PageHeader,
 } from "../../components/ui";
+import { VoiceEvidenceBanner } from "../ai-agent/VoiceEvidenceBanner";
+import type { AiDraftHandoffState } from "../ai-agent/types";
 
 export function ProfilePage() {
+  const location = useLocation();
+  const navigate = useNavigate();
   const qc = useQueryClient();
+  const [pendingDraft, setPendingDraft] = useState<AiDraftHandoffState | null>(null);
+  const [aiEvidence, setAiEvidence] = useState<AiDraftHandoffState | null>(null);
   const q = useQuery({
     queryKey: ["me"],
     queryFn: async () => {
@@ -29,15 +36,39 @@ export function ProfilePage() {
   });
 
   useEffect(() => {
-    if (q.data) {
+    const aiDraft = (location.state as { aiDraft?: AiDraftHandoffState } | null)?.aiDraft;
+    if (!aiDraft || aiDraft.intent !== "update_profile") return;
+    setPendingDraft(aiDraft);
+    navigate(location.pathname + location.search, { replace: true, state: null });
+  }, [location.pathname, location.search, location.state, navigate]);
+
+  useEffect(() => {
+    if (!q.data) return;
+    const base = {
+      fullName: q.data.fullName || "",
+      address: q.data.address || "",
+      dateOfBirth: q.data.dateOfBirth ? q.data.dateOfBirth.slice(0, 10) : "",
+      avatarUrl: q.data.avatarUrl || "",
+    };
+    if (pendingDraft && pendingDraft.intent === "update_profile") {
       setForm({
-        fullName: q.data.fullName || "",
-        address: q.data.address || "",
-        dateOfBirth: q.data.dateOfBirth ? q.data.dateOfBirth.slice(0, 10) : "",
-        avatarUrl: q.data.avatarUrl || "",
+        ...base,
+        fullName: pendingDraft.draft.profileFullName?.trim()
+          ? pendingDraft.draft.profileFullName
+          : base.fullName,
+        address: pendingDraft.draft.profileAddress?.trim()
+          ? pendingDraft.draft.profileAddress
+          : base.address,
+        dateOfBirth: pendingDraft.draft.profileDateOfBirth?.trim()
+          ? pendingDraft.draft.profileDateOfBirth.slice(0, 10)
+          : base.dateOfBirth,
       });
+      setAiEvidence(pendingDraft);
+      setPendingDraft(null);
+    } else {
+      setForm(base);
     }
-  }, [q.data]);
+  }, [q.data, pendingDraft]);
 
   const initialFullName = q.data?.fullName || "";
   const initialAddress = q.data?.address || "";
@@ -63,6 +94,7 @@ export function ProfilePage() {
       return res.data.data;
     },
     onSuccess: (updatedUser) => {
+      setAiEvidence(null);
       qc.setQueryData(["me"], updatedUser);
       qc.invalidateQueries({ queryKey: ["me"] });
     },
@@ -117,10 +149,11 @@ export function ProfilePage() {
             if (isDirty) save.mutate();
           }}
         >
+          <VoiceEvidenceBanner handoff={aiEvidence} onDismiss={() => setAiEvidence(null)} />
           <label>
             <span className="label">Họ và tên</span>
             <input
-              className="input"
+              className={`input ${aiEvidence && !form.fullName.trim() ? "is-missing" : ""}`}
               value={form.fullName}
               placeholder="Nhập họ và tên..."
               onChange={(e) => setForm({ ...form, fullName: e.target.value })}
@@ -129,7 +162,7 @@ export function ProfilePage() {
           <label>
             <span className="label">Địa chỉ</span>
             <input
-              className="input"
+              className={`input ${aiEvidence && !form.address.trim() ? "is-missing" : ""}`}
               value={form.address}
               placeholder="Nhập địa chỉ..."
               onChange={(e) => setForm({ ...form, address: e.target.value })}
@@ -138,7 +171,7 @@ export function ProfilePage() {
           <label>
             <span className="label">Ngày sinh</span>
             <input
-              className="input"
+              className={`input ${aiEvidence && !form.dateOfBirth.trim() ? "is-missing" : ""}`}
               type="date"
               value={form.dateOfBirth}
               onChange={(e) =>
@@ -146,6 +179,11 @@ export function ProfilePage() {
               }
             />
           </label>
+          {save.isError && (
+            <div className="inline-error">
+              {extractApiError(save.error, "Không thể cập nhật hồ sơ.")}
+            </div>
+          )}
           <div className="form-actions">
             <Button type="submit" disabled={!isDirty || save.isPending}>
               {save.isPending ? "Đang lưu..." : "Lưu thay đổi"}

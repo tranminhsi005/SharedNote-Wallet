@@ -19,7 +19,7 @@ import type {
   Transaction,
   Wallet,
 } from "../../lib/types";
-import { date, money } from "../../lib/format";
+import { date, extractApiError, money } from "../../lib/format";
 import {
   Button,
   Card,
@@ -177,20 +177,20 @@ export function WalletsPage() {
             <VoiceEvidenceBanner handoff={aiEvidence} onDismiss={() => setAiEvidence(null)} />
             <div className="form-grid" style={{ marginTop: 18 }}>
               <input
-                className="input"
+                className={`input ${aiEvidence && !form.name.trim() ? "is-missing" : ""}`}
                 placeholder="Tên ví (bắt buộc)"
                 value={form.name}
                 onChange={(e) => setForm({ ...form, name: e.target.value })}
               />
               <div className="two-grid grid">
                 <input
-                  className="input"
+                  className={`input ${aiEvidence && !form.type.trim() ? "is-missing" : ""}`}
                   placeholder="Loại ví: Personal / Shared / Cash"
                   value={form.type}
                   onChange={(e) => setForm({ ...form, type: e.target.value })}
                 />
                 <input
-                  className="input"
+                  className={`input ${aiEvidence && !form.currency.trim() ? "is-missing" : ""}`}
                   placeholder="Tiền tệ: VND / USD / EUR"
                   value={form.currency}
                   onChange={(e) =>
@@ -199,7 +199,7 @@ export function WalletsPage() {
                 />
               </div>
               <input
-                className="input"
+                className={`input ${aiEvidence && form.initialBalance.trim() === "" ? "is-missing" : ""}`}
                 type="number"
                 placeholder="Số dư ban đầu (bắt buộc)"
                 value={form.initialBalance}
@@ -218,7 +218,7 @@ export function WalletsPage() {
                 Cho phép số dư âm
               </label>
               <input
-                className="input"
+                className={`input ${aiEvidence && !form.monthlyBudget.trim() ? "is-missing" : ""}`}
                 type="number"
                 min="0"
                 placeholder="Ngân sách tháng (không bắt buộc)"
@@ -226,18 +226,25 @@ export function WalletsPage() {
                 onChange={(e) => setForm({ ...form, monthlyBudget: e.target.value })}
               />
               <textarea
-                className="textarea"
+                className={`textarea ${aiEvidence && !form.description.trim() ? "is-missing" : ""}`}
                 placeholder="Mô tả ví (không bắt buộc)"
                 value={form.description}
                 onChange={(e) =>
                   setForm({ ...form, description: e.target.value })
                 }
               />
+              {create.isError && (
+                <div className="inline-error">
+                  {extractApiError(create.error, "Không thể tạo ví.")}
+                </div>
+              )}
               <div className="form-actions">
-                <Button variant="ghost" onClick={() => { setShow(false); setAiEvidence(null); }}>
+                <Button variant="ghost" onClick={() => { setShow(false); setAiEvidence(null); create.reset(); }}>
                   Hủy
                 </Button>
-                <Button disabled={!canSubmitWallet} onClick={() => create.mutate()}>Tạo ví</Button>
+                <Button disabled={!canSubmitWallet} onClick={() => create.mutate()}>
+                  {create.isPending ? "Đang tạo..." : "Tạo ví"}
+                </Button>
               </div>
             </div>
           </Card>
@@ -248,6 +255,7 @@ export function WalletsPage() {
 }
 export function WalletDetailPage() {
   const { walletId } = useParams();
+  const location = useLocation();
   const navigate = useNavigate();
   const [type, setType] = useState("1");
   const [description, setDescription] = useState("");
@@ -264,6 +272,12 @@ export function WalletDetailPage() {
   const [editOpen, setEditOpen] = useState(false);
   const [transactionEdit, setTransactionEdit] = useState<Transaction | null>(null);
   const [transactionForm, setTransactionForm] = useState({ type: "1", amount: "", description: "" });
+  const [txEditError, setTxEditError] = useState("");
+  const [pendingDraft, setPendingDraft] = useState<AiDraftHandoffState | null>(null);
+  const [txEvidence, setTxEvidence] = useState<AiDraftHandoffState | null>(null);
+  const [transferEvidence, setTransferEvidence] = useState<AiDraftHandoffState | null>(null);
+  const [walletEditEvidence, setWalletEditEvidence] = useState<AiDraftHandoffState | null>(null);
+  const [txEditEvidence, setTxEditEvidence] = useState<AiDraftHandoffState | null>(null);
   const [editForm, setEditForm] = useState({
     name: "",
     type: "",
@@ -342,6 +356,7 @@ export function WalletDetailPage() {
     onSuccess: async () => {
       setAmount("");
       setDescription("");
+      setTxEvidence(null);
       await Promise.all([
         qc.invalidateQueries({ queryKey: ["wallets"] }),
         qc.invalidateQueries({ queryKey: ["wallets", walletId] }),
@@ -367,6 +382,7 @@ export function WalletDetailPage() {
       setToWalletId("");
       setTransferAmount("");
       setTransferDescription("");
+      setTransferEvidence(null);
       await Promise.all([
         qc.invalidateQueries({ queryKey: ["wallets"] }),
         qc.invalidateQueries({ queryKey: ["wallets", walletId] }),
@@ -391,10 +407,88 @@ export function WalletDetailPage() {
     mutationFn: () => api.put(`/wallets/${walletId}`, editForm),
     onSuccess: async () => {
       setEditOpen(false);
+      setWalletEditEvidence(null);
       await wallet.refetch();
       qc.invalidateQueries({ queryKey: ["wallets"] });
     },
   });
+
+  useEffect(() => {
+    const aiDraft = (location.state as { aiDraft?: AiDraftHandoffState } | null)?.aiDraft;
+    if (!aiDraft) return;
+    setPendingDraft(aiDraft);
+    navigate(location.pathname + location.search, { replace: true, state: null });
+  }, [location.pathname, location.search, location.state, navigate]);
+
+  useEffect(() => {
+    if (!pendingDraft) return;
+    if (pendingDraft.intent === "create_transaction") {
+      if (pendingDraft.draft.transactionType) setType(String(pendingDraft.draft.transactionType));
+      setAmount(
+        pendingDraft.draft.transactionAmount !== null && pendingDraft.draft.transactionAmount !== undefined
+          ? String(pendingDraft.draft.transactionAmount)
+          : "",
+      );
+      setDescription(pendingDraft.draft.transactionDescription ?? "");
+      setTxEvidence(pendingDraft);
+      setPendingDraft(null);
+      window.setTimeout(() => document.getElementById("wallet-tx-card")?.scrollIntoView({ behavior: "smooth", block: "center" }), 140);
+      return;
+    }
+    if (pendingDraft.intent === "create_transfer") {
+      setToWalletId(pendingDraft.draft.toWalletId ?? "");
+      setTransferAmount(
+        pendingDraft.draft.transferAmount !== null && pendingDraft.draft.transferAmount !== undefined
+          ? String(pendingDraft.draft.transferAmount)
+          : "",
+      );
+      setTransferDescription(pendingDraft.draft.transferDescription ?? "");
+      setTransferEvidence(pendingDraft);
+      setPendingDraft(null);
+      window.setTimeout(() => document.getElementById("wallet-transfer-card")?.scrollIntoView({ behavior: "smooth", block: "center" }), 140);
+      return;
+    }
+    if (pendingDraft.intent === "update_wallet" && wallet.data) {
+      const wData = wallet.data;
+      setEditForm({
+        name: pendingDraft.draft.walletName?.trim() ? pendingDraft.draft.walletName : wData.name,
+        type: pendingDraft.draft.walletType?.trim() ? pendingDraft.draft.walletType : wData.type,
+        currency: pendingDraft.draft.walletCurrency?.trim() ? pendingDraft.draft.walletCurrency : wData.currency,
+        allowNegativeBalance:
+          pendingDraft.draft.walletAllowNegativeBalance !== null && pendingDraft.draft.walletAllowNegativeBalance !== undefined
+            ? pendingDraft.draft.walletAllowNegativeBalance
+            : wData.allowNegativeBalance,
+        description:
+          pendingDraft.draft.walletDescription !== null && pendingDraft.draft.walletDescription !== undefined
+            ? pendingDraft.draft.walletDescription
+            : (wData.description || ""),
+      });
+      setWalletEditEvidence(pendingDraft);
+      setEditOpen(true);
+      setPendingDraft(null);
+      return;
+    }
+    if (pendingDraft.intent === "update_transaction" && !tx.isLoading) {
+      const items = tx.data?.items ?? [];
+      const matched = items.find((item) => item.id === pendingDraft.draft.transactionId) ?? items[0];
+      if (matched) {
+        setTransactionEdit(matched);
+        setTransactionForm({
+          type: pendingDraft.draft.transactionType ? String(pendingDraft.draft.transactionType) : String(matched.type),
+          amount:
+            pendingDraft.draft.transactionAmount !== null && pendingDraft.draft.transactionAmount !== undefined
+              ? String(pendingDraft.draft.transactionAmount)
+              : String(matched.amount),
+          description:
+            pendingDraft.draft.transactionDescription?.trim()
+              ? pendingDraft.draft.transactionDescription
+              : (matched.description || ""),
+        });
+        setTxEditEvidence(pendingDraft);
+      }
+      setPendingDraft(null);
+    }
+  }, [pendingDraft, wallet.data, tx.data, tx.isLoading]);
   if (wallet.isLoading)
     return (
       <div className="content">
@@ -492,8 +586,9 @@ export function WalletDetailPage() {
         </div>
       </Card>
       <div className="grid two-grid">
-        <Card className="wallet-card-action">
+        <Card id="wallet-tx-card" className="wallet-card-action">
           <h2 className="h2">Thêm giao dịch</h2>
+          <VoiceEvidenceBanner handoff={txEvidence} onDismiss={() => setTxEvidence(null)} />
           <div className="form-grid" style={{ marginTop: 18 }}>
             <div className="tx-type-toggle">
               <motion.span
@@ -519,18 +614,18 @@ export function WalletDetailPage() {
               </button>
             </div>
             <input
-              className="input"
+              className={`input ${txEvidence && !description.trim() ? "is-missing" : ""}`}
               placeholder="Nội dung giao dịch"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
             />
             {add.error && (
               <div className="inline-error">
-                Số dư hiện tại không đủ để tạo khoản chi này.
+                {extractApiError(add.error, "Số dư hiện tại không đủ để tạo khoản chi này.")}
               </div>
             )}
             <input
-              className="input"
+              className={`input ${txEvidence && (!amount || Number(amount) <= 0) ? "is-missing" : ""}`}
               type="number"
               placeholder="Số tiền"
               value={amount}
@@ -600,7 +695,7 @@ export function WalletDetailPage() {
           )}
         </Card>
       </div>
-      <Card style={{ marginTop: 16 }}>
+      <Card id="wallet-transfer-card" style={{ marginTop: 16 }}>
         <div
           style={{
             display: "flex",
@@ -617,14 +712,15 @@ export function WalletDetailPage() {
             </p>
           </div>
         </div>
+        <VoiceEvidenceBanner handoff={transferEvidence} onDismiss={() => setTransferEvidence(null)} />
         {transfer.error && (
           <div className="inline-error" style={{ marginTop: 14 }}>
-            Số dư ví nguồn không đủ để chuyển số tiền này.
+            {extractApiError(transfer.error, "Số dư ví nguồn không đủ để chuyển số tiền này.")}
           </div>
         )}
         <div className="form-grid transfer-grid" style={{ marginTop: 16 }}>
           <select
-            className="select"
+            className={`select ${transferEvidence && !toWalletId ? "is-missing" : ""}`}
             value={toWalletId}
             onChange={(e) => setToWalletId(e.target.value)}
           >
@@ -638,7 +734,7 @@ export function WalletDetailPage() {
               ))}
           </select>
           <input
-            className="input"
+            className={`input ${transferEvidence && (!transferAmount || Number(transferAmount) <= 0) ? "is-missing" : ""}`}
             type="number"
             min="0.01"
             placeholder={`Số tiền (${w.currency})`}
@@ -646,7 +742,7 @@ export function WalletDetailPage() {
             onChange={(e) => setTransferAmount(e.target.value)}
           />
           <input
-            className="input"
+            className={`input ${transferEvidence && !transferDescription.trim() ? "is-missing" : ""}`}
             placeholder="Mô tả (không bắt buộc)"
             value={transferDescription}
             onChange={(e) => setTransferDescription(e.target.value)}
@@ -682,11 +778,12 @@ export function WalletDetailPage() {
         >
           <Card style={{ width: "min(560px,calc(100% - 32px))" }}>
             <h2 className="h2">Chỉnh sửa ví</h2>
+            <VoiceEvidenceBanner handoff={walletEditEvidence} onDismiss={() => setWalletEditEvidence(null)} />
             <div className="form-grid" style={{ marginTop: 18 }}>
               <label>
                 <span className="label">Tên ví</span>
                 <input
-                  className="input"
+                  className={`input ${walletEditEvidence && !editForm.name.trim() ? "is-missing" : ""}`}
                   value={editForm.name}
                   onChange={(e) =>
                     setEditForm({ ...editForm, name: e.target.value })
@@ -696,7 +793,7 @@ export function WalletDetailPage() {
               <label>
                 <span className="label">Loại ví</span>
                 <input
-                  className="input"
+                  className={`input ${walletEditEvidence && !editForm.type.trim() ? "is-missing" : ""}`}
                   value={editForm.type}
                   onChange={(e) =>
                     setEditForm({ ...editForm, type: e.target.value })
@@ -706,7 +803,7 @@ export function WalletDetailPage() {
               <label>
                 <span className="label">Tiền tệ</span>
                 <input
-                  className="input"
+                  className={`input ${walletEditEvidence && !editForm.currency.trim() ? "is-missing" : ""}`}
                   value={editForm.currency}
                   onChange={(e) =>
                     setEditForm({ ...editForm, currency: e.target.value })
@@ -716,7 +813,7 @@ export function WalletDetailPage() {
               <label>
                 <span className="label">Mô tả</span>
                 <textarea
-                  className="textarea"
+                  className={`textarea ${walletEditEvidence && !editForm.description.trim() ? "is-missing" : ""}`}
                   value={editForm.description}
                   onChange={(e) =>
                     setEditForm({ ...editForm, description: e.target.value })
@@ -736,8 +833,13 @@ export function WalletDetailPage() {
                 />{" "}
                 Cho phép số dư âm
               </label>
+              {updateWallet.isError && (
+                <div className="inline-error">
+                  {extractApiError(updateWallet.error, "Không thể cập nhật ví.")}
+                </div>
+              )}
               <div className="form-actions">
-                <Button variant="ghost" onClick={() => setEditOpen(false)}>
+                <Button variant="ghost" onClick={() => { setEditOpen(false); setWalletEditEvidence(null); }}>
                   Hủy
                 </Button>
                 <Button
@@ -756,7 +858,7 @@ export function WalletDetailPage() {
           </Card>
         </div>
       )}
-      {transactionEdit && <div className="overlay" style={{ display: "grid", placeItems: "center" }}><Card style={{ width: "min(520px,calc(100% - 32px))" }}><div className="page-header"><h2 className="h2">Cập nhật giao dịch</h2><button className="icon-btn" onClick={() => setTransactionEdit(null)}>×</button></div><form className="form-grid" onSubmit={async (event) => { event.preventDefault(); await api.put(`/wallets/${walletId}/transactions/${transactionEdit.id}`, { type: Number(transactionForm.type), amount: Number(transactionForm.amount), description: transactionForm.description, transactionDate: transactionEdit.transactionDate }); setTransactionEdit(null); await Promise.all([tx.refetch(), stats.refetch(), wallet.refetch()]); }}><label><span className="label">Loại giao dịch</span><select className="select" value={transactionForm.type} onChange={e => setTransactionForm({ ...transactionForm, type: e.target.value })}><option value="1">Thu nhập</option><option value="2">Chi phí</option></select></label><label><span className="label">Số tiền</span><input className="input" type="number" min="0.01" step="0.01" required value={transactionForm.amount} onChange={e => setTransactionForm({ ...transactionForm, amount: e.target.value })} /></label><label><span className="label">Nội dung giao dịch</span><input className="input" required value={transactionForm.description} onChange={e => setTransactionForm({ ...transactionForm, description: e.target.value })} /></label><div className="form-actions"><Button variant="ghost" type="button" onClick={() => setTransactionEdit(null)}>Hủy</Button><Button type="submit">Lưu thay đổi</Button></div></form></Card></div>}
+      {transactionEdit && <div className="overlay" style={{ display: "grid", placeItems: "center" }}><Card style={{ width: "min(520px,calc(100% - 32px))" }}><div className="page-header"><h2 className="h2">Cập nhật giao dịch</h2><button className="icon-btn" onClick={() => { setTransactionEdit(null); setTxEditEvidence(null); setTxEditError(""); }}>×</button></div><VoiceEvidenceBanner handoff={txEditEvidence} onDismiss={() => setTxEditEvidence(null)} /><form className="form-grid" onSubmit={async (event) => { event.preventDefault(); setTxEditError(""); try { await api.put(`/wallets/${walletId}/transactions/${transactionEdit.id}`, { type: Number(transactionForm.type), amount: Number(transactionForm.amount), description: transactionForm.description, transactionDate: transactionEdit.transactionDate }); setTransactionEdit(null); setTxEditEvidence(null); await Promise.all([tx.refetch(), stats.refetch(), wallet.refetch()]); } catch (err: any) { setTxEditError(extractApiError(err, "Không thể cập nhật giao dịch.")); } }}><label><span className="label">Loại giao dịch</span><select className="select" value={transactionForm.type} onChange={e => setTransactionForm({ ...transactionForm, type: e.target.value })}><option value="1">Thu nhập</option><option value="2">Chi phí</option></select></label><label><span className="label">Số tiền</span><input className="input" type="number" min="0.01" step="0.01" required value={transactionForm.amount} onChange={e => setTransactionForm({ ...transactionForm, amount: e.target.value })} /></label><label><span className="label">Nội dung giao dịch</span><input className="input" required value={transactionForm.description} onChange={e => setTransactionForm({ ...transactionForm, description: e.target.value })} /></label>{txEditError && <div className="inline-error">{txEditError}</div>}<div className="form-actions"><Button variant="ghost" type="button" onClick={() => { setTransactionEdit(null); setTxEditEvidence(null); setTxEditError(""); }}>Hủy</Button><Button type="submit">Lưu thay đổi</Button></div></form></Card></div>}
     </div>
   );
 }

@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using SharedNote.Application.Authorization;
 using SharedNote.Application.Common;
 using SharedNote.Application.Common.Exceptions;
@@ -49,11 +49,11 @@ public sealed class NoteService : INoteService
         var color = NormalizeNullable(
             request.Color);
 
-        var expiresAt = request.ExpiresAt.HasValue
-            ? DateTime.SpecifyKind(request.ExpiresAt.Value, DateTimeKind.Utc)
-            : (DateTime?)null;
+        var expiresAt = NormalizeUtc(request.ExpiresAt);
         if (expiresAt.HasValue && expiresAt.Value <= DateTime.UtcNow)
             throw new ConflictException("Thời hạn ghi chú phải nằm trong tương lai.");
+
+        var recurrenceAt = NormalizeUtc(request.RecurrenceAt);
 
         var note = new Note(
             userId,
@@ -64,7 +64,7 @@ public sealed class NoteService : INoteService
             request.HasRecurringReminder,
             request.RecurrenceUnit,
             request.RecurrenceInterval,
-            request.RecurrenceAt);
+            recurrenceAt);
 
         await _noteRepository.AddAsync(
             note,
@@ -194,11 +194,11 @@ public sealed class NoteService : INoteService
                 "Note was not found.");
         }
 
-        var expiresAt = request.ExpiresAt.HasValue
-            ? DateTime.SpecifyKind(request.ExpiresAt.Value, DateTimeKind.Utc)
-            : (DateTime?)null;
+        var expiresAt = NormalizeUtc(request.ExpiresAt);
         if (expiresAt.HasValue && expiresAt.Value <= DateTime.UtcNow)
             throw new ConflictException("Thời hạn ghi chú phải nằm trong tương lai.");
+
+        var recurrenceAt = NormalizeUtc(request.RecurrenceAt);
 
         note.Update(
             request.Title.Trim(),
@@ -208,7 +208,7 @@ public sealed class NoteService : INoteService
             request.HasRecurringReminder,
             request.RecurrenceUnit,
             request.RecurrenceInterval,
-            request.RecurrenceAt);
+            recurrenceAt);
 
         await _unitOfWork.SaveChangesAsync(
             cancellationToken);
@@ -308,6 +308,16 @@ public sealed class NoteService : INoteService
         return string.IsNullOrWhiteSpace(value)
             ? null
             : value.Trim();
+    }
+
+    private static DateTime? NormalizeUtc(DateTime? value)
+    {
+        if (!value.HasValue)
+            return null;
+
+        return value.Value.Kind == DateTimeKind.Local
+            ? value.Value.ToUniversalTime()
+            : DateTime.SpecifyKind(value.Value, DateTimeKind.Utc);
     }
 
     private static NoteResponse MapToResponse(

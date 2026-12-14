@@ -18,12 +18,13 @@ export function VoiceEvidenceBanner({ handoff, onDismiss }: Props) {
       <div className="ai-evidence-banner-head">
         <span className="ai-evidence-badge">
           <Sparkles size={13} />
-          Bản nháp từ AI · Chờ bạn tự bấm xác nhận
+          Bản nháp AI · Chờ bạn tự bấm xác nhận
         </span>
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
           <span className="ai-source-tag">
             <ShieldCheck size={12} />
-            {handoff.source === "gemini" ? "Gemini AI" : "Phân tích nội bộ"} · {dateTime(handoff.createdAt)}
+            {handoff.source === "gemini" ? "Gemini AI" : "Phân tích nội bộ"} ·{" "}
+            {dateTime(handoff.createdAt)}
           </span>
           {onDismiss && (
             <button
@@ -51,16 +52,16 @@ export function VoiceEvidenceBanner({ handoff, onDismiss }: Props) {
               className="ai-missing-chip is-required"
               title={item.suggestion}
             >
-              Cần chọn/nhập: {item.label}
+              Thiếu bắt buộc: {item.label}
             </span>
           ))}
           {optionalMissing.map((item) => (
             <span
               key={item.field}
-              className="ai-missing-chip is-optional"
+              className="ai-missing-chip is-missing"
               title={item.suggestion}
             >
-              Đề xuất: {item.label}
+              Còn thiếu (đề xuất): {item.label}
             </span>
           ))}
         </div>

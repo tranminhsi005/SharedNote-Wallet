@@ -98,4 +98,117 @@ public sealed class VoiceDraftFallbackParserTests
         Assert.Null(res.Draft.WalletRole);
         Assert.Contains(res.MissingFields, f => f.Field == "walletRole" && f.Required);
     }
+
+    [Fact]
+    public void Parse_UpdateNote_MatchesTargetAndLeavesUnspokenFieldsNull()
+    {
+        var noteId = Guid.NewGuid();
+        var req = new VoiceDraftRequest
+        {
+            Transcript = "sửa ghi chú Họp nhóm nội dung mới Chốt slide ngày mai",
+            Notes = [new VoiceDraftTargetItem { Id = noteId, Name = "Họp nhóm", CanManage = true }]
+        };
+
+        var res = VoiceDraftFallbackParser.Parse(req);
+
+        Assert.Equal("update_note", res.Intent);
+        Assert.Equal(noteId, res.Draft.TargetId);
+        Assert.Null(res.Draft.NoteTitle);
+        Assert.Equal("Chốt slide ngày mai", res.Draft.NoteContent);
+    }
+
+    [Fact]
+    public void Parse_CreateTodo_ExtractsTitleWithoutGuessingPriority()
+    {
+        var noteId = Guid.NewGuid();
+        var req = new VoiceDraftRequest
+        {
+            Transcript = "thêm công việc Nộp báo cáo trong ghi chú Đồ án",
+            Notes = [new VoiceDraftTargetItem { Id = noteId, Name = "Đồ án", CanManage = true }]
+        };
+
+        var res = VoiceDraftFallbackParser.Parse(req);
+
+        Assert.Equal("create_todo", res.Intent);
+        Assert.Equal(noteId, res.Draft.TargetId);
+        Assert.Equal("Nộp báo cáo", res.Draft.TodoTitle);
+        Assert.Null(res.Draft.TodoPriority);
+        Assert.Contains(res.MissingFields, f => f.Field == "todoPriority");
+    }
+
+    [Fact]
+    public void Parse_CreateTransaction_ExtractsExpenseAmountAndDescription()
+    {
+        var walletId = Guid.NewGuid();
+        var req = new VoiceDraftRequest
+        {
+            Transcript = "chi 50k tiền cà phê",
+            CurrentPath = $"/wallets/{walletId}",
+            Wallets = [new VoiceDraftTargetItem { Id = walletId, Name = "Ví tiền mặt", CanManage = true }]
+        };
+
+        var res = VoiceDraftFallbackParser.Parse(req);
+
+        Assert.Equal("create_transaction", res.Intent);
+        Assert.Equal(walletId, res.Draft.TargetId);
+        Assert.Equal(2, res.Draft.TransactionType);
+        Assert.Equal(50_000m, res.Draft.TransactionAmount);
+        Assert.Equal("cà phê", res.Draft.TransactionDescription);
+    }
+
+    [Fact]
+    public void Parse_CreateTransfer_ResolvesSourceAndDestinationWallets()
+    {
+        var fromId = Guid.NewGuid();
+        var toId = Guid.NewGuid();
+        var req = new VoiceDraftRequest
+        {
+            Transcript = "chuyển tiền 1 triệu từ ví Tiền mặt sang ví Tiết kiệm",
+            Wallets =
+            [
+                new VoiceDraftTargetItem { Id = fromId, Name = "Tiền mặt", CanManage = true },
+                new VoiceDraftTargetItem { Id = toId, Name = "Tiết kiệm", CanManage = true }
+            ]
+        };
+
+        var res = VoiceDraftFallbackParser.Parse(req);
+
+        Assert.Equal("create_transfer", res.Intent);
+        Assert.Equal(fromId, res.Draft.FromWalletId);
+        Assert.Equal(toId, res.Draft.ToWalletId);
+        Assert.Equal(1_000_000m, res.Draft.TransferAmount);
+    }
+
+    [Fact]
+    public void Parse_AddComment_ExtractsCommentAndTargetNote()
+    {
+        var noteId = Guid.NewGuid();
+        var req = new VoiceDraftRequest
+        {
+            Transcript = "bình luận vào ghi chú Đồ án là Đã xong phần giao diện",
+            Notes = [new VoiceDraftTargetItem { Id = noteId, Name = "Đồ án", CanManage = true }]
+        };
+
+        var res = VoiceDraftFallbackParser.Parse(req);
+
+        Assert.Equal("add_comment", res.Intent);
+        Assert.Equal(noteId, res.Draft.TargetId);
+        Assert.Equal("Đã xong phần giao diện", res.Draft.CommentContent);
+    }
+
+    [Fact]
+    public void Parse_UpdateProfile_ExtractsOnlySpokenProfileFields()
+    {
+        var req = new VoiceDraftRequest
+        {
+            Transcript = "cập nhật hồ sơ họ tên Trần Minh Sĩ địa chỉ Tiền Giang"
+        };
+
+        var res = VoiceDraftFallbackParser.Parse(req);
+
+        Assert.Equal("update_profile", res.Intent);
+        Assert.Equal("Trần Minh Sĩ", res.Draft.ProfileFullName);
+        Assert.Equal("Tiền Giang", res.Draft.ProfileAddress);
+        Assert.Null(res.Draft.ProfileDateOfBirth);
+    }
 }

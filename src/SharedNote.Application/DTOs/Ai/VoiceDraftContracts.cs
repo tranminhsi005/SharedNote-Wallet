@@ -7,12 +7,31 @@ public sealed class VoiceDraftTargetItem
     public bool CanManage { get; init; }
 }
 
+public sealed class VoiceDraftTodoItem
+{
+    public Guid Id { get; init; }
+    public Guid NoteId { get; init; }
+    public string Title { get; init; } = string.Empty;
+}
+
+public sealed class VoiceDraftTransactionItem
+{
+    public Guid Id { get; init; }
+    public Guid WalletId { get; init; }
+    public string Description { get; init; } = string.Empty;
+    public decimal Amount { get; init; }
+    public int Type { get; init; }
+}
+
 public sealed class VoiceDraftRequest
 {
     public string Transcript { get; init; } = string.Empty;
     public string? CurrentPath { get; init; }
+    public string? ClientNowIso { get; init; }
     public List<VoiceDraftTargetItem>? Notes { get; init; }
     public List<VoiceDraftTargetItem>? Wallets { get; init; }
+    public List<VoiceDraftTodoItem>? Todos { get; init; }
+    public List<VoiceDraftTransactionItem>? Transactions { get; init; }
 }
 
 public sealed record VoiceDraftMissingField(
@@ -23,6 +42,7 @@ public sealed record VoiceDraftMissingField(
 
 public sealed class VoiceDraftPayload
 {
+    // Notes
     public string? NoteTitle { get; set; }
     public string? NoteContent { get; set; }
     public string? NoteColor { get; set; }
@@ -32,6 +52,16 @@ public sealed class VoiceDraftPayload
     public int? RecurrenceInterval { get; set; }
     public string? RecurrenceAt { get; set; }
 
+    // Todos
+    public Guid? TodoId { get; set; }
+    public string? TodoTitle { get; set; }
+    public int? TodoPriority { get; set; }
+    public string? TodoDueDate { get; set; }
+
+    // Comments
+    public string? CommentContent { get; set; }
+
+    // Wallets
     public string? WalletName { get; set; }
     public string? WalletType { get; set; }
     public string? WalletCurrency { get; set; }
@@ -40,6 +70,26 @@ public sealed class VoiceDraftPayload
     public decimal? WalletMonthlyBudget { get; set; }
     public string? WalletDescription { get; set; }
 
+    // Transactions
+    public Guid? TransactionId { get; set; }
+    public int? TransactionType { get; set; }
+    public decimal? TransactionAmount { get; set; }
+    public string? TransactionDescription { get; set; }
+
+    // Transfers
+    public Guid? FromWalletId { get; set; }
+    public string? FromWalletName { get; set; }
+    public Guid? ToWalletId { get; set; }
+    public string? ToWalletName { get; set; }
+    public decimal? TransferAmount { get; set; }
+    public string? TransferDescription { get; set; }
+
+    // Profile
+    public string? ProfileFullName { get; set; }
+    public string? ProfileAddress { get; set; }
+    public string? ProfileDateOfBirth { get; set; }
+
+    // Shared Target / Sharing
     public string? TargetType { get; set; }
     public Guid? TargetId { get; set; }
     public string? TargetName { get; set; }

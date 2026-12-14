@@ -1,7 +1,9 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useLocation, useNavigate } from "react-router-dom";
 import { CalendarDays, Check, ChevronLeft, ChevronRight, Plus, Trash2 } from "lucide-react";
 import { api } from "../../lib/apiClient";
+import { extractApiError } from "../../lib/format";
 import type { Note, Todo } from "../../lib/types";
 import {
   Button,
@@ -11,6 +13,8 @@ import {
   Loading,
   PageHeader,
 } from "../../components/ui";
+import { VoiceEvidenceBanner } from "../ai-agent/VoiceEvidenceBanner";
+import type { AiDraftHandoffState } from "../ai-agent/types";
 
 const localDateKey = (date: Date) =>
   `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
@@ -21,7 +25,10 @@ const todoDateKey = (value: string) => {
 };
 
 export function TodosPage() {
+  const location = useLocation();
+  const navigate = useNavigate();
   const qc = useQueryClient();
+  const [aiEvidence, setAiEvidence] = useState<AiDraftHandoffState | null>(null);
   const notes = useQuery<Note[]>({
     queryKey: ["notes", "todo-source"],
     queryFn: async () => {
@@ -35,6 +42,16 @@ export function TodosPage() {
   const [noteId, setNoteId] = useState("");
   const [title, setTitle] = useState("");
   const [priority, setPriority] = useState("2");
+
+  useEffect(() => {
+    const aiDraft = (location.state as { aiDraft?: AiDraftHandoffState } | null)?.aiDraft;
+    if (!aiDraft || aiDraft.intent !== "create_todo") return;
+    setNoteId(aiDraft.draft.targetId ?? "");
+    setTitle(aiDraft.draft.todoTitle ?? "");
+    setPriority(aiDraft.draft.todoPriority ? String(aiDraft.draft.todoPriority) : "");
+    setAiEvidence(aiDraft);
+    navigate(location.pathname + location.search, { replace: true, state: null });
+  }, [location.pathname, location.search, location.state, navigate]);
   const [calendarMonth, setCalendarMonth] = useState(() => new Date());
   const [calendarSearch, setCalendarSearch] = useState("");
   const [status, setStatus] = useState("");
@@ -84,6 +101,7 @@ export function TodosPage() {
       }),
     onSuccess: () => {
       setTitle("");
+      setAiEvidence(null);
       qc.invalidateQueries({ queryKey: ["todos", noteId] });
     },
   });
@@ -97,6 +115,7 @@ export function TodosPage() {
     <div className="content">
       <PageHeader eyebrow="Tiến độ công việc" title="Công việc" />
       <Card className="todo-calendar-card" style={{ marginBottom: 16 }}>
+        <VoiceEvidenceBanner handoff={aiEvidence} onDismiss={() => setAiEvidence(null)} />
         <div
           className="form-grid"
           style={{ gridTemplateColumns: "2fr 1fr auto" }}
@@ -104,7 +123,7 @@ export function TodosPage() {
           <label>
             <span className="label">Chọn ghi chú</span>
             <select
-              className="select"
+              className={`select ${aiEvidence && !noteId ? "is-missing" : ""}`}
               value={noteId}
               onChange={(e) => setNoteId(e.target.value)}
               disabled={notes.isLoading || notes.isError}
@@ -128,10 +147,11 @@ export function TodosPage() {
           <label>
             <span className="label">Độ ưu tiên</span>
             <select
-              className="select"
+              className={`select ${aiEvidence && !priority ? "is-missing" : ""}`}
               value={priority}
               onChange={(e) => setPriority(e.target.value)}
             >
+              <option value="" disabled>-- Chọn ưu tiên --</option>
               <option value="1">Thấp</option>
               <option value="2">Trung bình</option>
               <option value="3">Cao</option>
@@ -140,19 +160,24 @@ export function TodosPage() {
           </label>
           <Button
             style={{ alignSelf: "end" }}
-            disabled={!noteId || !title.trim() || add.isPending}
+            disabled={!noteId || !title.trim() || !priority || add.isPending}
             onClick={() => add.mutate()}
           >
             <Plus size={16} /> Thêm
           </Button>
         </div>
         <input
-          className="input"
+          className={`input ${aiEvidence && !title.trim() ? "is-missing" : ""}`}
           style={{ marginTop: 16 }}
           placeholder="Viết công việc mới..."
           value={title}
           onChange={(e) => setTitle(e.target.value)}
         />
+        {add.isError && (
+          <div className="inline-error" style={{ marginTop: 10 }}>
+            {extractApiError(add.error, "Không thể thêm công việc.")}
+          </div>
+        )}
       </Card>
       <Card style={{ marginBottom: 16 }}>
         <div className="section-heading" style={{ justifyContent: "space-between" }}>

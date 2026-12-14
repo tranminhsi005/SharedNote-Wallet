@@ -1,14 +1,37 @@
 export type VoiceDraftIntent =
   | "create_note"
-  | "create_wallet"
+  | "update_note"
   | "share_note"
+  | "add_comment"
+  | "create_todo"
+  | "update_todo"
+  | "create_wallet"
+  | "update_wallet"
   | "share_wallet"
+  | "create_transaction"
+  | "update_transaction"
+  | "create_transfer"
+  | "update_profile"
   | "unknown";
 
 export type VoiceDraftTargetItem = {
   id: string;
   name: string;
   canManage: boolean;
+};
+
+export type VoiceDraftTodoItem = {
+  id: string;
+  noteId: string;
+  title: string;
+};
+
+export type VoiceDraftTransactionItem = {
+  id: string;
+  walletId: string;
+  description: string;
+  amount: number;
+  type: number;
 };
 
 export type VoiceDraftMissingField = {
@@ -28,6 +51,13 @@ export type VoiceDraftPayload = {
   recurrenceInterval?: number | null;
   recurrenceAt?: string | null;
 
+  todoId?: string | null;
+  todoTitle?: string | null;
+  todoPriority?: number | null;
+  todoDueDate?: string | null;
+
+  commentContent?: string | null;
+
   walletName?: string | null;
   walletType?: string | null;
   walletCurrency?: string | null;
@@ -35,6 +65,22 @@ export type VoiceDraftPayload = {
   walletAllowNegativeBalance?: boolean | null;
   walletMonthlyBudget?: number | null;
   walletDescription?: string | null;
+
+  transactionId?: string | null;
+  transactionType?: number | null;
+  transactionAmount?: number | null;
+  transactionDescription?: string | null;
+
+  fromWalletId?: string | null;
+  fromWalletName?: string | null;
+  toWalletId?: string | null;
+  toWalletName?: string | null;
+  transferAmount?: number | null;
+  transferDescription?: string | null;
+
+  profileFullName?: string | null;
+  profileAddress?: string | null;
+  profileDateOfBirth?: string | null;
 
   targetType?: "note" | "wallet" | null;
   targetId?: string | null;

@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { api } from "../../lib/apiClient";
 import type { AuditLog, Transfer, Wallet, WalletMember } from "../../lib/types";
-import { date, money } from "../../lib/format";
+import { date, extractApiError, money } from "../../lib/format";
 import {
   AssetIcon,
   Button,
@@ -158,7 +158,7 @@ export function WalletSettingsPage() {
             <VoiceEvidenceBanner handoff={aiEvidence} onDismiss={() => setAiEvidence(null)} />
             <div className="form-grid" style={{ marginTop: 16 }}>
               <input
-                className="input"
+                className={`input ${aiEvidence && !email.trim() ? "is-missing" : ""}`}
                 placeholder="Username hoặc email"
                 value={email}
                 onChange={(event) => setEmail(event.target.value)}
@@ -166,6 +166,7 @@ export function WalletSettingsPage() {
               <label>
                 <span className="label">Quyền truy cập</span>
                 <Select
+                  className={aiEvidence && !role ? "is-missing" : ""}
                   value={role}
                   onChange={(event) => setRole(event.target.value)}
                 >
@@ -174,6 +175,11 @@ export function WalletSettingsPage() {
                   <option value="3">Viewer</option>
                 </Select>
               </label>
+              {mutation.isError && (
+                <div className="inline-error">
+                  {extractApiError(mutation.error, "Không thể chia sẻ ví với người dùng này.")}
+                </div>
+              )}
               <Button
                 disabled={!email.trim() || !role || !canManage || mutation.isPending}
                 onClick={() => mutation.mutate()}

@@ -23,14 +23,22 @@ public sealed class GeminiVoiceDraftService : IVoiceDraftService
         NHIỆM VỤ: Chỉ phân tích câu nói của người dùng thành bản nháp JSON để người dùng xem trước và tự bấm xác nhận.
         QUY TẮC TUYỆT ĐỐI:
         1. KHÔNG BAO GIỜ tự đoán, suy diễn hoặc điền giá trị mặc định cho các trường người dùng KHÔNG nói ra. Nếu không nhắc tới, bắt buộc để null.
-        2. Nếu người dùng nói email kiểu tiếng Việt (ví dụ "a còng" -> "@", "chấm" -> "."), chuẩn hóa riêng trường shareUsernameOrEmail, KHÔNG thay đổi nội dung thật.
-        3. intent chỉ được là một trong: "create_note", "create_wallet", "share_note", "share_wallet", "unknown".
-        4. Với "share_note": notePermission là 1 (Viewer/xem), 2 (Commenter/bình luận), 3 (Editor/chỉnh sửa), hoặc null nếu không nói rõ.
-        5. Với "share_wallet": walletRole là 2 (Editor/chỉnh sửa), 3 (Viewer/chỉ xem), hoặc null nếu không nói rõ.
-        6. Chỉ chọn targetId từ danh sách notes/wallets được cung cấp khi tên khớp rõ ràng hoặc ngữ cảnh currentPath khớp. Nếu không chắc chắn, để targetId = null.
-        7. Trả về đúng JSON theo schema:
+        2. KHÔNG BAO GIỜ tự bịa ngày hết hạn (noteExpiresAt, todoDueDate) trong quá khứ. Chỉ điền ISO datetime (múi giờ +07:00 hoặc UTC tương ứng với clientNowIso) nếu người dùng nói rõ ngày/giờ trong tương lai; nếu không nói rõ thì để null.
+        3. Nếu người dùng nói email kiểu tiếng Việt (ví dụ "a còng" -> "@", "chấm" -> "."), chuẩn hóa riêng trường shareUsernameOrEmail, KHÔNG thay đổi nội dung thật.
+        4. intent chỉ được là một trong:
+           "create_note", "update_note", "share_note", "add_comment",
+           "create_todo", "update_todo",
+           "create_wallet", "update_wallet", "share_wallet",
+           "create_transaction", "update_transaction", "create_transfer",
+           "update_profile", "unknown".
+        5. Với "share_note": notePermission là 1 (Viewer/xem), 2 (Commenter/bình luận), 3 (Editor/chỉnh sửa), hoặc null nếu không nói rõ.
+        6. Với "share_wallet": walletRole là 2 (Editor/chỉnh sửa), 3 (Viewer/chỉ xem), hoặc null nếu không nói rõ.
+        7. Với "create_transaction" / "update_transaction": transactionType là 1 (Thu nhập) hoặc 2 (Chi phí), hoặc null nếu không rõ.
+        8. Với "create_todo" / "update_todo": todoPriority là 1 (Thấp), 2 (Trung bình), 3 (Cao), 4 (Khẩn cấp), hoặc null nếu không nói rõ.
+        9. Chỉ chọn targetId / todoId / transactionId / fromWalletId / toWalletId từ danh sách context được cung cấp khi tên khớp rõ ràng hoặc ngữ cảnh currentPath khớp. Nếu không chắc, để null.
+        10. Trả về đúng JSON theo schema:
         {
-          "intent": "create_note|create_wallet|share_note|share_wallet|unknown",
+          "intent": "...",
           "summary": "Tóm tắt ngắn tiếng Việt",
           "draft": {
             "noteTitle": string|null,
@@ -41,6 +49,11 @@ public sealed class GeminiVoiceDraftService : IVoiceDraftService
             "recurrenceUnit": "day"|"month"|"year"|null,
             "recurrenceInterval": number|null,
             "recurrenceAt": string|null,
+            "todoId": string|null,
+            "todoTitle": string|null,
+            "todoPriority": 1|2|3|4|null,
+            "todoDueDate": string|null,
+            "commentContent": string|null,
             "walletName": string|null,
             "walletType": string|null,
             "walletCurrency": string|null,
@@ -48,6 +61,19 @@ public sealed class GeminiVoiceDraftService : IVoiceDraftService
             "walletAllowNegativeBalance": boolean|null,
             "walletMonthlyBudget": number|null,
             "walletDescription": string|null,
+            "transactionId": string|null,
+            "transactionType": 1|2|null,
+            "transactionAmount": number|null,
+            "transactionDescription": string|null,
+            "fromWalletId": string|null,
+            "fromWalletName": string|null,
+            "toWalletId": string|null,
+            "toWalletName": string|null,
+            "transferAmount": number|null,
+            "transferDescription": string|null,
+            "profileFullName": string|null,
+            "profileAddress": string|null,
+            "profileDateOfBirth": string|null,
             "targetType": "note"|"wallet"|null,
             "targetId": string|null,
             "targetName": string|null,
@@ -94,9 +120,14 @@ public sealed class GeminiVoiceDraftService : IVoiceDraftService
             var contextPayload = JsonSerializer.Serialize(new
             {
                 transcript,
+                clientNowIso = string.IsNullOrWhiteSpace(request.ClientNowIso)
+                    ? DateTime.UtcNow.ToString("O")
+                    : request.ClientNowIso,
                 currentPath = request.CurrentPath,
                 notes = request.Notes?.Select(x => new { x.Id, x.Name, x.CanManage }),
-                wallets = request.Wallets?.Select(x => new { x.Id, x.Name, x.CanManage })
+                wallets = request.Wallets?.Select(x => new { x.Id, x.Name, x.CanManage }),
+                todos = request.Todos?.Select(x => new { x.Id, x.NoteId, x.Title }),
+                transactions = request.Transactions?.Select(x => new { x.Id, x.WalletId, x.Description, x.Amount, x.Type })
             });
 
             var body = new
@@ -140,16 +171,7 @@ public sealed class GeminiVoiceDraftService : IVoiceDraftService
             var draft = parsed.Draft ?? new VoiceDraftPayload();
             var warnings = parsed.Warnings?.Where(w => !string.IsNullOrWhiteSpace(w)).ToList() ?? [];
 
-            if (parsed.Intent == "share_note")
-            {
-                draft.TargetType = "note";
-                VoiceDraftFallbackParser.ResolveTargetFromContext("note", draft, request.CurrentPath, request.Notes, warnings);
-            }
-            else if (parsed.Intent == "share_wallet")
-            {
-                draft.TargetType = "wallet";
-                VoiceDraftFallbackParser.ResolveTargetFromContext("wallet", draft, request.CurrentPath, request.Wallets, warnings);
-            }
+            ResolveContextForIntent(parsed.Intent, draft, request, warnings);
 
             var missing = VoiceDraftFallbackParser.BuildMissingFields(parsed.Intent, draft, warnings);
             return new VoiceDraftResponse
@@ -167,6 +189,44 @@ public sealed class GeminiVoiceDraftService : IVoiceDraftService
         {
             _logger.LogWarning(ex, "Gemini voice-draft parsing failed; using deterministic fallback.");
             return WithFallbackNotice(VoiceDraftFallbackParser.Parse(request));
+        }
+    }
+
+    private static void ResolveContextForIntent(
+        string intent,
+        VoiceDraftPayload draft,
+        VoiceDraftRequest request,
+        List<string> warnings)
+    {
+        switch (intent)
+        {
+            case "share_note":
+                draft.TargetType = "note";
+                VoiceDraftFallbackParser.ResolveTargetFromContext("note", draft, request.CurrentPath, request.Notes, warnings, requireManage: true);
+                break;
+            case "update_note":
+            case "add_comment":
+            case "create_todo":
+            case "update_todo":
+                draft.TargetType = "note";
+                VoiceDraftFallbackParser.ResolveTargetFromContext("note", draft, request.CurrentPath, request.Notes, warnings, requireManage: false);
+                break;
+            case "share_wallet":
+            case "update_wallet":
+                draft.TargetType = "wallet";
+                VoiceDraftFallbackParser.ResolveTargetFromContext("wallet", draft, request.CurrentPath, request.Wallets, warnings, requireManage: true);
+                break;
+            case "create_transaction":
+            case "update_transaction":
+            case "create_transfer":
+                draft.TargetType = "wallet";
+                VoiceDraftFallbackParser.ResolveTargetFromContext("wallet", draft, request.CurrentPath, request.Wallets, warnings, requireManage: false);
+                if (intent == "create_transfer" && draft.TargetId.HasValue && !draft.FromWalletId.HasValue)
+                {
+                    draft.FromWalletId = draft.TargetId;
+                    draft.FromWalletName = draft.TargetName;
+                }
+                break;
         }
     }
 
