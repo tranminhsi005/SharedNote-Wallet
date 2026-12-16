@@ -21,6 +21,7 @@ public sealed class VoiceDraftTransactionItem
     public string Description { get; init; } = string.Empty;
     public decimal Amount { get; init; }
     public int Type { get; init; }
+    public DateTime? TransactionDate { get; init; }
 }
 
 public sealed class VoiceDraftRequest
@@ -89,13 +90,16 @@ public sealed class VoiceDraftPayload
     public string? ProfileAddress { get; set; }
     public string? ProfileDateOfBirth { get; set; }
 
-    // Shared Target / Sharing
+    // Shared Target / Sharing / Navigation & Search
     public string? TargetType { get; set; }
     public Guid? TargetId { get; set; }
     public string? TargetName { get; set; }
     public string? ShareUsernameOrEmail { get; set; }
     public int? NotePermission { get; set; }
     public int? WalletRole { get; set; }
+    public string? NavigatePath { get; set; }
+    public string? SearchQuery { get; set; }
+    public bool? FindLatest { get; set; }
 }
 
 public sealed class VoiceDraftResponse

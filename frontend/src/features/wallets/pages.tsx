@@ -299,6 +299,7 @@ export function WalletDetailPage() {
   const [transactionForm, setTransactionForm] = useState({ type: "1", amount: "", description: "" });
   const [txEditError, setTxEditError] = useState("");
   const [pendingDraft, setPendingDraft] = useState<AiDraftHandoffState | null>(null);
+  const [highlightedTxId, setHighlightedTxId] = useState<string | null>(null);
   const [txEvidence, setTxEvidence] = useState<AiDraftHandoffState | null>(null);
   const [txChecked, setTxChecked] = useState(false);
   const [transferEvidence, setTransferEvidence] = useState<AiDraftHandoffState | null>(null);
@@ -520,6 +521,25 @@ export function WalletDetailPage() {
         setTxEditChecked(false);
       }
       setPendingDraft(null);
+      return;
+    }
+    if (pendingDraft.intent === "find_transaction") {
+      if (pendingDraft.draft.findLatest) {
+        setTxKeyword("");
+        setTxType("");
+        setTxFromDate("");
+        setTxToDate("");
+      } else if (pendingDraft.draft.searchQuery) {
+        setTxKeyword(pendingDraft.draft.searchQuery);
+      }
+      const matchedTxId = pendingDraft.draft.transactionId ?? null;
+      if (matchedTxId) {
+        setHighlightedTxId(matchedTxId);
+        window.setTimeout(() => {
+          document.getElementById(`tx-${matchedTxId}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+        }, 180);
+      }
+      setPendingDraft(null);
     }
   }, [pendingDraft, wallet.data, tx.data, tx.isLoading]);
   if (wallet.isLoading)
@@ -724,7 +744,11 @@ export function WalletDetailPage() {
               }}
             >
               {tx.data.items.map((t) => (
-                <div className="list-row" key={t.id}>
+                <div
+                  id={`tx-${t.id}`}
+                  className={`list-row ${highlightedTxId === t.id ? "ai-found-highlight" : ""}`}
+                  key={t.id}
+                >
                   <span className={`dot ${t.type === 2 ? "danger" : ""}`} />
                   <div className="grow">
                     <strong>{t.description || "Giao dịch"}</strong>

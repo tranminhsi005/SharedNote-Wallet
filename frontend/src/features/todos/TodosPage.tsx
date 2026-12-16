@@ -46,7 +46,13 @@ export function TodosPage() {
 
   useEffect(() => {
     const aiDraft = (location.state as { aiDraft?: AiDraftHandoffState } | null)?.aiDraft;
-    if (!aiDraft || aiDraft.intent !== "create_todo") return;
+    if (!aiDraft) return;
+    if (aiDraft.intent === "open_todo") {
+      setCalendarSearch(aiDraft.draft.searchQuery ?? aiDraft.draft.todoTitle ?? "");
+      navigate(location.pathname + location.search, { replace: true, state: null });
+      return;
+    }
+    if (aiDraft.intent !== "create_todo") return;
     setNoteId(aiDraft.draft.targetId ?? "");
     setTitle(aiDraft.draft.todoTitle ?? "");
     setPriority(aiDraft.draft.todoPriority ? String(aiDraft.draft.todoPriority) : "");

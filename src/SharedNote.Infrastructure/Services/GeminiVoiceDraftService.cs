@@ -30,14 +30,22 @@ public sealed class GeminiVoiceDraftService : IVoiceDraftService
            "create_todo", "update_todo",
            "create_wallet", "update_wallet", "share_wallet",
            "create_transaction", "update_transaction", "create_transfer",
-           "update_profile", "unsupported", "unknown".
+           "update_profile",
+           "navigate", "open_note", "open_wallet", "open_todo", "find_transaction",
+           "unsupported", "unknown".
         5. Với "share_note": notePermission là 1 (Viewer/xem), 2 (Commenter/bình luận), 3 (Editor/chỉnh sửa), hoặc null nếu không nói rõ.
         6. Với "share_wallet": walletRole là 2 (Editor/chỉnh sửa), 3 (Viewer/chỉ xem), hoặc null nếu không nói rõ.
         7. Với "create_transaction" / "update_transaction": transactionType là 1 (Thu nhập) hoặc 2 (Chi phí), hoặc null nếu không rõ.
         8. Với "create_todo" / "update_todo": todoPriority là 1 (Thấp), 2 (Trung bình), 3 (Cao), 4 (Khẩn cấp), hoặc null nếu không nói rõ.
         9. Chỉ chọn targetId / todoId / transactionId / fromWalletId / toWalletId từ danh sách context được cung cấp khi tên khớp rõ ràng hoặc ngữ cảnh currentPath khớp. Nếu không chắc, để null.
         10. Nếu người dùng yêu cầu XÓA, GỠ BỎ, THU HỒI quyền hoặc DỌN THÙNG RÁC (ghi chú, ví, công việc, giao dịch, bình luận, thành viên...), BẮT BUỘC trả về "intent": "unsupported", "summary": "Tôi không thể thực hiện công việc này.", "warnings": [] và toàn bộ trường trong draft là null.
-        11. Trả về đúng JSON theo schema:
+        11. Với điều hướng/mở/tìm kiếm:
+            - "navigate": mở trang tổng quan ("/dashboard", "/notes", "/notes/trash", "/todos", "/wallets", "/notifications", "/profile", hoặc "/wallets/{targetId}/settings"), điền navigatePath. Ví dụ: "mở trang ví" -> navigatePath="/wallets".
+            - "open_wallet": mở một ví cụ thể (ví dụ "Mở ví 7 tháng 12" khớp tên "Ví 7/12" -> đặt targetType="wallet", targetName, targetId nếu khớp trong danh sách wallets).
+            - "open_note": mở một ghi chú cụ thể (ví dụ "mở ghi chú kiểm tra" -> đặt targetType="note", targetName, targetId nếu khớp, hoặc searchQuery).
+            - "open_todo": mở/tìm một công việc (ví dụ "mở todo abc" -> đặt todoTitle="abc", searchQuery="abc", và todoId + targetId nếu khớp danh sách todos).
+            - "find_transaction": tìm/xem giao dịch (ví dụ "tìm giao dịch gần đây nhất" -> đặt findLatest=true, transactionId + targetId của giao dịch có transactionDate mới nhất trong danh sách transactions).
+        12. Trả về đúng JSON theo schema:
         {
           "intent": "...",
           "summary": "Tóm tắt ngắn tiếng Việt",
@@ -80,7 +88,10 @@ public sealed class GeminiVoiceDraftService : IVoiceDraftService
             "targetName": string|null,
             "shareUsernameOrEmail": string|null,
             "notePermission": 1|2|3|null,
-            "walletRole": 2|3|null
+            "walletRole": 2|3|null,
+            "navigatePath": string|null,
+            "searchQuery": string|null,
+            "findLatest": boolean|null
           },
           "warnings": [string]
         }
@@ -142,7 +153,7 @@ public sealed class GeminiVoiceDraftService : IVoiceDraftService
                 notes = request.Notes?.Select(x => new { x.Id, x.Name, x.CanManage }),
                 wallets = request.Wallets?.Select(x => new { x.Id, x.Name, x.CanManage }),
                 todos = request.Todos?.Select(x => new { x.Id, x.NoteId, x.Title }),
-                transactions = request.Transactions?.Select(x => new { x.Id, x.WalletId, x.Description, x.Amount, x.Type })
+                transactions = request.Transactions?.Select(x => new { x.Id, x.WalletId, x.Description, x.Amount, x.Type, x.TransactionDate })
             });
 
             var body = new
@@ -255,6 +266,26 @@ public sealed class GeminiVoiceDraftService : IVoiceDraftService
                     draft.FromWalletId = draft.TargetId;
                     draft.FromWalletName = draft.TargetName;
                 }
+                break;
+            case "open_note":
+                draft.TargetType = "note";
+                VoiceDraftFallbackParser.ResolveTargetFromContext("note", draft, null, request.Notes, warnings, requireManage: false, preferBestMatch: true);
+                break;
+            case "open_wallet":
+                draft.TargetType = "wallet";
+                VoiceDraftFallbackParser.ResolveTargetFromContext("wallet", draft, null, request.Wallets, warnings, requireManage: false, preferBestMatch: true);
+                break;
+            case "open_todo":
+                draft.TargetType = "note";
+                VoiceDraftFallbackParser.ResolveTodoFromContext(draft, request.Todos, request.Notes, warnings);
+                break;
+            case "find_transaction":
+                draft.TargetType = "wallet";
+                VoiceDraftFallbackParser.ResolveTransactionFromContext(draft, request, warnings);
+                break;
+            case "navigate":
+                if (string.IsNullOrWhiteSpace(draft.NavigatePath) && draft.TargetId.HasValue)
+                    draft.NavigatePath = draft.TargetType == "wallet" ? $"/wallets/{draft.TargetId.Value}" : $"/notes/{draft.TargetId.Value}";
                 break;
         }
     }

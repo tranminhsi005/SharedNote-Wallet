@@ -12,6 +12,11 @@ export type VoiceDraftIntent =
   | "update_transaction"
   | "create_transfer"
   | "update_profile"
+  | "navigate"
+  | "open_note"
+  | "open_wallet"
+  | "open_todo"
+  | "find_transaction"
   | "unsupported"
   | "unknown";
 
@@ -33,6 +38,7 @@ export type VoiceDraftTransactionItem = {
   description: string;
   amount: number;
   type: number;
+  transactionDate?: string | null;
 };
 
 export type VoiceDraftMissingField = {
@@ -89,6 +95,9 @@ export type VoiceDraftPayload = {
   shareUsernameOrEmail?: string | null;
   notePermission?: number | null;
   walletRole?: number | null;
+  navigatePath?: string | null;
+  searchQuery?: string | null;
+  findLatest?: boolean | null;
 };
 
 export type VoiceDraftResponse = {

@@ -1577,74 +1577,45 @@ button:disabled {
   }
 }
 
-/* ── AI Voice Assistant Neon Orb, Evidence Bubble & Minimalist Checkbar ── */
-.ai-neon-orb {
+/* ── AI Voice Assistant Liquid Orb, Evidence Panel & Minimalist Checkbar ── */
+.ai-liquid-orb {
   position: fixed;
-  right: 24px;
-  bottom: 24px;
+  right: 20px;
+  bottom: 18px;
   z-index: 2100;
-  width: 56px;
-  height: 56px;
-  border-radius: 999px;
-  border: 1.5px solid #c6ff3dcc;
-  background: #0a0a0a;
-  color: #c6ff3d;
-  display: grid;
-  place-items: center;
+  width: 86px;
+  aspect-ratio: 1;
+  border: 0;
+  background: none;
   padding: 0;
+  border-radius: 50%;
   cursor: pointer;
-  box-shadow:
-    0 0 18px #c6ff3d4d,
-    0 12px 28px #000000c0;
-  transition: transform 0.25s var(--ease), box-shadow 0.25s var(--ease), border-color 0.25s ease, color 0.25s ease;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 0.2s, width 0.28s var(--ease);
 }
 
-.ai-neon-orb:hover {
-  transform: translateY(-3px) scale(1.06);
-  border-color: #c6ff3d;
-  box-shadow:
-    0 0 28px #c6ff3d80,
-    0 16px 34px #000000d9;
+.ai-liquid-orb.is-active {
+  width: 106px;
 }
 
-.ai-neon-orb.is-listening {
-  border-color: #f87171;
-  color: #f87171;
-  box-shadow:
-    0 0 26px #f8717180,
-    0 14px 30px #000000d9;
+.ai-liquid-orb:active {
+  transform: scale(0.95);
 }
 
-.ai-neon-orb-ring {
-  position: absolute;
-  inset: -6px;
-  border-radius: 999px;
-  border: 1.5px solid #c6ff3d88;
-  animation: ai-orb-pulse 2.4s ease-in-out infinite;
-  pointer-events: none;
+.ai-liquid-orb:focus-visible {
+  outline: 2px solid #f1ffd6;
+  outline-offset: 3px;
 }
 
-.ai-neon-orb.is-listening .ai-neon-orb-ring {
-  inset: -8px;
-  border-color: #f87171cc;
-  animation: ai-orb-pulse-red 1.1s ease-in-out infinite;
+.ai-liquid-orb canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  border-radius: 50%;
 }
 
-.ai-neon-orb-core {
-  position: relative;
-  z-index: 1;
-  display: grid;
-  place-items: center;
-}
-
-@keyframes ai-orb-pulse {
-  0%, 100% { transform: scale(1); opacity: 0.45; }
-  50% { transform: scale(1.08); opacity: 0.95; }
-}
-
-@keyframes ai-orb-pulse-red {
-  0%, 100% { transform: scale(1); opacity: 0.65; }
-  50% { transform: scale(1.12); opacity: 1; }
+.ai-liquid-orb.nogl canvas {
+  background: radial-gradient(circle at 35% 30%, #eaff5a, #8ccc00 30%, #000 70%, transparent 72%);
 }
 
 @keyframes ai-spin-anim {
@@ -1658,16 +1629,28 @@ button:disabled {
 .ai-orb-bubble {
   position: fixed;
   right: 24px;
-  bottom: 92px;
+  bottom: 124px;
   z-index: 2100;
-  width: min(350px, calc(100vw - 32px));
-  background: #0a0a0a;
-  border: 1px solid #c6ff3d55;
-  border-radius: 14px;
-  box-shadow:
-    0 0 26px #c6ff3d1c,
-    0 18px 42px #000000e6;
+  width: min(390px, calc(100vw - 32px));
+  background: #0b1002;
+  border: 1px solid #2c3d08;
+  border-radius: 24px;
+  box-shadow: 0 0 60px #baf50c1a, 0 18px 42px #000000e6;
+  font-family: "Be Vietnam Pro", var(--font, system-ui), sans-serif;
+  color: #f1ffd6;
   overflow: hidden;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateY(20px) scale(0.97);
+  transition: 0.4s;
+}
+
+.ai-orb-bubble.show {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: none;
 }
 
 .ai-orb-bubble-head {
@@ -1675,36 +1658,36 @@ button:disabled {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  padding: 9px 12px;
-  background: #111111;
-  border-bottom: 1px solid #222226;
+  padding: 11px 16px;
+  background: #0f1604;
+  border-bottom: 1px solid #2c3d08;
 }
 
 .ai-orb-bubble-title {
   display: inline-flex;
   align-items: center;
   gap: 7px;
-  font-size: 12px;
-  font-weight: 700;
-  color: #e4e4e7;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: #8d9c70;
 }
 
 .ai-orb-dot {
   width: 8px;
   height: 8px;
   border-radius: 999px;
-  background: #c6ff3d;
-  box-shadow: 0 0 8px #c6ff3d;
+  background: #baf50c;
+  box-shadow: 0 0 8px #baf50c;
 }
 
 .ai-orb-dot.is-live {
-  background: #f87171;
-  box-shadow: 0 0 10px #f87171;
+  background: #baf50c;
+  box-shadow: 0 0 12px #eaff5a;
 }
 
 .ai-orb-dot.is-busy {
-  background: #c6ff3d;
-  opacity: 0.8;
+  background: #baf50c;
+  opacity: 0.75;
 }
 
 .ai-orb-bubble-tools {
@@ -1716,10 +1699,10 @@ button:disabled {
 .ai-mini-btn {
   width: 26px;
   height: 26px;
-  border-radius: 7px;
+  border-radius: 99px;
   border: 1px solid transparent;
   background: transparent;
-  color: #a1a1aa;
+  color: #8d9c70;
   display: grid;
   place-items: center;
   cursor: pointer;
@@ -1728,27 +1711,27 @@ button:disabled {
 
 .ai-mini-btn:hover,
 .ai-mini-btn.is-active {
-  color: #c6ff3d;
-  background: #161a10;
-  border-color: #c6ff3d44;
+  color: #f1ffd6;
+  background: #172106;
+  border-color: #2c3d08;
 }
 
 .ai-orb-bubble-body {
-  padding: 11px 12px;
+  padding: 14px 16px 16px;
   display: grid;
-  gap: 9px;
+  gap: 11px;
 }
 
 .ai-evidence-quote {
   margin: 0;
-  padding: 7px 10px;
-  border-left: 3px solid #c6ff3d;
-  border-radius: 0 7px 7px 0;
-  background: #040404;
-  color: #ffffff;
-  font-size: 13px;
-  line-height: 1.45;
-  max-height: 92px;
+  padding: 2px 0;
+  background: transparent;
+  border: 0;
+  color: #f1ffd6;
+  font-size: 1rem;
+  font-weight: 300;
+  line-height: 1.55;
+  max-height: 128px;
   overflow-y: auto;
   white-space: pre-wrap;
 }
@@ -1761,66 +1744,65 @@ button:disabled {
 }
 
 .ai-evidence-summary {
-  font-size: 12px;
-  color: #c6ff3d;
-  font-weight: 600;
+  font-size: 12.5px;
+  color: #baf50c;
+  font-weight: 500;
 }
 
 .ai-source-pill {
   flex: none;
-  padding: 2px 7px;
-  border-radius: 999px;
-  border: 1px solid #2a2a30;
-  background: #111;
-  color: #a1a1aa;
-  font-size: 10.5px;
-  font-weight: 700;
+  padding: 2px 8px;
+  border-radius: 99px;
+  border: 1px solid #2c3d08;
+  background: #0b1002;
+  color: #8d9c70;
+  font-size: 11px;
+  font-weight: 500;
 }
 
 .ai-analyzing-row {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 12.5px;
-  color: #c6ff3d;
+  font-size: 13px;
+  color: #8d9c70;
 }
 
 .ai-bubble-actions {
   display: flex;
   justify-content: flex-end;
-  gap: 8px;
+  gap: 10px;
 }
 
 .ai-bubble-primary {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  padding: 6px 12px;
-  border-radius: 8px;
-  border: 1px solid #c6ff3d;
-  background: #c6ff3d;
-  color: #000000;
-  font-size: 12px;
-  font-weight: 700;
+  gap: 6px;
+  font: 500 0.9rem "Be Vietnam Pro", system-ui, sans-serif;
+  border-radius: 99px;
+  padding: 8px 20px;
   cursor: pointer;
+  border: 1px solid #baf50c;
+  background: #baf50c;
+  color: #000000;
 }
 
 .ai-bubble-primary:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
+  opacity: 0.35;
+  cursor: default;
 }
 
 .ai-bubble-ghost {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  padding: 6px 10px;
-  border-radius: 8px;
-  border: 1px solid #2b2b31;
-  background: #111111;
-  color: #d4d4d8;
-  font-size: 12px;
+  gap: 6px;
+  font: 500 0.9rem "Be Vietnam Pro", system-ui, sans-serif;
+  border-radius: 99px;
+  padding: 8px 18px;
   cursor: pointer;
+  border: 1px solid #2c3d08;
+  background: none;
+  color: #f1ffd6;
 }
 
 .ai-bubble-error,
@@ -2096,22 +2078,31 @@ button:disabled {
   box-shadow: 0 0 0 2px #f8717126;
 }
 
+.ai-found-highlight {
+  border: 1px solid #baf50c !important;
+  background: #121a04 !important;
+  box-shadow: 0 0 18px #baf50c24;
+  border-radius: 12px;
+}
+
 @media (max-width: 768px) {
-  .ai-neon-orb {
-    right: 16px;
-    bottom: 92px;
-    width: 52px;
-    height: 52px;
+  .ai-liquid-orb {
+    right: 12px;
+    bottom: 84px;
+    width: 76px;
+  }
+
+  .ai-liquid-orb.is-active {
+    width: 92px;
   }
 
   .ai-orb-bubble {
     right: 16px;
-    bottom: 156px;
+    bottom: 180px;
   }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .ai-neon-orb-ring,
   .ai-spin {
     animation: none;
   }

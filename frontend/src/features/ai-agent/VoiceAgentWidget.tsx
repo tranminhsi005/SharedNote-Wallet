@@ -6,12 +6,11 @@ import {
   Info,
   Keyboard,
   Loader2,
-  Mic,
-  MicOff,
   Send,
   Trash2,
   X,
 } from "lucide-react";
+import { LiquidVoiceOrb, type LiquidOrbState } from "./LiquidVoiceOrb";
 import { api } from "../../lib/apiClient";
 import { extractApiError } from "../../lib/format";
 import type { ApiResponse, Note, Transaction, Wallet } from "../../lib/types";
@@ -46,6 +45,8 @@ const WALLET_TARGET_REQUIRED_INTENTS: VoiceDraftIntent[] = [
   "create_transaction",
   "update_transaction",
   "create_transfer",
+  "open_wallet",
+  "find_transaction",
 ];
 
 function unwrapArray<T>(payload: unknown): T[] {
@@ -64,20 +65,28 @@ function unwrapArray<T>(payload: unknown): T[] {
 
 function getTargetRoute(
   intent: Exclude<VoiceDraftIntent, "unknown" | "unsupported">,
+  draft: VoiceDraftResponse["draft"],
   targetId?: string | null,
 ): string | null {
   switch (intent) {
+    case "navigate":
+      return draft.navigatePath || "/dashboard";
     case "create_note":
       return "/notes";
+    case "open_note":
+      return targetId ? `/notes/${targetId}` : "/notes";
     case "update_note":
     case "share_note":
     case "add_comment":
     case "update_todo":
       return targetId ? `/notes/${targetId}` : null;
     case "create_todo":
+    case "open_todo":
       return targetId ? `/notes/${targetId}` : "/todos";
     case "create_wallet":
       return "/wallets";
+    case "open_wallet":
+    case "find_transaction":
     case "update_wallet":
     case "create_transaction":
     case "update_transaction":
@@ -177,6 +186,7 @@ export function VoiceAgentWidget({ currentUserKey }: Props) {
             description: tx.description || "",
             amount: tx.amount,
             type: tx.type,
+            transactionDate: tx.transactionDate,
           }))
         : [];
 
@@ -197,7 +207,7 @@ export function VoiceAgentWidget({ currentUserKey }: Props) {
           : response.draft.targetId) ||
         undefined;
 
-      const route = getTargetRoute(response.intent, resolvedTargetId);
+      const route = getTargetRoute(response.intent, response.draft, resolvedTargetId);
       if (!route) return;
 
       const handoff: AiDraftHandoffState = {
@@ -304,7 +314,7 @@ export function VoiceAgentWidget({ currentUserKey }: Props) {
         setMode("evidence");
 
         if (result.intent !== "unknown" && result.intent !== "unsupported") {
-          const route = getTargetRoute(result.intent, fallbackTargetId);
+          const route = getTargetRoute(result.intent, result.draft, fallbackTargetId);
           if (route) {
             dispatchDraftToForm(result, fallbackTargetId ?? undefined);
           } else {
@@ -394,11 +404,19 @@ export function VoiceAgentWidget({ currentUserKey }: Props) {
   };
 
   const showBubble = mode !== "closed";
+  const orbState: LiquidOrbState = voice.listening
+    ? "listen"
+    : mode === "analyzing"
+      ? "think"
+      : "idle";
 
   return (
     <>
-      {showBubble && (
-        <aside className="ai-orb-bubble" aria-label="Bằng chứng và điều khiển giọng nói AI">
+      <aside
+        className={`ai-orb-bubble ${showBubble ? "show" : ""}`}
+        aria-label="Nội dung đã nói"
+        aria-hidden={!showBubble}
+      >
           <div className="ai-orb-bubble-head">
             <div className="ai-orb-bubble-title">
               <span
@@ -479,7 +497,6 @@ export function VoiceAgentWidget({ currentUserKey }: Props) {
                   onClick={() => voice.stop()}
                   disabled={!voice.listening}
                 >
-                  <MicOff size={13} />
                   Phân tích
                 </button>
               </div>
@@ -621,31 +638,18 @@ export function VoiceAgentWidget({ currentUserKey }: Props) {
               )}
             </div>
           )}
-        </aside>
-      )}
+      </aside>
 
-      <button
-        type="button"
-        className={`ai-neon-orb ${voice.listening ? "is-listening" : ""}`}
+      <LiquidVoiceOrb
+        state={orbState}
         onClick={handleOrbClick}
-        aria-label={voice.listening ? "Dừng ghi âm và phân tích" : "Bấm để nói lệnh AI"}
+        ariaLabel={voice.listening ? "Dừng ghi âm và phân tích" : "Bấm để nói chuyện với AI"}
         title={
           voice.listening
-            ? "Đang ghi âm — bấm lại nút tròn để bắt đầu phân tích"
-            : "Bấm để nói lệnh AI"
+            ? "Đang ghi âm — chạm lần nữa để phân tích"
+            : "Chạm vào quả cầu để nói"
         }
-      >
-        <span className="ai-neon-orb-ring" aria-hidden="true" />
-        <span className="ai-neon-orb-core" aria-hidden="true">
-          {mode === "analyzing" ? (
-            <Loader2 size={22} className="ai-spin" />
-          ) : voice.listening ? (
-            <MicOff size={22} />
-          ) : (
-            <Mic size={22} />
-          )}
-        </span>
-      </button>
+      />
     </>
   );
 }

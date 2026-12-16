@@ -247,4 +247,123 @@ public sealed class VoiceDraftFallbackParserTests
         Assert.Equal("create_note", res.Intent);
         Assert.Equal("nhớ xóa file tạm", res.Draft.NoteTitle);
     }
+
+    [Fact]
+    public void Parse_OpenWalletWithSpokenVietnameseDate_MatchesSlashDateWallet()
+    {
+        var walletId = Guid.NewGuid();
+        var otherWalletId = Guid.NewGuid();
+        var req = new VoiceDraftRequest
+        {
+            Transcript = "Mở ví 7 tháng 12",
+            Wallets =
+            [
+                new VoiceDraftTargetItem { Id = otherWalletId, Name = "Ví chi tiêu", CanManage = true },
+                new VoiceDraftTargetItem { Id = walletId, Name = "Ví 7/12", CanManage = true }
+            ]
+        };
+
+        var res = VoiceDraftFallbackParser.Parse(req);
+
+        Assert.Equal("open_wallet", res.Intent);
+        Assert.Equal(walletId, res.Draft.TargetId);
+        Assert.Equal("Ví 7/12", res.Draft.TargetName);
+    }
+
+    [Fact]
+    public void Parse_FindLatestTransaction_PicksNewestTransactionAcrossWallets()
+    {
+        var olderWalletId = Guid.NewGuid();
+        var newerWalletId = Guid.NewGuid();
+        var olderTxId = Guid.NewGuid();
+        var newerTxId = Guid.NewGuid();
+        var req = new VoiceDraftRequest
+        {
+            Transcript = "tìm giao dịch gần đây nhất",
+            Wallets =
+            [
+                new VoiceDraftTargetItem { Id = olderWalletId, Name = "Ví cũ", CanManage = true },
+                new VoiceDraftTargetItem { Id = newerWalletId, Name = "Ví chính", CanManage = true }
+            ],
+            Transactions =
+            [
+                new VoiceDraftTransactionItem
+                {
+                    Id = olderTxId,
+                    WalletId = olderWalletId,
+                    Description = "Ăn sáng",
+                    Amount = 40_000m,
+                    Type = 2,
+                    TransactionDate = DateTime.UtcNow.AddDays(-3)
+                },
+                new VoiceDraftTransactionItem
+                {
+                    Id = newerTxId,
+                    WalletId = newerWalletId,
+                    Description = "Đổ xăng",
+                    Amount = 100_000m,
+                    Type = 2,
+                    TransactionDate = DateTime.UtcNow.AddHours(-1)
+                }
+            ]
+        };
+
+        var res = VoiceDraftFallbackParser.Parse(req);
+
+        Assert.Equal("find_transaction", res.Intent);
+        Assert.True(res.Draft.FindLatest);
+        Assert.Equal(newerTxId, res.Draft.TransactionId);
+        Assert.Equal(newerWalletId, res.Draft.TargetId);
+        Assert.Equal("Ví chính", res.Draft.TargetName);
+    }
+
+    [Theory]
+    [InlineData("mở trang ví", "/wallets")]
+    [InlineData("mở trang ghi chú", "/notes")]
+    [InlineData("mở trang công việc", "/todos")]
+    [InlineData("mở thùng rác", "/notes/trash")]
+    [InlineData("mở hồ sơ", "/profile")]
+    [InlineData("mở trang chủ", "/dashboard")]
+    public void Parse_NavigateCommands_ReturnsExpectedRoute(string transcript, string expectedPath)
+    {
+        var res = VoiceDraftFallbackParser.Parse(new VoiceDraftRequest { Transcript = transcript });
+
+        Assert.Equal("navigate", res.Intent);
+        Assert.Equal(expectedPath, res.Draft.NavigatePath);
+    }
+
+    [Fact]
+    public void Parse_OpenNoteByName_ResolvesNoteId()
+    {
+        var noteId = Guid.NewGuid();
+        var req = new VoiceDraftRequest
+        {
+            Transcript = "mở ghi chú kiểm tra",
+            Notes = [new VoiceDraftTargetItem { Id = noteId, Name = "Kiểm tra cuối kỳ", CanManage = true }]
+        };
+
+        var res = VoiceDraftFallbackParser.Parse(req);
+
+        Assert.Equal("open_note", res.Intent);
+        Assert.Equal(noteId, res.Draft.TargetId);
+    }
+
+    [Fact]
+    public void Parse_OpenTodoByTitle_ResolvesTodoAndParentNote()
+    {
+        var noteId = Guid.NewGuid();
+        var todoId = Guid.NewGuid();
+        var req = new VoiceDraftRequest
+        {
+            Transcript = "mở todo abc",
+            Notes = [new VoiceDraftTargetItem { Id = noteId, Name = "Công việc học tập", CanManage = true }],
+            Todos = [new VoiceDraftTodoItem { Id = todoId, NoteId = noteId, Title = "abc cần nộp" }]
+        };
+
+        var res = VoiceDraftFallbackParser.Parse(req);
+
+        Assert.Equal("open_todo", res.Intent);
+        Assert.Equal(todoId, res.Draft.TodoId);
+        Assert.Equal(noteId, res.Draft.TargetId);
+    }
 }
