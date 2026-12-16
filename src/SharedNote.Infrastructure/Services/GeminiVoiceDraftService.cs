@@ -41,9 +41,11 @@ public sealed class GeminiVoiceDraftService : IVoiceDraftService
         10. Nếu người dùng yêu cầu XÓA, GỠ BỎ, THU HỒI quyền hoặc DỌN THÙNG RÁC (ghi chú, ví, công việc, giao dịch, bình luận, thành viên...), BẮT BUỘC trả về "intent": "unsupported", "summary": "Tôi không thể thực hiện công việc này.", "warnings": [] và toàn bộ trường trong draft là null.
         11. Với điều hướng/mở/tìm kiếm/khôi phục/cập nhật kết hợp:
             - Lệnh kép hồ sơ (ví dụ "Mở trang hồ sơ và cập nhật địa chỉ thành Tây Ninh", hoặc đọc thêm tên/ngày sinh): PHẢI chọn "update_profile" (KHÔNG chọn "navigate") và điền profileAddress, profileFullName, profileDateOfBirth (YYYY-MM-DD).
+            - Lệnh kép tạo công việc (ví dụ "tạo công việc cho Ghi chú đi học là soạn tập" hoặc "mở ghi chú đi học và tạo công việc soạn tập"): PHẢI chọn "create_todo" (KHÔNG chọn "open_note"), điền targetType="note", targetId của ghi chú "Đi học", todoTitle="soạn tập".
+            - Lệnh kép giao dịch (ví dụ "mở ví 7 tháng 12 và tạo giao dịch chi ăn bánh mochi dẻo 39.000", kể cả khi nhận diện giọng nói nhầm "mợ với 7 tháng 12"): PHẢI chọn "create_transaction" (KHÔNG chọn "open_wallet"), điền targetType="wallet", targetId của ví "Ví 7/12", transactionType=2, transactionAmount=39000, transactionDescription="ăn bánh mochi dẻo".
             - "navigate": chỉ dùng khi mở thuần một trang ("/dashboard", "/notes", "/notes/trash", "/todos", "/wallets", "/notifications", "/profile", hoặc "/wallets/{targetId}/settings"), điền navigatePath. Ví dụ: "mở trang ví" -> navigatePath="/wallets".
-            - "open_wallet": mở một ví cụ thể (ví dụ "Mở ví 7 tháng 12" khớp tên "Ví 7/12" -> đặt targetType="wallet", targetName, targetId nếu khớp trong wallets, ngược lại null).
-            - "open_note": mở một ghi chú cụ thể (targetType="note", targetName, targetId nếu khớp trong notes, ngược lại null).
+            - "open_wallet": chỉ dùng khi mở thuần một ví cụ thể (ví dụ "Mở ví 7 tháng 12").
+            - "open_note": chỉ dùng khi mở thuần một ghi chú cụ thể.
             - "open_todo": mở/tìm một công việc (todoTitle, searchQuery, và todoId + targetId nếu khớp trong todos, ngược lại null).
             - "find_transaction": tìm/xem giao dịch ("tìm giao dịch gần đây nhất" -> findLatest=true, transactionId + targetId của giao dịch mới nhất trong transactions).
             - "restore_note": khôi phục ghi chú từ thùng rác (ví dụ "Mở thùng rác và khôi phục ghi chú sinh nhật năm" -> tìm trong danh sách trashNotes; đặt targetType="note", targetName, targetId nếu khớp trong trashNotes, navigatePath="/notes/trash").
@@ -221,9 +223,26 @@ public sealed class GeminiVoiceDraftService : IVoiceDraftService
                 intent = "update_profile";
             }
 
+            if (intent is "open_wallet" or "open_note" or "navigate")
+            {
+                var fallbackIntent = VoiceDraftFallbackParser.DetectIntent(transcript, request.CurrentPath);
+                if (fallbackIntent is "create_transaction" or "create_todo" or "create_transfer" or "share_note" or "share_wallet")
+                {
+                    intent = fallbackIntent;
+                }
+            }
+
             if (string.Equals(intent, "update_profile", StringComparison.OrdinalIgnoreCase))
             {
                 VoiceDraftFallbackParser.ExtractUpdateProfile(transcript, draft);
+            }
+            else if (string.Equals(intent, "create_todo", StringComparison.OrdinalIgnoreCase))
+            {
+                VoiceDraftFallbackParser.ExtractCreateTodo(transcript, draft, request, warnings);
+            }
+            else if (string.Equals(intent, "create_transaction", StringComparison.OrdinalIgnoreCase))
+            {
+                VoiceDraftFallbackParser.ExtractCreateTransaction(transcript, draft, request, warnings);
             }
 
             ResolveContextForIntent(intent, draft, request, warnings);

@@ -452,7 +452,7 @@ export function WalletDetailPage() {
 
   useEffect(() => {
     if (!pendingDraft) return;
-    if (pendingDraft.intent === "create_transaction") {
+    if (pendingDraft.intent === "create_transaction" && wallet.data) {
       if (pendingDraft.draft.transactionType) setType(String(pendingDraft.draft.transactionType));
       setAmount(
         pendingDraft.draft.transactionAmount !== null && pendingDraft.draft.transactionAmount !== undefined
@@ -466,7 +466,7 @@ export function WalletDetailPage() {
       window.setTimeout(() => document.getElementById("wallet-tx-card")?.scrollIntoView({ behavior: "smooth", block: "center" }), 140);
       return;
     }
-    if (pendingDraft.intent === "create_transfer") {
+    if (pendingDraft.intent === "create_transfer" && wallet.data) {
       setToWalletId(pendingDraft.draft.toWalletId ?? "");
       setTransferAmount(
         pendingDraft.draft.transferAmount !== null && pendingDraft.draft.transferAmount !== undefined

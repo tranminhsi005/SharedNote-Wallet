@@ -466,4 +466,78 @@ public sealed class VoiceDraftFallbackParserTests
         Assert.Null(res.Draft.NavigatePath);
         Assert.Equal("Không tìm thấy ghi chú \"sinh nhật năm\" trong thùng rác.", res.Summary);
     }
+
+    [Fact]
+    public void Parse_CreateTodoForNamedNoteWithLaConnector_ExtractsTitleAndTargetNote()
+    {
+        var noteId = Guid.NewGuid();
+        var req = new VoiceDraftRequest
+        {
+            Transcript = "tạo công việc cho Ghi chú đi học là soạn tập",
+            Notes = [new VoiceDraftTargetItem { Id = noteId, Name = "Đi học", CanManage = true }]
+        };
+
+        var res = VoiceDraftFallbackParser.Parse(req);
+
+        Assert.Equal("create_todo", res.Intent);
+        Assert.Equal(noteId, res.Draft.TargetId);
+        Assert.Equal("soạn tập", res.Draft.TodoTitle);
+    }
+
+    [Fact]
+    public void Parse_CompoundOpenNoteAndCreateTodo_ExtractsTitleAndTargetNote()
+    {
+        var noteId = Guid.NewGuid();
+        var req = new VoiceDraftRequest
+        {
+            Transcript = "mở ghi chú đi học và tạo công việc soạn tập",
+            Notes = [new VoiceDraftTargetItem { Id = noteId, Name = "Đi học", CanManage = true }]
+        };
+
+        var res = VoiceDraftFallbackParser.Parse(req);
+
+        Assert.Equal("create_todo", res.Intent);
+        Assert.Equal(noteId, res.Draft.TargetId);
+        Assert.Equal("soạn tập", res.Draft.TodoTitle);
+    }
+
+    [Theory]
+    [InlineData("mở ví 7 tháng 12 và tạo giao dịch chi ăn bánh mochi dẻo 39.000")]
+    [InlineData("mợ với 7 tháng 12 và tạo giao dịch chi ăn bánh mochi dẻo 39.000")]
+    public void Parse_CompoundWalletAndCreateExpenseWithDescriptionBeforeAmount_ExtractsAllFields(string transcript)
+    {
+        var walletId = Guid.NewGuid();
+        var req = new VoiceDraftRequest
+        {
+            Transcript = transcript,
+            Wallets = [new VoiceDraftTargetItem { Id = walletId, Name = "Ví 7/12", CanManage = true }]
+        };
+
+        var res = VoiceDraftFallbackParser.Parse(req);
+
+        Assert.Equal("create_transaction", res.Intent);
+        Assert.Equal(walletId, res.Draft.TargetId);
+        Assert.Equal(2, res.Draft.TransactionType);
+        Assert.Equal(39_000m, res.Draft.TransactionAmount);
+        Assert.Equal("ăn bánh mochi dẻo", res.Draft.TransactionDescription);
+    }
+
+    [Fact]
+    public void Parse_CreateIncomeBeforeAmountIntoNamedWallet_ExtractsAllFields()
+    {
+        var walletId = Guid.NewGuid();
+        var req = new VoiceDraftRequest
+        {
+            Transcript = "tạo giao dịch thu tiền thưởng 2 triệu vào ví chính",
+            Wallets = [new VoiceDraftTargetItem { Id = walletId, Name = "Ví chính", CanManage = true }]
+        };
+
+        var res = VoiceDraftFallbackParser.Parse(req);
+
+        Assert.Equal("create_transaction", res.Intent);
+        Assert.Equal(walletId, res.Draft.TargetId);
+        Assert.Equal(1, res.Draft.TransactionType);
+        Assert.Equal(2_000_000m, res.Draft.TransactionAmount);
+        Assert.Equal("tiền thưởng", res.Draft.TransactionDescription);
+    }
 }
