@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useLocation, useNavigate } from "react-router-dom";
 import { api } from "../../lib/apiClient";
@@ -21,6 +21,7 @@ export function ProfilePage() {
   const [pendingDraft, setPendingDraft] = useState<AiDraftHandoffState | null>(null);
   const [aiEvidence, setAiEvidence] = useState<AiDraftHandoffState | null>(null);
   const [aiChecked, setAiChecked] = useState(false);
+  const lastSyncedUserRef = useRef<User | null>(null);
   const q = useQuery({
     queryKey: ["me"],
     queryFn: async () => {
@@ -44,32 +45,39 @@ export function ProfilePage() {
   }, [location.pathname, location.search, location.state, navigate]);
 
   useEffect(() => {
-    if (!q.data) return;
+    if (!q.data || lastSyncedUserRef.current === q.data) return;
+    lastSyncedUserRef.current = q.data;
+    setForm({
+      fullName: q.data.fullName || "",
+      address: q.data.address || "",
+      dateOfBirth: q.data.dateOfBirth ? q.data.dateOfBirth.slice(0, 10) : "",
+      avatarUrl: q.data.avatarUrl || "",
+    });
+  }, [q.data]);
+
+  useEffect(() => {
+    if (!q.data || !pendingDraft || pendingDraft.intent !== "update_profile") return;
     const base = {
       fullName: q.data.fullName || "",
       address: q.data.address || "",
       dateOfBirth: q.data.dateOfBirth ? q.data.dateOfBirth.slice(0, 10) : "",
       avatarUrl: q.data.avatarUrl || "",
     };
-    if (pendingDraft && pendingDraft.intent === "update_profile") {
-      setForm({
-        ...base,
-        fullName: pendingDraft.draft.profileFullName?.trim()
-          ? pendingDraft.draft.profileFullName
-          : base.fullName,
-        address: pendingDraft.draft.profileAddress?.trim()
-          ? pendingDraft.draft.profileAddress
-          : base.address,
-        dateOfBirth: pendingDraft.draft.profileDateOfBirth?.trim()
-          ? pendingDraft.draft.profileDateOfBirth.slice(0, 10)
-          : base.dateOfBirth,
-      });
-      setAiEvidence(pendingDraft);
-      setAiChecked(false);
-      setPendingDraft(null);
-    } else {
-      setForm(base);
-    }
+    setForm({
+      ...base,
+      fullName: pendingDraft.draft.profileFullName?.trim()
+        ? pendingDraft.draft.profileFullName
+        : base.fullName,
+      address: pendingDraft.draft.profileAddress?.trim()
+        ? pendingDraft.draft.profileAddress
+        : base.address,
+      dateOfBirth: pendingDraft.draft.profileDateOfBirth?.trim()
+        ? pendingDraft.draft.profileDateOfBirth.slice(0, 10)
+        : base.dateOfBirth,
+    });
+    setAiEvidence(pendingDraft);
+    setAiChecked(false);
+    setPendingDraft(null);
   }, [q.data, pendingDraft]);
 
   const initialFullName = q.data?.fullName || "";

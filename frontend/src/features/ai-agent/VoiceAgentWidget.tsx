@@ -1,4 +1,13 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type FormEvent,
+  type PointerEvent as ReactPointerEvent,
+} from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import {
   ArrowRight,
@@ -45,9 +54,63 @@ const WALLET_TARGET_REQUIRED_INTENTS: VoiceDraftIntent[] = [
   "create_transaction",
   "update_transaction",
   "create_transfer",
-  "open_wallet",
-  "find_transaction",
 ];
+
+const STRICT_LOOKUP_INTENTS: VoiceDraftIntent[] = [
+  "open_note",
+  "open_wallet",
+  "open_todo",
+  "find_transaction",
+  "restore_note",
+];
+
+const POS_STORAGE_KEY = "sharednote_ai_orb_pos_v1";
+const DRAG_MARGIN = 12;
+
+type OrbPos = { x: number; y: number };
+
+function getViewportSize() {
+  if (typeof window === "undefined") return { width: 1280, height: 800 };
+  return { width: window.innerWidth, height: window.innerHeight };
+}
+
+function getOrbDimension(active: boolean, viewportWidth: number) {
+  if (viewportWidth <= 768) return active ? 92 : 76;
+  return active ? 106 : 86;
+}
+
+function clampOrbPos(pos: OrbPos, size: number, vw: number, vh: number): OrbPos {
+  return {
+    x: Math.round(Math.max(DRAG_MARGIN, Math.min(vw - size - DRAG_MARGIN, pos.x))),
+    y: Math.round(Math.max(DRAG_MARGIN, Math.min(vh - size - DRAG_MARGIN, pos.y))),
+  };
+}
+
+function getDefaultOrbPos(size: number, vw: number, vh: number): OrbPos {
+  const bottomOffset = vw <= 768 ? 84 : 18;
+  const rightOffset = vw <= 768 ? 12 : 20;
+  return clampOrbPos(
+    { x: vw - size - rightOffset, y: vh - size - bottomOffset },
+    size,
+    vw,
+    vh,
+  );
+}
+
+function loadSavedOrbPos(size: number, vw: number, vh: number): OrbPos {
+  try {
+    const raw = localStorage.getItem(POS_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as Partial<OrbPos>;
+      if (typeof parsed.x === "number" && Number.isFinite(parsed.x) && typeof parsed.y === "number" && Number.isFinite(parsed.y)) {
+        return clampOrbPos({ x: parsed.x, y: parsed.y }, size, vw, vh);
+      }
+    }
+  } catch {
+    // Ignore storage read errors
+  }
+  return getDefaultOrbPos(size, vw, vh);
+}
 
 function unwrapArray<T>(payload: unknown): T[] {
   if (Array.isArray(payload)) return payload as T[];
@@ -74,24 +137,28 @@ function getTargetRoute(
     case "create_note":
       return "/notes";
     case "open_note":
-      return targetId ? `/notes/${targetId}` : "/notes";
+      return targetId ? `/notes/${targetId}` : null;
+    case "restore_note":
+      return targetId ? "/notes/trash" : null;
     case "update_note":
     case "share_note":
     case "add_comment":
     case "update_todo":
       return targetId ? `/notes/${targetId}` : null;
     case "create_todo":
-    case "open_todo":
       return targetId ? `/notes/${targetId}` : "/todos";
+    case "open_todo":
+      return draft.todoId && targetId ? `/notes/${targetId}` : null;
     case "create_wallet":
       return "/wallets";
     case "open_wallet":
-    case "find_transaction":
     case "update_wallet":
     case "create_transaction":
     case "update_transaction":
     case "create_transfer":
       return targetId ? `/wallets/${targetId}` : null;
+    case "find_transaction":
+      return draft.transactionId && targetId ? `/wallets/${targetId}` : null;
     case "share_wallet":
       return targetId ? `/wallets/${targetId}/settings` : null;
     case "update_profile":
@@ -129,8 +196,38 @@ export function VoiceAgentWidget({ currentUserKey }: Props) {
   const [notesContext, setNotesContext] = useState<VoiceDraftTargetItem[]>([]);
   const [walletsContext, setWalletsContext] = useState<VoiceDraftTargetItem[]>([]);
   const [selectedTargetId, setSelectedTargetId] = useState("");
+  const [viewport, setViewport] = useState(getViewportSize);
+  const [orbPos, setOrbPos] = useState<OrbPos>(() => {
+    const vp = getViewportSize();
+    return loadSavedOrbPos(getOrbDimension(false, vp.width), vp.width, vp.height);
+  });
+  const [isDragging, setIsDragging] = useState(false);
 
   const analyzeAbortRef = useRef<AbortController | null>(null);
+  const orbPosRef = useRef<OrbPos>(orbPos);
+  const suppressClickRef = useRef(false);
+  const dragRef = useRef<{
+    pointerId: number;
+    startX: number;
+    startY: number;
+    originX: number;
+    originY: number;
+    moved: boolean;
+  } | null>(null);
+
+  useEffect(() => {
+    orbPosRef.current = orbPos;
+  }, [orbPos]);
+
+  useEffect(() => {
+    const onResize = () => {
+      const vp = getViewportSize();
+      setViewport(vp);
+      setOrbPos((prev) => clampOrbPos(prev, getOrbDimension(false, vp.width), vp.width, vp.height));
+    };
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
 
   useEffect(() => {
     setEvidenceHistory(getVoiceEvidence(currentUserKey));
@@ -353,6 +450,10 @@ export function VoiceAgentWidget({ currentUserKey }: Props) {
   }, [voice.interimTranscript, voice.transcript]);
 
   const handleOrbClick = () => {
+    if (suppressClickRef.current) {
+      suppressClickRef.current = false;
+      return;
+    }
     if (mode === "analyzing") return;
 
     if (voice.listening) {
@@ -409,15 +510,121 @@ export function VoiceAgentWidget({ currentUserKey }: Props) {
     : mode === "analyzing"
       ? "think"
       : "idle";
+  const orbSize = getOrbDimension(orbState !== "idle", viewport.width);
+  const clampedOrbPos = clampOrbPos(orbPos, orbSize, viewport.width, viewport.height);
+
+  const startDrag = (event: ReactPointerEvent<HTMLElement>, ignoreInteractiveChildren = false) => {
+    if (event.pointerType === "mouse" && event.button !== 0) return;
+    if (
+      ignoreInteractiveChildren &&
+      (event.target as HTMLElement | null)?.closest("button, input, select, a")
+    ) {
+      return;
+    }
+
+    dragRef.current = {
+      pointerId: event.pointerId,
+      startX: event.clientX,
+      startY: event.clientY,
+      originX: clampedOrbPos.x,
+      originY: clampedOrbPos.y,
+      moved: false,
+    };
+
+    try {
+      event.currentTarget.setPointerCapture(event.pointerId);
+    } catch {
+      // Ignore capture failure on unsupported targets
+    }
+  };
+
+  const moveDrag = (event: ReactPointerEvent<HTMLElement>) => {
+    const drag = dragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+
+    const dx = event.clientX - drag.startX;
+    const dy = event.clientY - drag.startY;
+    if (!drag.moved && Math.hypot(dx, dy) > 6) {
+      drag.moved = true;
+      setIsDragging(true);
+    }
+
+    if (drag.moved) {
+      const next = clampOrbPos(
+        { x: drag.originX + dx, y: drag.originY + dy },
+        orbSize,
+        viewport.width,
+        viewport.height,
+      );
+      orbPosRef.current = next;
+      setOrbPos(next);
+    }
+  };
+
+  const endDrag = (event: ReactPointerEvent<HTMLElement>) => {
+    const drag = dragRef.current;
+    if (!drag || drag.pointerId !== event.pointerId) return;
+
+    const wasMoved = drag.moved;
+    dragRef.current = null;
+    setIsDragging(false);
+
+    try {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    } catch {
+      // Ignore release failure
+    }
+
+    if (wasMoved) {
+      suppressClickRef.current = true;
+      window.setTimeout(() => {
+        suppressClickRef.current = false;
+      }, 90);
+      try {
+        localStorage.setItem(POS_STORAGE_KEY, JSON.stringify(orbPosRef.current));
+      } catch {
+        // Ignore storage quota errors
+      }
+    }
+  };
+
+  const bubbleWidth = Math.min(390, Math.max(260, viewport.width - DRAG_MARGIN * 2));
+  const bubbleLeft = Math.max(
+    DRAG_MARGIN,
+    Math.min(viewport.width - bubbleWidth - DRAG_MARGIN, clampedOrbPos.x + orbSize - bubbleWidth),
+  );
+  const placeBelow = clampedOrbPos.y < 260;
+  const bubbleStyle: CSSProperties = {
+    left: bubbleLeft,
+    right: "auto",
+    width: bubbleWidth,
+    ...(placeBelow
+      ? { top: clampedOrbPos.y + orbSize + 12, bottom: "auto" }
+      : { bottom: viewport.height - clampedOrbPos.y + 12, top: "auto" }),
+  };
+
+  const orbStyle: CSSProperties = {
+    left: clampedOrbPos.x,
+    top: clampedOrbPos.y,
+    right: "auto",
+    bottom: "auto",
+  };
 
   return (
     <>
       <aside
-        className={`ai-orb-bubble ${showBubble ? "show" : ""}`}
+        className={`ai-orb-bubble ${showBubble ? "show" : ""} ${isDragging ? "is-dragging" : ""}`}
+        style={bubbleStyle}
         aria-label="Nội dung đã nói"
         aria-hidden={!showBubble}
       >
-          <div className="ai-orb-bubble-head">
+          <div
+            className={`ai-orb-bubble-head ${isDragging ? "is-dragging" : ""}`}
+            onPointerDown={(e) => startDrag(e, true)}
+            onPointerMove={moveDrag}
+            onPointerUp={endDrag}
+            onPointerCancel={endDrag}
+          >
             <div className="ai-orb-bubble-title">
               <span
                 className={`ai-orb-dot ${
@@ -534,14 +741,27 @@ export function VoiceAgentWidget({ currentUserKey }: Props) {
           )}
 
           {mode === "evidence" && (() => {
-            const isUnsupported =
-              lastResponse?.intent === "unsupported" || activeEvidence?.intent === "unsupported";
+            const currentIntent = lastResponse?.intent ?? activeEvidence?.intent;
+            const isUnsupported = currentIntent === "unsupported";
+            const isNotFound = Boolean(
+              lastResponse &&
+              STRICT_LOOKUP_INTENTS.includes(lastResponse.intent) &&
+              lastResponse.intent !== "unknown" &&
+              lastResponse.intent !== "unsupported" &&
+              getTargetRoute(
+                lastResponse.intent as Exclude<VoiceDraftIntent, "unknown" | "unsupported">,
+                lastResponse.draft,
+                lastResponse.draft.targetId,
+              ) === null,
+            );
+            const hideSummaryMeta = isUnsupported || isNotFound;
+
             return (
               <div className="ai-orb-bubble-body">
                 {activeEvidence && (
                   <>
                     <p className="ai-evidence-quote">“{activeEvidence.transcript}”</p>
-                    {!isUnsupported && (
+                    {!hideSummaryMeta && (
                       <div className="ai-evidence-meta">
                         <span className="ai-evidence-summary">{activeEvidence.summary}</span>
                         {lastResponse && (
@@ -558,6 +778,13 @@ export function VoiceAgentWidget({ currentUserKey }: Props) {
                   <div className="ai-bubble-refusal">
                     <Info size={14} />
                     <span>{activeEvidence?.summary || "Tôi không thể thực hiện công việc này."}</span>
+                  </div>
+                )}
+
+                {isNotFound && !apiError && (
+                  <div className="ai-bubble-refusal">
+                    <Info size={14} />
+                    <span>{activeEvidence?.summary || "Không tìm thấy mục bạn yêu cầu trong hệ thống."}</span>
                   </div>
                 )}
 
@@ -642,12 +869,18 @@ export function VoiceAgentWidget({ currentUserKey }: Props) {
 
       <LiquidVoiceOrb
         state={orbState}
+        style={orbStyle}
+        isDragging={isDragging}
         onClick={handleOrbClick}
+        onPointerDown={(e) => startDrag(e, false)}
+        onPointerMove={moveDrag}
+        onPointerUp={endDrag}
+        onPointerCancel={endDrag}
         ariaLabel={voice.listening ? "Dừng ghi âm và phân tích" : "Bấm để nói chuyện với AI"}
         title={
           voice.listening
-            ? "Đang ghi âm — chạm lần nữa để phân tích"
-            : "Chạm vào quả cầu để nói"
+            ? "Đang ghi âm — chạm lần nữa để phân tích (kéo để di chuyển)"
+            : "Chạm để nói hoặc kéo để di chuyển"
         }
       />
     </>

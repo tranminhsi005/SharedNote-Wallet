@@ -366,4 +366,104 @@ public sealed class VoiceDraftFallbackParserTests
         Assert.Equal(todoId, res.Draft.TodoId);
         Assert.Equal(noteId, res.Draft.TargetId);
     }
+
+    [Fact]
+    public void Parse_OpenTodoNotInDatabase_DoesNotPickRandomTodoAndReportsNotFound()
+    {
+        var noteId = Guid.NewGuid();
+        var otherTodoId = Guid.NewGuid();
+        var req = new VoiceDraftRequest
+        {
+            Transcript = "mở công việc abc",
+            Notes = [new VoiceDraftTargetItem { Id = noteId, Name = "Ghi chú khác", CanManage = true }],
+            Todos = [new VoiceDraftTodoItem { Id = otherTodoId, NoteId = noteId, Title = "Nộp bài thuyết trình" }]
+        };
+
+        var res = VoiceDraftFallbackParser.Parse(req);
+
+        Assert.Equal("open_todo", res.Intent);
+        Assert.Null(res.Draft.TodoId);
+        Assert.Null(res.Draft.TargetId);
+        Assert.Equal("Không tìm thấy công việc \"abc\".", res.Summary);
+        Assert.Contains(res.Warnings, w => w.Contains("abc"));
+    }
+
+    [Fact]
+    public void Parse_OpenNoteNotInDatabase_ReportsNotFoundWithoutTargetId()
+    {
+        var req = new VoiceDraftRequest
+        {
+            Transcript = "mở ghi chú không tồn tại",
+            Notes = [new VoiceDraftTargetItem { Id = Guid.NewGuid(), Name = "Họp nhóm", CanManage = true }]
+        };
+
+        var res = VoiceDraftFallbackParser.Parse(req);
+
+        Assert.Equal("open_note", res.Intent);
+        Assert.Null(res.Draft.TargetId);
+        Assert.Equal("Không tìm thấy ghi chú \"không tồn tại\".", res.Summary);
+    }
+
+    [Fact]
+    public void Parse_CompoundProfileOpenAndUpdateAddress_ExtractsAddressAndRoutesToUpdateProfile()
+    {
+        var req = new VoiceDraftRequest
+        {
+            Transcript = "Mở trang hồ sơ và cập nhật địa chỉ Thành Tây Ninh"
+        };
+
+        var res = VoiceDraftFallbackParser.Parse(req);
+
+        Assert.Equal("update_profile", res.Intent);
+        Assert.Equal("Tây Ninh", res.Draft.ProfileAddress);
+    }
+
+    [Fact]
+    public void Parse_CompoundProfileOpenAndUpdateNameAndSpokenDob_ExtractsAllFields()
+    {
+        var req = new VoiceDraftRequest
+        {
+            Transcript = "Mở trang hồ sơ và cập nhật tên Nguyễn Văn An ngày sinh 15 tháng 8 năm 2002"
+        };
+
+        var res = VoiceDraftFallbackParser.Parse(req);
+
+        Assert.Equal("update_profile", res.Intent);
+        Assert.Equal("Nguyễn Văn An", res.Draft.ProfileFullName);
+        Assert.Equal("2002-08-15", res.Draft.ProfileDateOfBirth);
+    }
+
+    [Fact]
+    public void Parse_RestoreNoteInTrash_ResolvesTrashNoteForManualRestore()
+    {
+        var trashId = Guid.NewGuid();
+        var req = new VoiceDraftRequest
+        {
+            Transcript = "Mở thùng rác và khôi phục ghi chú sinh nhật năm",
+            TrashNotes = [new VoiceDraftTargetItem { Id = trashId, Name = "Sinh nhật năm", CanManage = true }]
+        };
+
+        var res = VoiceDraftFallbackParser.Parse(req);
+
+        Assert.Equal("restore_note", res.Intent);
+        Assert.Equal(trashId, res.Draft.TargetId);
+        Assert.Equal("/notes/trash", res.Draft.NavigatePath);
+    }
+
+    [Fact]
+    public void Parse_RestoreNoteNotInTrash_ReturnsNullTargetAndNotFoundSummary()
+    {
+        var req = new VoiceDraftRequest
+        {
+            Transcript = "Mở thùng rác và khôi phục ghi chú sinh nhật năm",
+            TrashNotes = []
+        };
+
+        var res = VoiceDraftFallbackParser.Parse(req);
+
+        Assert.Equal("restore_note", res.Intent);
+        Assert.Null(res.Draft.TargetId);
+        Assert.Null(res.Draft.NavigatePath);
+        Assert.Equal("Không tìm thấy ghi chú \"sinh nhật năm\" trong thùng rác.", res.Summary);
+    }
 }

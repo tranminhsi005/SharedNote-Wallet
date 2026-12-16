@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type PointerEventHandler } from "react";
 
 export type LiquidOrbState = "idle" | "listen" | "think";
 
@@ -8,6 +8,12 @@ interface LiquidVoiceOrbProps {
   ariaLabel: string;
   title: string;
   disabled?: boolean;
+  style?: CSSProperties;
+  isDragging?: boolean;
+  onPointerDown?: PointerEventHandler<HTMLButtonElement>;
+  onPointerMove?: PointerEventHandler<HTMLButtonElement>;
+  onPointerUp?: PointerEventHandler<HTMLButtonElement>;
+  onPointerCancel?: PointerEventHandler<HTMLButtonElement>;
 }
 
 const VERTEX_SHADER = "attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}";
@@ -52,6 +58,12 @@ export function LiquidVoiceOrb({
   ariaLabel,
   title,
   disabled,
+  style,
+  isDragging,
+  onPointerDown,
+  onPointerMove,
+  onPointerUp,
+  onPointerCancel,
 }: LiquidVoiceOrbProps) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const stateRef = useRef<LiquidOrbState>(state);
@@ -159,8 +171,13 @@ export function LiquidVoiceOrb({
   return (
     <button
       type="button"
-      className={`ai-liquid-orb ${state !== "idle" ? "is-active" : ""} ${noGl ? "nogl" : ""}`}
+      className={`ai-liquid-orb ${state !== "idle" ? "is-active" : ""} ${isDragging ? "is-dragging" : ""} ${noGl ? "nogl" : ""}`}
+      style={style}
       onClick={onClick}
+      onPointerDown={onPointerDown}
+      onPointerMove={onPointerMove}
+      onPointerUp={onPointerUp}
+      onPointerCancel={onPointerCancel}
       aria-label={ariaLabel}
       title={title}
       disabled={disabled}

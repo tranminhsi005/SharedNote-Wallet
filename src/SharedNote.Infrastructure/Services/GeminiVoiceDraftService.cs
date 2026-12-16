@@ -31,20 +31,22 @@ public sealed class GeminiVoiceDraftService : IVoiceDraftService
            "create_wallet", "update_wallet", "share_wallet",
            "create_transaction", "update_transaction", "create_transfer",
            "update_profile",
-           "navigate", "open_note", "open_wallet", "open_todo", "find_transaction",
+           "navigate", "open_note", "open_wallet", "open_todo", "find_transaction", "restore_note",
            "unsupported", "unknown".
         5. Với "share_note": notePermission là 1 (Viewer/xem), 2 (Commenter/bình luận), 3 (Editor/chỉnh sửa), hoặc null nếu không nói rõ.
         6. Với "share_wallet": walletRole là 2 (Editor/chỉnh sửa), 3 (Viewer/chỉ xem), hoặc null nếu không nói rõ.
         7. Với "create_transaction" / "update_transaction": transactionType là 1 (Thu nhập) hoặc 2 (Chi phí), hoặc null nếu không rõ.
         8. Với "create_todo" / "update_todo": todoPriority là 1 (Thấp), 2 (Trung bình), 3 (Cao), 4 (Khẩn cấp), hoặc null nếu không nói rõ.
-        9. Chỉ chọn targetId / todoId / transactionId / fromWalletId / toWalletId từ danh sách context được cung cấp khi tên khớp rõ ràng hoặc ngữ cảnh currentPath khớp. Nếu không chắc, để null.
+        9. Chỉ chọn targetId / todoId / transactionId / fromWalletId / toWalletId từ danh sách context được cung cấp khi tên khớp rõ ràng. TUYỆT ĐỐI KHÔNG tự chọn bừa một mục khác nếu tên người dùng nói không có trong danh sách; nếu không tìm thấy, hãy để null.
         10. Nếu người dùng yêu cầu XÓA, GỠ BỎ, THU HỒI quyền hoặc DỌN THÙNG RÁC (ghi chú, ví, công việc, giao dịch, bình luận, thành viên...), BẮT BUỘC trả về "intent": "unsupported", "summary": "Tôi không thể thực hiện công việc này.", "warnings": [] và toàn bộ trường trong draft là null.
-        11. Với điều hướng/mở/tìm kiếm:
-            - "navigate": mở trang tổng quan ("/dashboard", "/notes", "/notes/trash", "/todos", "/wallets", "/notifications", "/profile", hoặc "/wallets/{targetId}/settings"), điền navigatePath. Ví dụ: "mở trang ví" -> navigatePath="/wallets".
-            - "open_wallet": mở một ví cụ thể (ví dụ "Mở ví 7 tháng 12" khớp tên "Ví 7/12" -> đặt targetType="wallet", targetName, targetId nếu khớp trong danh sách wallets).
-            - "open_note": mở một ghi chú cụ thể (ví dụ "mở ghi chú kiểm tra" -> đặt targetType="note", targetName, targetId nếu khớp, hoặc searchQuery).
-            - "open_todo": mở/tìm một công việc (ví dụ "mở todo abc" -> đặt todoTitle="abc", searchQuery="abc", và todoId + targetId nếu khớp danh sách todos).
-            - "find_transaction": tìm/xem giao dịch (ví dụ "tìm giao dịch gần đây nhất" -> đặt findLatest=true, transactionId + targetId của giao dịch có transactionDate mới nhất trong danh sách transactions).
+        11. Với điều hướng/mở/tìm kiếm/khôi phục/cập nhật kết hợp:
+            - Lệnh kép hồ sơ (ví dụ "Mở trang hồ sơ và cập nhật địa chỉ thành Tây Ninh", hoặc đọc thêm tên/ngày sinh): PHẢI chọn "update_profile" (KHÔNG chọn "navigate") và điền profileAddress, profileFullName, profileDateOfBirth (YYYY-MM-DD).
+            - "navigate": chỉ dùng khi mở thuần một trang ("/dashboard", "/notes", "/notes/trash", "/todos", "/wallets", "/notifications", "/profile", hoặc "/wallets/{targetId}/settings"), điền navigatePath. Ví dụ: "mở trang ví" -> navigatePath="/wallets".
+            - "open_wallet": mở một ví cụ thể (ví dụ "Mở ví 7 tháng 12" khớp tên "Ví 7/12" -> đặt targetType="wallet", targetName, targetId nếu khớp trong wallets, ngược lại null).
+            - "open_note": mở một ghi chú cụ thể (targetType="note", targetName, targetId nếu khớp trong notes, ngược lại null).
+            - "open_todo": mở/tìm một công việc (todoTitle, searchQuery, và todoId + targetId nếu khớp trong todos, ngược lại null).
+            - "find_transaction": tìm/xem giao dịch ("tìm giao dịch gần đây nhất" -> findLatest=true, transactionId + targetId của giao dịch mới nhất trong transactions).
+            - "restore_note": khôi phục ghi chú từ thùng rác (ví dụ "Mở thùng rác và khôi phục ghi chú sinh nhật năm" -> tìm trong danh sách trashNotes; đặt targetType="note", targetName, targetId nếu khớp trong trashNotes, navigatePath="/notes/trash").
         12. Trả về đúng JSON theo schema:
         {
           "intent": "...",
@@ -151,6 +153,7 @@ public sealed class GeminiVoiceDraftService : IVoiceDraftService
                     : request.ClientNowIso,
                 currentPath = request.CurrentPath,
                 notes = request.Notes?.Select(x => new { x.Id, x.Name, x.CanManage }),
+                trashNotes = request.TrashNotes?.Select(x => new { x.Id, x.Name }),
                 wallets = request.Wallets?.Select(x => new { x.Id, x.Name, x.CanManage }),
                 todos = request.Todos?.Select(x => new { x.Id, x.NoteId, x.Title }),
                 transactions = request.Transactions?.Select(x => new { x.Id, x.WalletId, x.Description, x.Amount, x.Type, x.TransactionDate })
@@ -208,18 +211,35 @@ public sealed class GeminiVoiceDraftService : IVoiceDraftService
                 };
             }
 
+            var intent = parsed.Intent;
             var draft = parsed.Draft ?? new VoiceDraftPayload();
             var warnings = parsed.Warnings?.Where(w => !string.IsNullOrWhiteSpace(w)).ToList() ?? [];
 
-            ResolveContextForIntent(parsed.Intent, draft, request, warnings);
+            if (string.Equals(intent, "navigate", StringComparison.OrdinalIgnoreCase) &&
+                VoiceDraftFallbackParser.HasProfileUpdateCue(transcript))
+            {
+                intent = "update_profile";
+            }
 
-            var missing = VoiceDraftFallbackParser.BuildMissingFields(parsed.Intent, draft, warnings);
+            if (string.Equals(intent, "update_profile", StringComparison.OrdinalIgnoreCase))
+            {
+                VoiceDraftFallbackParser.ExtractUpdateProfile(transcript, draft);
+            }
+
+            ResolveContextForIntent(intent, draft, request, warnings);
+
+            var missing = VoiceDraftFallbackParser.BuildMissingFields(intent, draft, warnings);
+            var isReadLookup = intent is "open_wallet" or "open_note" or "open_todo" or "find_transaction" or "restore_note";
+            var summary = isReadLookup
+                ? VoiceDraftFallbackParser.BuildSummary(intent, draft)
+                : (string.IsNullOrWhiteSpace(parsed.Summary) ? $"Bản nháp ({intent})" : parsed.Summary);
+
             return new VoiceDraftResponse
             {
-                Intent = parsed.Intent,
+                Intent = intent,
                 Transcript = transcript,
                 Source = "gemini",
-                Summary = string.IsNullOrWhiteSpace(parsed.Summary) ? $"Bản nháp ({parsed.Intent})" : parsed.Summary,
+                Summary = summary,
                 Draft = draft,
                 MissingFields = missing,
                 Warnings = warnings
@@ -282,6 +302,10 @@ public sealed class GeminiVoiceDraftService : IVoiceDraftService
             case "find_transaction":
                 draft.TargetType = "wallet";
                 VoiceDraftFallbackParser.ResolveTransactionFromContext(draft, request, warnings);
+                break;
+            case "restore_note":
+                draft.TargetType = "note";
+                VoiceDraftFallbackParser.ResolveTrashNoteFromContext(draft, request.TrashNotes, warnings);
                 break;
             case "navigate":
                 if (string.IsNullOrWhiteSpace(draft.NavigatePath) && draft.TargetId.HasValue)

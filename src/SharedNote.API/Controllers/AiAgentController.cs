@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
 using SharedNote.Application.Common;
 using SharedNote.Application.DTOs.Ai;
 using SharedNote.Application.Interfaces;
@@ -18,15 +19,18 @@ public sealed class AiAgentController : ControllerBase
     private readonly IVoiceDraftService _voiceDraftService;
     private readonly AppDbContext _db;
     private readonly ICurrentUserService _currentUser;
+    private readonly ILogger<AiAgentController> _logger;
 
     public AiAgentController(
         IVoiceDraftService voiceDraftService,
         AppDbContext db,
-        ICurrentUserService currentUser)
+        ICurrentUserService currentUser,
+        ILogger<AiAgentController> logger)
     {
         _voiceDraftService = voiceDraftService;
         _db = db;
         _currentUser = currentUser;
+        _logger = logger;
     }
 
     [HttpPost("voice-draft")]
@@ -56,76 +60,126 @@ public sealed class AiAgentController : ControllerBase
         if (!_currentUser.UserId.HasValue)
             return request;
 
-        var userId = _currentUser.UserId.Value;
-
-        var dbNotes = await _db.Notes.AsNoTracking()
-            .Where(x => x.DeletedAt == null &&
-                (x.OwnerId == userId || x.Shares.Any(s => s.UserId == userId)))
-            .OrderByDescending(x => x.UpdatedAt)
-            .Take(100)
-            .Select(x => new VoiceDraftTargetItem
-            {
-                Id = x.Id,
-                Name = string.IsNullOrWhiteSpace(x.Title) ? "Ghi chú không tiêu đề" : x.Title,
-                CanManage = x.OwnerId == userId
-            })
-            .ToListAsync(cancellationToken);
-
-        var dbWallets = await _db.Wallets.AsNoTracking()
-            .Where(x => x.IsActive &&
-                (x.OwnerId == userId || _db.WalletMembers.Any(m => m.WalletId == x.Id && m.UserId == userId && m.IsActive)))
-            .OrderByDescending(x => x.UpdatedAt)
-            .Take(100)
-            .Select(x => new VoiceDraftTargetItem
-            {
-                Id = x.Id,
-                Name = x.Name,
-                CanManage = x.OwnerId == userId || _db.WalletMembers.Any(m =>
-                    m.WalletId == x.Id && m.UserId == userId && m.IsActive && m.Role == WalletMemberRole.Owner)
-            })
-            .ToListAsync(cancellationToken);
-
-        var dbTodos = await _db.Todos.AsNoTracking()
-            .Where(x => x.Note.DeletedAt == null &&
-                (x.Note.OwnerId == userId || x.Note.Shares.Any(s => s.UserId == userId)))
-            .OrderBy(x => x.IsCompleted)
-            .ThenBy(x => x.DueDate)
-            .ThenByDescending(x => x.CreatedAt)
-            .Take(120)
-            .Select(x => new VoiceDraftTodoItem
-            {
-                Id = x.Id,
-                NoteId = x.NoteId,
-                Title = x.Title
-            })
-            .ToListAsync(cancellationToken);
-
-        var dbTransactions = await _db.WalletTransactions.AsNoTracking()
-            .Where(x => _db.Wallets.Any(w => w.Id == x.WalletId && w.IsActive &&
-                (w.OwnerId == userId || _db.WalletMembers.Any(m => m.WalletId == w.Id && m.UserId == userId && m.IsActive))))
-            .OrderByDescending(x => x.TransactionDate)
-            .ThenByDescending(x => x.CreatedAt)
-            .Take(80)
-            .Select(x => new VoiceDraftTransactionItem
-            {
-                Id = x.Id,
-                WalletId = x.WalletId,
-                Description = x.Description ?? string.Empty,
-                Amount = x.Amount,
-                Type = (int)x.Type,
-                TransactionDate = x.TransactionDate
-            })
-            .ToListAsync(cancellationToken);
-
-        return new VoiceDraftRequest
+        try
         {
-            Transcript = request.Transcript,
-            CurrentPath = request.CurrentPath,
-            ClientNowIso = request.ClientNowIso,
-            Notes = dbNotes.Count > 0 ? dbNotes : request.Notes,
-            Wallets = dbWallets.Count > 0 ? dbWallets : request.Wallets,
-            Todos = dbTodos.Count > 0 ? dbTodos : request.Todos,
-            Transactions = dbTransactions.Count > 0 ? dbTransactions : request.Transactions
-        };
+            var userId = _currentUser.UserId.Value;
+
+            var rawNotes = await _db.Notes.AsNoTracking()
+                .Where(x => x.DeletedAt == null &&
+                    (x.OwnerId == userId || x.Shares.Any(s => s.UserId == userId)))
+                .OrderByDescending(x => x.UpdatedAt)
+                .Take(100)
+                .Select(x => new { x.Id, x.Title, x.OwnerId })
+                .ToListAsync(cancellationToken);
+
+            var dbNotes = rawNotes
+                .Select(x => new VoiceDraftTargetItem
+                {
+                    Id = x.Id,
+                    Name = string.IsNullOrWhiteSpace(x.Title) ? "Ghi chú không tiêu đề" : x.Title,
+                    CanManage = x.OwnerId == userId
+                })
+                .ToList();
+
+            var rawTrashNotes = await _db.Notes.AsNoTracking()
+                .Where(x => x.DeletedAt != null && x.OwnerId == userId)
+                .OrderByDescending(x => x.UpdatedAt)
+                .Take(50)
+                .Select(x => new { x.Id, x.Title })
+                .ToListAsync(cancellationToken);
+
+            var dbTrashNotes = rawTrashNotes
+                .Select(x => new VoiceDraftTargetItem
+                {
+                    Id = x.Id,
+                    Name = string.IsNullOrWhiteSpace(x.Title) ? "Ghi chú không tiêu đề" : x.Title,
+                    CanManage = true
+                })
+                .ToList();
+
+            var memberWalletIds = await _db.WalletMembers.AsNoTracking()
+                .Where(m => m.UserId == userId && m.IsActive)
+                .Select(m => new { m.WalletId, m.Role })
+                .ToListAsync(cancellationToken);
+
+            var accessibleWalletIdSet = memberWalletIds.Select(m => m.WalletId).ToHashSet();
+            var ownerMemberWalletIdSet = memberWalletIds
+                .Where(m => m.Role == WalletMemberRole.Owner)
+                .Select(m => m.WalletId)
+                .ToHashSet();
+
+            var rawWallets = await _db.Wallets.AsNoTracking()
+                .Where(x => x.IsActive && (x.OwnerId == userId || accessibleWalletIdSet.Contains(x.Id)))
+                .OrderByDescending(x => x.UpdatedAt)
+                .Take(100)
+                .Select(x => new { x.Id, x.Name, x.OwnerId })
+                .ToListAsync(cancellationToken);
+
+            var dbWallets = rawWallets
+                .Select(x => new VoiceDraftTargetItem
+                {
+                    Id = x.Id,
+                    Name = x.Name,
+                    CanManage = x.OwnerId == userId || ownerMemberWalletIdSet.Contains(x.Id)
+                })
+                .ToList();
+
+            var rawTodos = await _db.Todos.AsNoTracking()
+                .Where(x => x.Note.DeletedAt == null &&
+                    (x.Note.OwnerId == userId || x.Note.Shares.Any(s => s.UserId == userId)))
+                .OrderBy(x => x.IsCompleted)
+                .ThenBy(x => x.DueDate)
+                .ThenByDescending(x => x.CreatedAt)
+                .Take(120)
+                .Select(x => new { x.Id, x.NoteId, x.Title })
+                .ToListAsync(cancellationToken);
+
+            var dbTodos = rawTodos
+                .Select(x => new VoiceDraftTodoItem
+                {
+                    Id = x.Id,
+                    NoteId = x.NoteId,
+                    Title = x.Title
+                })
+                .ToList();
+
+            var activeWalletIds = dbWallets.Select(w => w.Id).ToList();
+            var dbTransactions = activeWalletIds.Count == 0
+                ? []
+                : (await _db.WalletTransactions.AsNoTracking()
+                    .Where(x => activeWalletIds.Contains(x.WalletId))
+                    .OrderByDescending(x => x.TransactionDate)
+                    .ThenByDescending(x => x.CreatedAt)
+                    .Take(80)
+                    .Select(x => new { x.Id, x.WalletId, x.Description, x.Amount, x.Type, x.TransactionDate })
+                    .ToListAsync(cancellationToken))
+                    .Select(x => new VoiceDraftTransactionItem
+                    {
+                        Id = x.Id,
+                        WalletId = x.WalletId,
+                        Description = x.Description ?? string.Empty,
+                        Amount = x.Amount,
+                        Type = (int)x.Type,
+                        TransactionDate = x.TransactionDate
+                    })
+                    .ToList();
+
+            return new VoiceDraftRequest
+            {
+                Transcript = request.Transcript,
+                CurrentPath = request.CurrentPath,
+                ClientNowIso = request.ClientNowIso,
+                Notes = dbNotes.Count > 0 ? dbNotes : request.Notes,
+                TrashNotes = dbTrashNotes.Count > 0 ? dbTrashNotes : request.TrashNotes,
+                Wallets = dbWallets.Count > 0 ? dbWallets : request.Wallets,
+                Todos = dbTodos.Count > 0 ? dbTodos : request.Todos,
+                Transactions = dbTransactions.Count > 0 ? dbTransactions : request.Transactions
+            };
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _logger.LogWarning(ex, "Failed to hydrate AI voice-draft context from database; falling back to client context.");
+            return request;
+        }
     }
 }

@@ -1580,8 +1580,6 @@ button:disabled {
 /* ── AI Voice Assistant Liquid Orb, Evidence Panel & Minimalist Checkbar ── */
 .ai-liquid-orb {
   position: fixed;
-  right: 20px;
-  bottom: 18px;
   z-index: 2100;
   width: 86px;
   aspect-ratio: 1;
@@ -1589,16 +1587,23 @@ button:disabled {
   background: none;
   padding: 0;
   border-radius: 50%;
-  cursor: pointer;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
   -webkit-tap-highlight-color: transparent;
   transition: transform 0.2s, width 0.28s var(--ease);
+}
+
+.ai-liquid-orb.is-dragging {
+  cursor: grabbing;
+  transition: none;
 }
 
 .ai-liquid-orb.is-active {
   width: 106px;
 }
 
-.ai-liquid-orb:active {
+.ai-liquid-orb:active:not(.is-dragging) {
   transform: scale(0.95);
 }
 
@@ -1628,8 +1633,6 @@ button:disabled {
 
 .ai-orb-bubble {
   position: fixed;
-  right: 24px;
-  bottom: 124px;
   z-index: 2100;
   width: min(390px, calc(100vw - 32px));
   background: #0b1002;
@@ -1643,7 +1646,11 @@ button:disabled {
   visibility: hidden;
   pointer-events: none;
   transform: translateY(20px) scale(0.97);
-  transition: 0.4s;
+  transition: opacity 0.4s, visibility 0.4s, transform 0.4s;
+}
+
+.ai-orb-bubble.is-dragging {
+  transition: none;
 }
 
 .ai-orb-bubble.show {
@@ -1661,6 +1668,13 @@ button:disabled {
   padding: 11px 16px;
   background: #0f1604;
   border-bottom: 1px solid #2c3d08;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.ai-orb-bubble-head.is-dragging {
+  cursor: grabbing;
 }
 
 .ai-orb-bubble-title {
@@ -2087,18 +2101,11 @@ button:disabled {
 
 @media (max-width: 768px) {
   .ai-liquid-orb {
-    right: 12px;
-    bottom: 84px;
     width: 76px;
   }
 
   .ai-liquid-orb.is-active {
     width: 92px;
-  }
-
-  .ai-orb-bubble {
-    right: 16px;
-    bottom: 180px;
   }
 }
 

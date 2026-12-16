@@ -17,6 +17,7 @@ export type VoiceDraftIntent =
   | "open_wallet"
   | "open_todo"
   | "find_transaction"
+  | "restore_note"
   | "unsupported"
   | "unknown";
 

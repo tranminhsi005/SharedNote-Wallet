@@ -30,6 +30,7 @@ public sealed class VoiceDraftRequest
     public string? CurrentPath { get; init; }
     public string? ClientNowIso { get; init; }
     public List<VoiceDraftTargetItem>? Notes { get; init; }
+    public List<VoiceDraftTargetItem>? TrashNotes { get; init; }
     public List<VoiceDraftTargetItem>? Wallets { get; init; }
     public List<VoiceDraftTodoItem>? Todos { get; init; }
     public List<VoiceDraftTransactionItem>? Transactions { get; init; }

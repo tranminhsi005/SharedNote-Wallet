@@ -376,7 +376,26 @@ export function NoteDetailPage() {
 }
 
 export function TrashPage() {
+  const location = useLocation();
+  const navigate = useNavigate();
   const query = useQuery({ queryKey: ['trash'], queryFn: async () => unwrapList(await api.get<any>('/notes/trash')) });
   const queryClient = useQueryClient();
-  return <div className="content trash-v1"><PageHeader eyebrow="" title="Thùng rác" /><Card className="trash-card">{query.isLoading ? <Loading /> : query.isError ? <ErrorBox onRetry={() => query.refetch()} /> : query.data?.length ? <div className="list">{query.data.map((note: Note, index: number) => <div className="list-row trash-row" style={{ animationDelay: `${Math.min(index, 8) * 55}ms` }} key={note.id}><Trash2 className="danger" size={18} /><div className="grow"><strong>{note.title}</strong><small className="muted" style={{ display: 'block' }}>Cập nhật {date(note.updatedAt)}</small></div><Button onClick={async () => { await api.post(`/notes/${note.id}/restore`); queryClient.invalidateQueries({ queryKey: ['trash'] }); queryClient.invalidateQueries({ queryKey: ['notes'] }); }}><RotateCcw size={15} /> Khôi phục</Button><Button variant="danger" onClick={async () => { if (!window.confirm('Xóa vĩnh viễn ghi chú này? Hành động này không thể hoàn tác.')) return; await api.delete(`/notes/${note.id}/permanent`); queryClient.invalidateQueries({ queryKey: ['trash'] }); queryClient.invalidateQueries({ queryKey: ['notes'] }); }}><Trash2 size={15} /> Xóa vĩnh viễn</Button></div>)}</div> : <Empty title="Thùng rác trống" />}</Card></div>;
+  const [highlightedTrashId, setHighlightedTrashId] = useState<string | null>(null);
+  const [restoreHintName, setRestoreHintName] = useState<string | null>(null);
+
+  useEffect(() => {
+    const aiDraft = (location.state as { aiDraft?: AiDraftHandoffState } | null)?.aiDraft;
+    if (!aiDraft || aiDraft.intent !== 'restore_note') return;
+    const targetId = aiDraft.draft.targetId ?? null;
+    if (targetId) {
+      setHighlightedTrashId(targetId);
+      setRestoreHintName(aiDraft.draft.targetName ?? aiDraft.draft.searchQuery ?? null);
+      window.setTimeout(() => {
+        document.getElementById(`trash-note-${targetId}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      }, 160);
+    }
+    navigate(location.pathname + location.search, { replace: true, state: null });
+  }, [location.pathname, location.search, location.state, navigate]);
+
+  return <div className="content trash-v1"><PageHeader eyebrow="" title="Thùng rác" />{restoreHintName && <div className="ai-form-checkbar" style={{ marginBottom: 12 }}><div className="ai-form-checkbar-row"><div className="ai-form-checkbar-meta"><span className="ai-form-checkbar-tag">Nháp AI</span><span className="ai-form-checkbar-status is-ready">Bấm nút Khôi phục ở ghi chú “{restoreHintName}” bên dưới để tự xác nhận.</span></div><button type="button" className="ai-check-dismiss" onClick={() => { setRestoreHintName(null); setHighlightedTrashId(null); }} aria-label="Ẩn gợi ý"><X size={13} /></button></div></div>}<Card className="trash-card">{query.isLoading ? <Loading /> : query.isError ? <ErrorBox onRetry={() => query.refetch()} /> : query.data?.length ? <div className="list">{query.data.map((note: Note, index: number) => <div id={`trash-note-${note.id}`} className={`list-row trash-row ${highlightedTrashId === note.id ? 'ai-found-highlight' : ''}`} style={{ animationDelay: `${Math.min(index, 8) * 55}ms` }} key={note.id}><Trash2 className="danger" size={18} /><div className="grow"><strong>{note.title}</strong><small className="muted" style={{ display: 'block' }}>Cập nhật {date(note.updatedAt)}</small></div><Button onClick={async () => { await api.post(`/notes/${note.id}/restore`); queryClient.invalidateQueries({ queryKey: ['trash'] }); queryClient.invalidateQueries({ queryKey: ['notes'] }); setRestoreHintName(null); setHighlightedTrashId(null); }}><RotateCcw size={15} /> Khôi phục</Button><Button variant="danger" onClick={async () => { if (!window.confirm('Xóa vĩnh viễn ghi chú này? Hành động này không thể hoàn tác.')) return; await api.delete(`/notes/${note.id}/permanent`); queryClient.invalidateQueries({ queryKey: ['trash'] }); queryClient.invalidateQueries({ queryKey: ['notes'] }); }}><Trash2 size={15} /> Xóa vĩnh viễn</Button></div>)}</div> : <Empty title="Thùng rác trống" />}</Card></div>;
 }
