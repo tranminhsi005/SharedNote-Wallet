@@ -2114,3 +2114,39 @@ button:disabled {
     animation: none;
   }
 }
+
+.calendar-cell.selected {
+  box-shadow: inset 0 0 0 2px #baf50c;
+  background: #141a08;
+}
+
+.selected-calendar-day {
+  display: grid;
+  gap: 8px;
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border, #292929);
+}
+
+.ai-bulk-todo-list {
+  display: grid;
+  gap: 10px;
+}
+
+.ai-bulk-todo-row {
+  display: grid;
+  grid-template-columns: auto minmax(180px, 1.5fr) minmax(130px, 0.9fr) minmax(175px, 1.1fr) auto;
+  gap: 8px;
+  align-items: center;
+}
+
+.ai-bulk-todo-row-compact {
+  grid-template-columns: auto minmax(200px, 1fr) minmax(140px, 0.6fr) auto;
+}
+
+@media (max-width: 768px) {
+  .ai-bulk-todo-row,
+  .ai-bulk-todo-row-compact {
+    grid-template-columns: 1fr;
+  }
+}

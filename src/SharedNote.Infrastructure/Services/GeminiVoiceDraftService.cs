@@ -43,6 +43,7 @@ public sealed class GeminiVoiceDraftService : IVoiceDraftService
         11. Với điều hướng/mở/tìm kiếm/khôi phục/cập nhật kết hợp:
             - Lệnh kép hồ sơ (ví dụ "Mở trang hồ sơ và cập nhật địa chỉ thành Tây Ninh", hoặc đọc thêm tên/ngày sinh): PHẢI chọn "update_profile" (KHÔNG chọn "navigate") và điền profileAddress, profileFullName, profileDateOfBirth (YYYY-MM-DD).
             - Lệnh kép tạo công việc (ví dụ "tạo công việc cho Ghi chú đi học là soạn tập" hoặc "mở ghi chú đi học và tạo công việc soạn tập"): PHẢI chọn "create_todo" (KHÔNG chọn "open_note"), điền targetType="note", targetId của ghi chú "Đi học", todoTitle="soạn tập".
+            - Nếu người dùng đọc NHIỀU công việc một lúc (ví dụ "Mở ghi chú làm bánh và thêm công việc thứ nhất là nhồi bột công việc thứ hai là để bột nảy công việc thứ ba là nướng"): PHẢI tách thành mảng `todoItems`: `[{"title": "nhồi bột", "priority": null, "dueDate": null}, {"title": "để bột nảy", "priority": null, "dueDate": null}, {"title": "nướng", "priority": null, "dueDate": null}]` và đặt `todoTitle` bằng phần tử đầu tiên. KHÔNG gộp chung thành một chuỗi dài, KHÔNG tự đoán priority hay dueDate nếu người dùng không nói.
             - Lệnh kép giao dịch (ví dụ "mở ví 7 tháng 12 và tạo giao dịch chi ăn bánh mochi dẻo 39.000", kể cả khi nhận diện giọng nói nhầm "mợ với 7 tháng 12"): PHẢI chọn "create_transaction" (KHÔNG chọn "open_wallet"), điền targetType="wallet", targetId của ví "Ví 7/12", transactionType=2, transactionAmount=39000, transactionDescription="ăn bánh mochi dẻo".
             - "navigate": chỉ dùng khi mở thuần một trang ("/dashboard", "/notes", "/notes/trash", "/todos", "/wallets", "/notifications", "/profile", hoặc "/wallets/{targetId}/settings?tab=members|transfers|audit" để xem danh sách thành viên, chuyển tiền, lịch sử hoạt động của ví), điền navigatePath và walletSettingsTab ("members"|"transfers"|"audit") nếu là trang cài đặt/lịch sử ví.
             - "pin_note": ghim hoặc bỏ ghim ghi chú (ví dụ "ghim ghi chú sinh nhật 5", "bỏ ghim ghi chú ..."): notePinAction=true (ghim) hoặc false (bỏ ghim), targetType="note", targetName, targetId nếu khớp trong notes.
@@ -102,7 +103,8 @@ public sealed class GeminiVoiceDraftService : IVoiceDraftService
             "notePinAction": boolean|null,
             "walletSettingsTab": "members"|"transfers"|"audit"|null,
             "reportFromDate": string|null,
-            "reportToDate": string|null
+            "reportToDate": string|null,
+            "todoItems": [{"title": string, "priority": 1|2|3|4|null, "dueDate": string|null}]|null
           },
           "warnings": [string]
         }
@@ -284,7 +286,7 @@ public sealed class GeminiVoiceDraftService : IVoiceDraftService
 
             var missing = VoiceDraftFallbackParser.BuildMissingFields(intent, draft, warnings);
             var isReadLookup = intent is "open_wallet" or "open_note" or "open_todo" or "find_transaction" or "restore_note" or "pin_note" or "view_wallet_report";
-            var summary = isReadLookup
+            var summary = isReadLookup || (intent == "create_todo" && draft.TodoItems is { Count: > 1 })
                 ? VoiceDraftFallbackParser.BuildSummary(intent, draft)
                 : (string.IsNullOrWhiteSpace(parsed.Summary) ? $"Bản nháp ({intent})" : parsed.Summary);
 

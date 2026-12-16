@@ -525,21 +525,107 @@ public static class VoiceDraftFallbackParser
                 " ");
         }
 
-        if (string.IsNullOrWhiteSpace(draft.TodoTitle))
+        var todoBody = string.Empty;
+        if (draft.TodoItems is null || draft.TodoItems.Count <= 1)
         {
             var titleMatch = Regex.Match(
                 body,
-                @"(?:tạo|thêm|viết|nhắc)\s+(?:cho\s+(?:tôi|mình|em|anh|chị)\s+)?(?:một\s+|1\s+)?(?:công\s*việc|todo|việc\s*cần\s*làm|nhiệm\s*vụ|đầu\s*việc)(?:\s+mới)?(?:\s*(?:tên|nội\s*dung))?\s*(?:là|:)?\s*(?<title>.+)$",
+                @"(?:tạo|thêm|viết|nhắc)\s+(?:cho\s+(?:tôi|mình|em|anh|chị)\s+)?(?:một\s+|1\s+|các\s+|những\s+|danh\s+sách\s+|\d+\s+)?(?:công\s*việc|todo|việc\s*cần\s*làm|nhiệm\s*vụ|đầu\s*việc)(?:\s+mới)?(?:\s*(?:tên|nội\s*dung))?\s*(?:là|:)?\s*(?<title>.+)$",
                 RegexOptions.IgnoreCase);
-            if (titleMatch.Success)
+            todoBody = titleMatch.Success ? titleMatch.Groups["title"].Value.Trim() : body;
+
+            var splitItems = SplitMultipleTodos(todoBody, draft.TodoPriority);
+            if (splitItems.Count >= 2)
             {
-                var title = CleanPhrase(titleMatch.Groups["title"].Value);
+                draft.TodoItems = splitItems;
+                draft.TodoTitle = splitItems[0].Title;
+            }
+            else if (string.IsNullOrWhiteSpace(draft.TodoTitle) && titleMatch.Success)
+            {
+                var title = CleanPhrase(todoBody);
                 if (!string.IsNullOrWhiteSpace(title))
                     draft.TodoTitle = title;
             }
         }
 
+        if (draft.TodoItems is { Count: > 0 } && string.IsNullOrWhiteSpace(draft.TodoTitle))
+        {
+            draft.TodoTitle = draft.TodoItems[0].Title;
+        }
+
         ResolveTargetFromContext("note", draft, request.CurrentPath, request.Notes, warnings, requireManage: false);
+    }
+
+    private static List<VoiceDraftTodoDraftItem> SplitMultipleTodos(string text, int? inheritedPriority)
+    {
+        var result = new List<VoiceDraftTodoDraftItem>();
+        if (string.IsNullOrWhiteSpace(text))
+            return result;
+
+        var markerRegex = new Regex(
+            @"(?:(?:công\s*việc|todo|đầu\s*việc|nhiệm\s*vụ|việc|vậy|mục|bước)\s+)?(?:thứ\s+(?:nhất|hai|ba|tư|bốn|năm|sáu|bảy|tám|chín|mười|\d+)|số\s+\d+|\b\d+[.)])\s*(?:(?:là\b|:|-)\s*)?",
+            RegexOptions.IgnoreCase);
+
+        var matches = markerRegex.Matches(text);
+        if (matches.Count >= 2)
+        {
+            for (var i = 0; i < matches.Count; i++)
+            {
+                var start = matches[i].Index + matches[i].Length;
+                var end = i + 1 < matches.Count ? matches[i + 1].Index : text.Length;
+                if (end <= start) continue;
+
+                var rawSegment = text[start..end].Trim().Trim(',', ';', '.');
+                if (string.IsNullOrWhiteSpace(rawSegment)) continue;
+
+                var priority = ExtractTodoPriority(ref rawSegment) ?? inheritedPriority;
+                var cleaned = CleanPhrase(rawSegment);
+                if (!string.IsNullOrWhiteSpace(cleaned))
+                {
+                    result.Add(new VoiceDraftTodoDraftItem
+                    {
+                        Title = cleaned,
+                        Priority = priority,
+                        DueDate = null
+                    });
+                }
+            }
+
+            if (result.Count >= 2)
+                return result;
+
+            result.Clear();
+        }
+
+        var secondaryParts = Regex.Split(
+            text,
+            @"\s*;\s*|\s*,\s*(?=(?:công\s*việc|todo|đầu\s*việc|nhiệm\s*vụ)\b)",
+            RegexOptions.IgnoreCase);
+
+        if (secondaryParts.Length >= 2)
+        {
+            foreach (var part in secondaryParts)
+            {
+                var segment = Regex.Replace(
+                    part.Trim(),
+                    @"^(?:công\s*việc|todo|đầu\s*việc|nhiệm\s*vụ)\s*(?:(?:là\b|:|-)\s*)?",
+                    "",
+                    RegexOptions.IgnoreCase);
+                var priority = ExtractTodoPriority(ref segment) ?? inheritedPriority;
+                var cleaned = CleanPhrase(segment);
+                if (!string.IsNullOrWhiteSpace(cleaned))
+                {
+                    result.Add(new VoiceDraftTodoDraftItem
+                    {
+                        Title = cleaned,
+                        Priority = priority,
+                        DueDate = null
+                    });
+                }
+            }
+        }
+
+        return result.Count >= 2 ? result : new List<VoiceDraftTodoDraftItem>();
     }
 
     private static void ExtractUpdateTodo(
@@ -1709,11 +1795,11 @@ public static class VoiceDraftFallbackParser
             case "create_todo":
                 if (!draft.TargetId.HasValue)
                     list.Add(new("targetId", "Ghi chú gắn công việc", true, "Chọn ghi chú chứa công việc này."));
-                if (string.IsNullOrWhiteSpace(draft.TodoTitle))
+                if ((draft.TodoItems is null || draft.TodoItems.Count == 0) && string.IsNullOrWhiteSpace(draft.TodoTitle))
                     list.Add(new("todoTitle", "Tên công việc", true, "Nhập tên công việc cần làm."));
-                if (!draft.TodoPriority.HasValue)
+                if (!draft.TodoPriority.HasValue && (draft.TodoItems is null || draft.TodoItems.All(x => !x.Priority.HasValue)))
                     list.Add(new("todoPriority", "Mức độ ưu tiên", false, "Chọn mức độ: Thấp (1), Trung bình (2), Cao (3) hoặc Khẩn cấp (4)."));
-                if (string.IsNullOrWhiteSpace(draft.TodoDueDate))
+                if (string.IsNullOrWhiteSpace(draft.TodoDueDate) && (draft.TodoItems is null || draft.TodoItems.All(x => string.IsNullOrWhiteSpace(x.DueDate))))
                     list.Add(new("todoDueDate", "Hạn hoàn thành", false, "Tùy chọn: đặt thời hạn hoàn thành trong tương lai."));
                 break;
 
@@ -1807,7 +1893,9 @@ public static class VoiceDraftFallbackParser
         "update_note" => $"Mở form sửa ghi chú{(string.IsNullOrWhiteSpace(draft.TargetName) ? "" : $" \"{draft.TargetName}\"")}",
         "share_note" => $"Mở form chia sẻ ghi chú{(string.IsNullOrWhiteSpace(draft.TargetName) ? "" : $" \"{draft.TargetName}\"")}",
         "add_comment" => $"Nháp bình luận vào ghi chú{(string.IsNullOrWhiteSpace(draft.TargetName) ? "" : $" \"{draft.TargetName}\"")}",
-        "create_todo" => $"Bản nháp thêm công việc{(string.IsNullOrWhiteSpace(draft.TodoTitle) ? "" : $": \"{draft.TodoTitle}\"")}",
+        "create_todo" => draft.TodoItems is { Count: > 1 }
+            ? $"Bản nháp thêm {draft.TodoItems.Count} công việc: {string.Join(", ", draft.TodoItems.Select(x => $"\"{x.Title}\""))}"
+            : $"Bản nháp thêm công việc{(string.IsNullOrWhiteSpace(draft.TodoTitle) ? "" : $": \"{draft.TodoTitle}\"")}",
         "update_todo" => $"Mở form sửa công việc{(string.IsNullOrWhiteSpace(draft.TodoTitle) ? "" : $": \"{draft.TodoTitle}\"")}",
         "create_wallet" => $"Bản nháp tạo ví{(string.IsNullOrWhiteSpace(draft.WalletName) ? "" : $": \"{draft.WalletName}\"")}",
         "update_wallet" => $"Mở form sửa ví{(string.IsNullOrWhiteSpace(draft.TargetName) ? "" : $" \"{draft.TargetName}\"")}",

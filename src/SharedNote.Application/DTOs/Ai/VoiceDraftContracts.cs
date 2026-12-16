@@ -105,6 +105,14 @@ public sealed class VoiceDraftPayload
     public string? WalletSettingsTab { get; set; }
     public string? ReportFromDate { get; set; }
     public string? ReportToDate { get; set; }
+    public List<VoiceDraftTodoDraftItem>? TodoItems { get; set; }
+}
+
+public class VoiceDraftTodoDraftItem
+{
+    public string Title { get; set; } = string.Empty;
+    public int? Priority { get; set; }
+    public string? DueDate { get; set; }
 }
 
 public sealed class VoiceDraftResponse

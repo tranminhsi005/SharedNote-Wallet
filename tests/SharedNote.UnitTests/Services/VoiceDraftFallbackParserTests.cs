@@ -658,4 +658,52 @@ public sealed class VoiceDraftFallbackParserTests
         Assert.Equal("2026-01-01", res.Draft.ReportFromDate);
         Assert.Equal("2016-12-12", res.Draft.ReportToDate);
     }
+
+    [Fact]
+    public void Parse_CreateTodoWithVietnameseOrdinals_SplitsIntoTodoItems()
+    {
+        var noteId = Guid.NewGuid();
+        var req = new VoiceDraftRequest
+        {
+            Transcript = "Mở ghi chú làm bánh và thêm công việc công việc Thứ nhất là nhồi bột công việc thứ hai là để bột nảy công việc thứ ba là làm nóng nồi Vậy thứ tư là nướng",
+            Notes = [new VoiceDraftTargetItem { Id = noteId, Name = "Làm bánh", CanManage = true }]
+        };
+
+        var res = VoiceDraftFallbackParser.Parse(req);
+
+        Assert.Equal("create_todo", res.Intent);
+        Assert.Equal(noteId, res.Draft.TargetId);
+        Assert.NotNull(res.Draft.TodoItems);
+        Assert.Equal(4, res.Draft.TodoItems!.Count);
+        Assert.Equal("nhồi bột", res.Draft.TodoItems[0].Title);
+        Assert.Equal("để bột nảy", res.Draft.TodoItems[1].Title);
+        Assert.Equal("làm nóng nồi", res.Draft.TodoItems[2].Title);
+        Assert.Equal("nướng", res.Draft.TodoItems[3].Title);
+        Assert.All(res.Draft.TodoItems, item =>
+        {
+            Assert.Null(item.Priority);
+            Assert.Null(item.DueDate);
+        });
+    }
+
+    [Fact]
+    public void Parse_CreateTodoWithNumberedList_SplitsIntoTodoItems()
+    {
+        var noteId = Guid.NewGuid();
+        var req = new VoiceDraftRequest
+        {
+            Transcript = "thêm công việc vào ghi chú Đồ án: 1. viết báo cáo 2. làm slide 3. quay demo",
+            Notes = [new VoiceDraftTargetItem { Id = noteId, Name = "Đồ án", CanManage = true }]
+        };
+
+        var res = VoiceDraftFallbackParser.Parse(req);
+
+        Assert.Equal("create_todo", res.Intent);
+        Assert.Equal(noteId, res.Draft.TargetId);
+        Assert.NotNull(res.Draft.TodoItems);
+        Assert.Equal(3, res.Draft.TodoItems!.Count);
+        Assert.Equal("viết báo cáo", res.Draft.TodoItems[0].Title);
+        Assert.Equal("làm slide", res.Draft.TodoItems[1].Title);
+        Assert.Equal("quay demo", res.Draft.TodoItems[2].Title);
+    }
 }

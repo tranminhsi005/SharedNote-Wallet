@@ -234,6 +234,12 @@ export function NoteDetailPage() {
   const [editingComment, setEditingComment] = useState<{ id: string; content: string } | null>(null);
   const [form, setForm] = useState<Note | null>(null);
   const [todoDialog, setTodoDialog] = useState<{ open: boolean; id?: string }>({ open: false });
+  const [bulkTodoOpen, setBulkTodoOpen] = useState(false);
+  const [bulkTodoRows, setBulkTodoRows] = useState<Array<{ title: string; priority: string; dueDate: string }>>([]);
+  const [bulkTodoEvidence, setBulkTodoEvidence] = useState<AiDraftHandoffState | null>(null);
+  const [bulkTodoChecked, setBulkTodoChecked] = useState(false);
+  const [bulkTodoError, setBulkTodoError] = useState('');
+  const [bulkTodoSaving, setBulkTodoSaving] = useState(false);
   const [todoForm, setTodoForm] = useState({ title: '', priority: '2', dueDate: '' });
   const noteQuery = useQuery({ queryKey: ['note', noteId], queryFn: async () => (await api.get<ApiResponse<Note>>(`/notes/${noteId}`)).data.data, enabled: !!noteId });
   const comments = useQuery({ queryKey: ['comments', noteId], queryFn: async () => unwrapList(await api.get<any>(`/notes/${noteId}/comments`)), enabled: !!noteId });
@@ -281,6 +287,22 @@ export function NoteDetailPage() {
       return;
     }
     if (pendingDraft.intent === 'create_todo') {
+      const draftItems = pendingDraft.draft.todoItems;
+      if (draftItems && draftItems.length > 1) {
+        setBulkTodoRows(
+          draftItems.map(item => ({
+            title: item.title ?? '',
+            priority: item.priority ? String(item.priority) : '',
+            dueDate: item.dueDate ? item.dueDate.slice(0, 16) : '',
+          }))
+        );
+        setBulkTodoEvidence(pendingDraft);
+        setBulkTodoChecked(false);
+        setBulkTodoError('');
+        setBulkTodoOpen(true);
+        setPendingDraft(null);
+        return;
+      }
       setTodoForm({
         title: pendingDraft.draft.todoTitle ?? '',
         priority: pendingDraft.draft.todoPriority ? String(pendingDraft.draft.todoPriority) : '',
@@ -377,6 +399,38 @@ export function NoteDetailPage() {
     }
   };
   const toggleTodo = async (todo: Todo) => { await api.patch(`/todos/${todo.id}/${todo.isCompleted ? 'uncomplete' : 'complete'}`); queryClient.invalidateQueries({ queryKey: ['todos', noteId] }); };
+  const saveBulkTodos = async () => {
+    const validRows = bulkTodoRows.filter(row => row.title.trim() && row.priority);
+    if (!bulkTodoRows.length || validRows.length !== bulkTodoRows.length) {
+      setBulkTodoChecked(true);
+      setBulkTodoError('Vui lòng nhập đầy đủ tên và mức độ ưu tiên cho từng công việc.');
+      return;
+    }
+    setBulkTodoError('');
+    setBulkTodoSaving(true);
+    try {
+      const basePos = todos.data?.length || 0;
+      for (let i = 0; i < bulkTodoRows.length; i += 1) {
+        const row = bulkTodoRows[i];
+        await api.post(`/notes/${noteId}/todos`, {
+          title: row.title.trim(),
+          priority: Number(row.priority),
+          dueDate: noteQuery.data?.hasRecurringReminder ? null : (row.dueDate || null),
+          position: basePos + i,
+        });
+      }
+      queryClient.invalidateQueries({ queryKey: ['todos', noteId] });
+      queryClient.invalidateQueries({ queryKey: ['todos', 'calendar'] });
+      setBulkTodoOpen(false);
+      setBulkTodoRows([]);
+      setBulkTodoEvidence(null);
+      setBulkTodoChecked(false);
+    } catch (error) {
+      setBulkTodoError(extractApiError(error, 'Không thể lưu danh sách công việc.'));
+    } finally {
+      setBulkTodoSaving(false);
+    }
+  };
   const deleteTodo = async (todo: Todo) => { if (!window.confirm('Xóa công việc này?')) return; await api.delete(`/todos/${todo.id}`); queryClient.invalidateQueries({ queryKey: ['todos', noteId] }); };
 
   if (noteQuery.isLoading) return <div className="content"><Loading /></div>;
@@ -397,6 +451,7 @@ export function NoteDetailPage() {
     <Card style={{ marginTop: 16 }}><h2 className="h2"><MessageCircle size={17} /> Bình luận</h2><div className="list" style={{ marginTop: 14 }}>{comments.data?.map((item: Comment) => <div className="list-row" id={`comment-${item.id}`} key={item.id}><div className="avatar">{(item.fullName || item.username).slice(0, 1).toUpperCase()}</div><div className="grow">{editingComment?.id === item.id ? <div style={{ display: 'flex', gap: 8 }}><input className="input" value={editingComment.content} onChange={event => setEditingComment({ ...editingComment, content: event.target.value })} /><Button onClick={() => void saveComment()}>Lưu</Button><Button variant="ghost" onClick={() => setEditingComment(null)}>Hủy</Button></div> : <><strong>{item.fullName || item.username}</strong><p style={{ margin: '4px 0', color: '#ddd', whiteSpace: 'pre-wrap' }}>{item.content}</p><small className="muted">{date(item.createdAt)}</small>{(item.canEdit || item.canDelete) && <div style={{ display: 'flex', gap: 6, marginTop: 8 }}>{item.canEdit && <button className="btn btn-ghost" onClick={() => setEditingComment({ id: item.id, content: item.content })}>Sửa</button>}{item.canDelete && <button className="btn btn-danger" onClick={() => void deleteComment(item.id)}>Xóa</button>}</div>}</>}</div></div>)}</div><div style={{ display: 'flex', gap: 8, marginTop: 14 }}><input className="input" disabled={!noteQuery.data.canComment} placeholder={noteQuery.data.canComment ? 'Viết bình luận...' : 'Bạn không có quyền bình luận'} value={comment} onChange={event => setComment(event.target.value)} onKeyDown={event => { if (event.key === 'Enter') void addComment(); }} /><Button disabled={!noteQuery.data.canComment || !comment.trim()} onClick={() => void addComment()}><MessageCircle size={15} /></Button></div></Card>
     {shareOpen && <ShareDialog noteId={noteId!} shares={shares.data || []} initialDraft={shareDraft} evidence={shareEvidence} onDismissEvidence={() => setShareEvidence(null)} onClose={() => { setShareOpen(false); setShareDraft(null); setShareEvidence(null); }} onRefresh={() => queryClient.invalidateQueries({ queryKey: ['shares', noteId] })} />}
     {todoDialog.open && <div id="ai-todo-dialog" className="overlay" style={{ display: 'grid', placeItems: 'center' }}><Card style={{ width: 'min(520px,calc(100% - 32px))' }}><div className="page-header" style={{ marginBottom: 18 }}><h2 className="h2">{todoDialog.id ? 'Chỉnh sửa công việc' : 'Công việc mới'}</h2><button className="icon-btn" onClick={() => { setTodoDialog({ open: false }); setTodoEvidence(null); setTodoChecked(false); setTodoError(''); }}><X size={16} /></button></div><VoiceEvidenceBanner handoff={todoEvidence} liveMissing={[...(!todoForm.title.trim() ? [{ field: 'todoTitle', label: 'Tên công việc', required: true, suggestion: 'Nhập tên công việc cần làm' }] : []), ...(!todoForm.priority ? [{ field: 'todoPriority', label: 'Mức độ ưu tiên', required: true, suggestion: 'Chọn Thấp, Trung bình, Cao hoặc Khẩn cấp' }] : []), ...(!todoForm.dueDate && !note.hasRecurringReminder ? [{ field: 'todoDueDate', label: 'Hạn hoàn thành (tùy chọn)', required: false, suggestion: 'Chọn ngày giờ hạn hoàn thành' }] : [])]} checked={todoChecked} onCheckMissing={() => { setTodoChecked(true); focusFirstMissingField('#ai-todo-dialog'); }} onDismiss={() => { setTodoEvidence(null); setTodoChecked(false); }} /><form className="form-grid" onSubmit={event => { event.preventDefault(); void saveTodo(); }}><label><span className="label">Tên công việc</span><input className={`input ${todoChecked && !todoForm.title.trim() ? 'is-missing' : ''}`} required value={todoForm.title} onChange={event => setTodoForm({ ...todoForm, title: event.target.value })} /></label><label><span className="label">Mức độ ưu tiên</span><select className={`select ${todoChecked && !todoForm.priority ? 'is-missing' : ''}`} value={todoForm.priority} onChange={event => setTodoForm({ ...todoForm, priority: event.target.value })}><option value="" disabled>-- Chọn mức độ ưu tiên --</option><option value="4">Khẩn cấp</option><option value="3">Cao</option><option value="2">Trung bình</option><option value="1">Thấp</option></select></label><label><span className="label"><CalendarDays size={14} /> Hạn hoàn thành</span><input className={`input ${todoChecked && !todoForm.dueDate && !note.hasRecurringReminder ? 'is-missing' : ''}`} type="datetime-local" disabled={Boolean(note.hasRecurringReminder)} value={todoForm.dueDate} onChange={event => setTodoForm({ ...todoForm, dueDate: event.target.value })} />{note.hasRecurringReminder && <small className="muted">Ghi chú định kỳ: công việc không có hạn riêng.</small>}</label>{todoError && <div className="inline-error">{todoError}</div>}<div className="form-actions"><Button variant="ghost" type="button" onClick={() => { setTodoDialog({ open: false }); setTodoEvidence(null); setTodoChecked(false); setTodoError(''); }}>Hủy</Button><Button type="submit" disabled={!todoForm.title.trim() || !todoForm.priority}>Lưu công việc</Button></div></form></Card></div>}
+    {bulkTodoOpen && <div id="ai-bulk-todo-dialog" className="overlay" style={{ display: 'grid', placeItems: 'center' }}><Card style={{ width: 'min(760px,calc(100% - 32px))', maxHeight: '88vh', overflowY: 'auto' }}><div className="page-header" style={{ marginBottom: 18 }}><h2 className="h2">Thêm nhiều công việc ({bulkTodoRows.length})</h2><button className="icon-btn" onClick={() => { setBulkTodoOpen(false); setBulkTodoEvidence(null); setBulkTodoChecked(false); setBulkTodoError(''); }}><X size={16} /></button></div><VoiceEvidenceBanner handoff={bulkTodoEvidence} liveMissing={[...(bulkTodoRows.some(row => !row.title.trim()) ? [{ field: 'todoTitle', label: 'Tên công việc còn trống', required: true, suggestion: 'Điền tên cho từng dòng công việc' }] : []), ...(bulkTodoRows.some(row => !row.priority) ? [{ field: 'todoPriority', label: 'Mức độ ưu tiên chưa chọn', required: true, suggestion: 'Chọn Thấp, Trung bình, Cao hoặc Khẩn cấp cho từng dòng' }] : []), ...(!note.hasRecurringReminder && bulkTodoRows.some(row => !row.dueDate) ? [{ field: 'todoDueDate', label: 'Hạn hoàn thành (tùy chọn)', required: false, suggestion: 'Có thể đặt hạn hoàn thành riêng cho từng công việc' }] : [])]} checked={bulkTodoChecked} onCheckMissing={() => { setBulkTodoChecked(true); focusFirstMissingField('#ai-bulk-todo-dialog'); }} onDismiss={() => { setBulkTodoEvidence(null); setBulkTodoChecked(false); }} /><form className="form-grid" onSubmit={event => { event.preventDefault(); void saveBulkTodos(); }}><div className="ai-bulk-todo-list">{bulkTodoRows.map((row, index) => <div className="ai-bulk-todo-row" key={index}><span className="badge">#{index + 1}</span><input className={`input ${bulkTodoChecked && !row.title.trim() ? 'is-missing' : ''}`} placeholder="Tên công việc..." value={row.title} onChange={event => setBulkTodoRows(prev => prev.map((item, idx) => idx === index ? { ...item, title: event.target.value } : item))} /><select className={`select ${bulkTodoChecked && !row.priority ? 'is-missing' : ''}`} value={row.priority} onChange={event => setBulkTodoRows(prev => prev.map((item, idx) => idx === index ? { ...item, priority: event.target.value } : item))}><option value="" disabled>-- Ưu tiên --</option><option value="4">Khẩn cấp</option><option value="3">Cao</option><option value="2">Trung bình</option><option value="1">Thấp</option></select><input className={`input ${bulkTodoChecked && !row.dueDate && !note.hasRecurringReminder ? 'is-missing' : ''}`} type="datetime-local" disabled={Boolean(note.hasRecurringReminder)} value={row.dueDate} onChange={event => setBulkTodoRows(prev => prev.map((item, idx) => idx === index ? { ...item, dueDate: event.target.value } : item))} /><button type="button" className="icon-btn" disabled={bulkTodoRows.length <= 1} onClick={() => setBulkTodoRows(prev => prev.filter((_, idx) => idx !== index))} aria-label="Xóa dòng"><Trash2 size={14} /></button></div>)}</div>{note.hasRecurringReminder && <small className="muted">Ghi chú định kỳ: công việc không có hạn riêng.</small>}{bulkTodoError && <div className="inline-error">{bulkTodoError}</div>}<div className="form-actions" style={{ justifyContent: 'space-between' }}><Button variant="ghost" type="button" onClick={() => setBulkTodoRows(prev => [...prev, { title: '', priority: '', dueDate: '' }])}><Plus size={14} /> Thêm dòng</Button><div style={{ display: 'flex', gap: 10 }}><Button variant="ghost" type="button" onClick={() => { setBulkTodoOpen(false); setBulkTodoEvidence(null); setBulkTodoChecked(false); setBulkTodoError(''); }}>Hủy</Button><Button type="submit" disabled={bulkTodoSaving || !bulkTodoRows.length || bulkTodoRows.some(row => !row.title.trim() || !row.priority)}>{bulkTodoSaving ? 'Đang lưu...' : `Lưu tất cả (${bulkTodoRows.length})`}</Button></div></div></form></Card></div>}
   </div>;
 }
 

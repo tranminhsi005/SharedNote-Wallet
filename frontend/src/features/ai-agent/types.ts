@@ -105,6 +105,13 @@ export type VoiceDraftPayload = {
   walletSettingsTab?: "members" | "transfers" | "audit" | null;
   reportFromDate?: string | null;
   reportToDate?: string | null;
+  todoItems?: VoiceDraftTodoDraftItem[] | null;
+};
+
+export type VoiceDraftTodoDraftItem = {
+  title: string;
+  priority?: number | null;
+  dueDate?: string | null;
 };
 
 export type VoiceDraftResponse = {
