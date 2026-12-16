@@ -540,4 +540,122 @@ public sealed class VoiceDraftFallbackParserTests
         Assert.Equal(2_000_000m, res.Draft.TransactionAmount);
         Assert.Equal("tiền thưởng", res.Draft.TransactionDescription);
     }
+
+    [Fact]
+    public void Parse_PinAndUnpinNote_RoutesToPinNoteInsteadOfCreateNoteOrDelete()
+    {
+        var noteId = Guid.NewGuid();
+        var notes = new List<VoiceDraftTargetItem>
+        {
+            new() { Id = noteId, Name = "Sinh nhật 5", CanManage = true }
+        };
+
+        var pinRes = VoiceDraftFallbackParser.Parse(new VoiceDraftRequest
+        {
+            Transcript = "ghim ghi chú sinh nhật 5",
+            Notes = notes
+        });
+        Assert.Equal("pin_note", pinRes.Intent);
+        Assert.True(pinRes.Draft.NotePinAction);
+        Assert.Equal(noteId, pinRes.Draft.TargetId);
+        Assert.Equal("/notes", pinRes.Draft.NavigatePath);
+
+        var unpinRes = VoiceDraftFallbackParser.Parse(new VoiceDraftRequest
+        {
+            Transcript = "bỏ ghim ghi chú sinh nhật 5",
+            Notes = notes
+        });
+        Assert.Equal("pin_note", unpinRes.Intent);
+        Assert.False(unpinRes.Draft.NotePinAction);
+        Assert.Equal(noteId, unpinRes.Draft.TargetId);
+    }
+
+    [Fact]
+    public void Parse_UpdateNoteTitleAndContentWithTieuDePrefix_ExtractsCleanTitleAndContent()
+    {
+        var noteId = Guid.NewGuid();
+        var req = new VoiceDraftRequest
+        {
+            Transcript = "sửa tiêu đề ghi chú sinh nhật 5 thành ABC và nội dung là 1 2 3",
+            Notes = [new VoiceDraftTargetItem { Id = noteId, Name = "Sinh nhật 5", CanManage = true }]
+        };
+
+        var res = VoiceDraftFallbackParser.Parse(req);
+
+        Assert.Equal("update_note", res.Intent);
+        Assert.Equal(noteId, res.Draft.TargetId);
+        Assert.Equal("ABC", res.Draft.NoteTitle);
+        Assert.Equal("1 2 3", res.Draft.NoteContent);
+    }
+
+    [Fact]
+    public void Parse_UpdateWalletTitle_ResolvesWalletAndExtractsNewName()
+    {
+        var walletId = Guid.NewGuid();
+        var req = new VoiceDraftRequest
+        {
+            Transcript = "sửa tiêu đề ví 7 tháng 12 thành ví a b c",
+            Wallets = [new VoiceDraftTargetItem { Id = walletId, Name = "Ví 7/12", CanManage = true }]
+        };
+
+        var res = VoiceDraftFallbackParser.Parse(req);
+
+        Assert.Equal("update_wallet", res.Intent);
+        Assert.Equal(walletId, res.Draft.TargetId);
+        Assert.Equal("ví a b c", res.Draft.WalletName);
+    }
+
+    [Fact]
+    public void Parse_CreateWalletWithoutOptionalFields_HasNoRequiredInitialBalanceError()
+    {
+        var req = new VoiceDraftRequest
+        {
+            Transcript = "tạo ví du lịch loại Personal tiền tệ VND"
+        };
+
+        var res = VoiceDraftFallbackParser.Parse(req);
+
+        Assert.Equal("create_wallet", res.Intent);
+        Assert.DoesNotContain(res.MissingFields, f => f.Required);
+        Assert.Contains(res.MissingFields, f => f.Field == "walletInitialBalance" && !f.Required);
+    }
+
+    [Theory]
+    [InlineData("Xem danh sách thành viên của ví 7 tháng 12", "members")]
+    [InlineData("Xem danh sách chuyển tiền của ví 7 tháng 12", "transfers")]
+    [InlineData("Xem lịch sử hoạt động của ví 7 tháng 12", "audit")]
+    public void Parse_WalletSettingsTabs_NavigatesToWalletSettingsWithCorrectTab(string transcript, string expectedTab)
+    {
+        var walletId = Guid.NewGuid();
+        var req = new VoiceDraftRequest
+        {
+            Transcript = transcript,
+            Wallets = [new VoiceDraftTargetItem { Id = walletId, Name = "Ví 7/12", CanManage = true }]
+        };
+
+        var res = VoiceDraftFallbackParser.Parse(req);
+
+        Assert.Equal("navigate", res.Intent);
+        Assert.Equal(walletId, res.Draft.TargetId);
+        Assert.Equal(expectedTab, res.Draft.WalletSettingsTab);
+        Assert.Equal($"/wallets/{walletId}/settings?tab={expectedTab}", res.Draft.NavigatePath);
+    }
+
+    [Fact]
+    public void Parse_ViewWalletReportWithSpokenDateRange_ExtractsIsoDates()
+    {
+        var walletId = Guid.NewGuid();
+        var req = new VoiceDraftRequest
+        {
+            Transcript = "Xem Báo cáo thu chi theo tháng từ ngày 1 tháng 1 năm 2026 đến ngày 12 tháng 12 năm 2016",
+            Wallets = [new VoiceDraftTargetItem { Id = walletId, Name = "Ví 7/12", CanManage = true }]
+        };
+
+        var res = VoiceDraftFallbackParser.Parse(req);
+
+        Assert.Equal("view_wallet_report", res.Intent);
+        Assert.Equal(walletId, res.Draft.TargetId);
+        Assert.Equal("2026-01-01", res.Draft.ReportFromDate);
+        Assert.Equal("2016-12-12", res.Draft.ReportToDate);
+    }
 }

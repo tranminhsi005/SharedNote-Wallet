@@ -56,13 +56,21 @@ export function WalletSettingsPage() {
   const queryClient = useQueryClient();
 
   useEffect(() => {
+    const searchTab = new URLSearchParams(location.search).get("tab");
     const aiDraft = (location.state as { aiDraft?: AiDraftHandoffState } | null)?.aiDraft;
-    if (!aiDraft || aiDraft.intent !== "share_wallet") return;
-    setTab("members");
-    setEmail(aiDraft.draft.shareUsernameOrEmail ?? "");
-    setRole(aiDraft.draft.walletRole ? String(aiDraft.draft.walletRole) : "");
-    setAiEvidence(aiDraft);
-    setAiChecked(false);
+    const resolvedTab = aiDraft?.draft?.walletSettingsTab ?? searchTab;
+    if (resolvedTab === "members" || resolvedTab === "transfers" || resolvedTab === "audit") {
+      setTab(resolvedTab);
+    }
+
+    if (!aiDraft) return;
+    if (aiDraft.intent === "share_wallet") {
+      setTab("members");
+      setEmail(aiDraft.draft.shareUsernameOrEmail ?? "");
+      setRole(aiDraft.draft.walletRole ? String(aiDraft.draft.walletRole) : "");
+      setAiEvidence(aiDraft);
+      setAiChecked(false);
+    }
     navigate(location.pathname + location.search, { replace: true, state: null });
   }, [location.pathname, location.search, location.state, navigate]);
 

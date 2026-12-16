@@ -13,8 +13,8 @@ import type { AiDraftHandoffState, VoiceDraftMissingField } from '../ai-agent/ty
 const unwrapList = (response: any) => response.data?.data ?? response.data ?? [];
 const priorityLabel = (priority: number) => priority === 4 ? 'Khẩn cấp' : priority === 3 ? 'Cao' : priority === 2 ? 'Trung bình' : 'Thấp';
 
-function NoteCard({ note, onAction }: { note: Note; onAction: (path: string, method: 'post' | 'delete') => void }) {
-  return <Card className="interactive" style={{ borderColor: note.color || undefined }}>
+function NoteCard({ note, onAction, highlighted }: { note: Note; onAction: (path: string, method: 'post' | 'delete') => void; highlighted?: boolean }) {
+  return <Card id={`note-card-${note.id}`} className={`interactive ${highlighted ? 'ai-found-highlight' : ''}`} style={{ borderColor: note.color || undefined }}>
     <div style={{ display: 'flex', justifyContent: 'space-between', gap: 10 }}>
       <Link to={`/notes/${note.id}`} className="h2" style={{ color: '#fff', textDecoration: 'none' }}>{note.title || 'Không tiêu đề'}</Link>
       <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}><span className="badge">{note.permission === 1 ? 'Viewer' : note.permission === 2 ? 'Commenter' : note.permission === 3 ? 'Editor' : 'Owner'}</span>{note.isExpired && <span className="badge badge-danger">Đã hết hạn</span>}</div>
@@ -40,6 +40,8 @@ export function NotesPage() {
   const [show, setShow] = useState(false);
   const [aiEvidence, setAiEvidence] = useState<AiDraftHandoffState | null>(null);
   const [aiChecked, setAiChecked] = useState(false);
+  const [highlightedNoteId, setHighlightedNoteId] = useState<string | null>(null);
+  const [pinHint, setPinHint] = useState<{ noteId: string; title: string; isPin: boolean } | null>(null);
   const [createError, setCreateError] = useState('');
   const [creating, setCreating] = useState(false);
   const [form, setForm] = useState({ title: '', content: '', color: '', expiresAt: '', hasRecurringReminder: false, recurrenceUnit: 'day', recurrenceInterval: '1', recurrenceAt: '' });
@@ -53,6 +55,24 @@ export function NotesPage() {
       setSearchInput(q);
       setSearch(q.trim());
       setPage(1);
+      navigate(location.pathname + location.search, { replace: true, state: null });
+      return;
+    }
+    if (aiDraft.intent === 'pin_note') {
+      const targetId = aiDraft.draft.targetId ?? null;
+      const targetTitle = aiDraft.draft.targetName ?? aiDraft.draft.searchQuery ?? '';
+      if (targetTitle) {
+        setSearchInput(targetTitle);
+        setSearch(targetTitle.trim());
+        setPage(1);
+      }
+      if (targetId) {
+        setHighlightedNoteId(targetId);
+        setPinHint({ noteId: targetId, title: targetTitle, isPin: aiDraft.draft.notePinAction !== false });
+        window.setTimeout(() => {
+          document.getElementById(`note-card-${targetId}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        }, 240);
+      }
       navigate(location.pathname + location.search, { replace: true, state: null });
       return;
     }
@@ -117,6 +137,10 @@ export function NotesPage() {
   };
   const action = async (path: string, method: 'post' | 'delete') => {
     await api[method](path);
+    if (path.endsWith('/pin') || path.endsWith('/unpin')) {
+      setPinHint(null);
+      setHighlightedNoteId(null);
+    }
     queryClient.invalidateQueries({ queryKey: ['notes'] });
     queryClient.invalidateQueries({ queryKey: ['trash'] });
   };
@@ -158,7 +182,8 @@ export function NotesPage() {
         </button>
       )}
     </div>
-    {query.isLoading ? <Loading /> : query.isError ? <ErrorBox onRetry={() => query.refetch()} /> : query.data?.items.length ? <div className="grid notes-grid" style={{ gridTemplateColumns: 'repeat(auto-fill,minmax(260px,1fr))', opacity: query.isFetching ? 0.5 : 1, transition: 'opacity 0.2s' }}>{query.data.items.map((note: Note) => <NoteCard key={note.id} note={note} onAction={action} />)}</div> : <Card><Empty title={search ? 'Không tìm thấy ghi chú' : view === 'expired' ? 'Chưa có ghi chú quá hạn' : 'Chưa có ghi chú'}>{view === 'expired' ? 'Các ghi chú đến hạn hoặc có công việc quá hạn sẽ hiển thị ở đây.' : 'Hãy tạo ghi chú đầu tiên.'}</Empty></Card>}
+    {pinHint && <div className="ai-form-checkbar" style={{ marginBottom: 12 }}><div className="ai-form-checkbar-row"><div className="ai-form-checkbar-meta"><span className="ai-form-checkbar-tag">Nháp AI</span><span className="ai-form-checkbar-status is-ready">Bấm biểu tượng Ghim ở ghi chú “{pinHint.title}” để tự {pinHint.isPin ? 'ghim' : 'bỏ ghim'}.</span></div><button type="button" className="ai-check-dismiss" onClick={() => { setPinHint(null); setHighlightedNoteId(null); }} aria-label="Ẩn gợi ý"><X size={13} /></button></div></div>}
+    {query.isLoading ? <Loading /> : query.isError ? <ErrorBox onRetry={() => query.refetch()} /> : query.data?.items.length ? <div className="grid notes-grid" style={{ gridTemplateColumns: 'repeat(auto-fill,minmax(260px,1fr))', opacity: query.isFetching ? 0.5 : 1, transition: 'opacity 0.2s' }}>{query.data.items.map((note: Note) => <NoteCard key={note.id} note={note} onAction={action} highlighted={highlightedNoteId === note.id} />)}</div> : <Card><Empty title={search ? 'Không tìm thấy ghi chú' : view === 'expired' ? 'Chưa có ghi chú quá hạn' : 'Chưa có ghi chú'}>{view === 'expired' ? 'Các ghi chú đến hạn hoặc có công việc quá hạn sẽ hiển thị ở đây.' : 'Hãy tạo ghi chú đầu tiên.'}</Empty></Card>}
     {!!pagination && <Pagination page={page} totalPages={pagination.totalPages} onChange={setPage} />}
     {show && <div id="ai-create-note-modal" className="overlay" style={{ display: 'grid', placeItems: 'center' }}><Card style={{ width: 'min(560px,calc(100% - 32px))' }}><div className="page-header" style={{ marginBottom: 20 }}><h2 className="h2">Ghi chú mới</h2><button className="icon-btn" onClick={() => { setShow(false); setAiEvidence(null); setAiChecked(false); setCreateError(''); }}><X size={16} /></button></div><VoiceEvidenceBanner handoff={aiEvidence} liveMissing={createMissing} checked={aiChecked} onCheckMissing={() => { setAiChecked(true); focusFirstMissingField('#ai-create-note-modal'); }} onDismiss={() => { setAiEvidence(null); setAiChecked(false); }} /><form className="form-grid" onSubmit={(event: FormEvent) => { event.preventDefault(); void create(); }}><label><span className="label">Tiêu đề</span><input className={`input ${aiChecked && !form.title.trim() ? 'is-missing' : ''}`} required value={form.title} onChange={event => setForm({ ...form, title: event.target.value })} /></label><label><span className="label">Nội dung</span><textarea className={`textarea ${aiChecked && !form.content.trim() ? 'is-missing' : ''}`} value={form.content} onChange={event => setForm({ ...form, content: event.target.value })} /></label><label><span className="label">Hết hạn (tùy chọn)</span><input className={`input ${aiChecked && !form.expiresAt && !form.hasRecurringReminder ? 'is-missing' : ''}`} type="datetime-local" value={form.expiresAt} onChange={event => setForm({ ...form, expiresAt: event.target.value })} /></label><label className="checkbox-row"><input type="checkbox" checked={form.hasRecurringReminder} onChange={event => setForm({ ...form, hasRecurringReminder: event.target.checked })} /><span>Nhắc nhở định kỳ</span></label>{form.hasRecurringReminder && <><div className="form-grid" style={{ gridTemplateColumns: "1fr 1fr" }}><label><span className="label">Lặp theo</span><select className="select" value={form.recurrenceUnit} onChange={event => setForm({ ...form, recurrenceUnit: event.target.value })}><option value="day">Ngày</option><option value="month">Tháng</option><option value="year">Năm</option></select></label><label><span className="label">Mỗi</span><input className="input" type="number" min="1" value={form.recurrenceInterval} onChange={event => setForm({ ...form, recurrenceInterval: event.target.value })} /></label></div><label><span className="label">Bắt đầu nhắc lúc</span><input className="input" required type="datetime-local" value={form.recurrenceAt || form.expiresAt} onChange={event => setForm({ ...form, recurrenceAt: event.target.value })} /></label></>}<label><span className="label">Màu ghi chú (tùy chọn)</span><input type="color" value={form.color || '#C6FF3D'} onChange={event => setForm({ ...form, color: event.target.value })} style={{ width: 64, height: 40, padding: 3, background: 'transparent', border: '1px solid var(--border)', borderRadius: 8 }} /></label>{createError && <div className="inline-error">{createError}</div>}<div className="form-actions"><Button variant="ghost" type="button" onClick={() => { setShow(false); setAiEvidence(null); setAiChecked(false); setCreateError(''); }}>Hủy</Button><Button type="submit" disabled={creating}>{creating ? 'Đang tạo...' : 'Tạo ghi chú'}</Button></div></form></Card></div>}
   </div>;

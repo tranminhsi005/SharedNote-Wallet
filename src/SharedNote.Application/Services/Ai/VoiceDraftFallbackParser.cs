@@ -94,6 +94,18 @@ public static class VoiceDraftFallbackParser
         @"\b(khôi\s*phục|phục\s*hồi|lấy\s*lại|restore)\s+(?:lại\s+)?(?:(?:cái|các)\s+)?(?:ghi\s*chú|note)\b|\b(?:mở|vào)\s+thùng\s*rác\b.*?\b(?:khôi\s*phục|phục\s*hồi|lấy\s*lại|restore)\b",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
+    private static readonly Regex PinNoteRegex = new(
+        @"\b(bỏ\s*ghim|hủy\s*ghim|huỷ\s*ghim|gỡ\s*ghim|unpin|ghim|pin)\s+(?:lại\s+)?(?:(?:cái|một|1)\s+)?(?:ghi\s*chú|note)\b",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+    private static readonly Regex WalletReportRegex = new(
+        @"\b(báo\s*cáo\s*thu\s*chi|báo\s*cáo\s*theo\s*tháng|thống\s*kê\s*thu\s*chi|thống\s*kê\s*ví|báo\s*cáo\s*ví)\b",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+    private static readonly Regex WalletSettingsViewRegex = new(
+        @"(?:xem|mở|vào|đi\s*tới|hiển\s*thị|kiểm\s*tra)\s+(?:(?:danh\s*sách|lịch\s*sử|nhật\s*ký)\s+)?(?:thành\s*viên|chuyển\s*tiền|hoạt\s*động|cài\s*đặt|quản\s*lý|audit\s*log)\s+(?:(?:của|trong|ở)\s+)?(?:ví|quỹ|wallet)\b",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
     private static readonly Regex CompoundActionClauseRegex = new(
         @"\b(?:và|rồi|để)\s+(?:tạo|thêm|viết|lưu|ghi|sửa|chỉnh\s*sửa|cập\s*nhật|chia\s*sẻ|bình\s*luận|comment|chuyển\s*tiền|chuyển\s*khoản|chi|thu)\b",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
@@ -184,6 +196,14 @@ public static class VoiceDraftFallbackParser
                 draft.TargetType = "note";
                 ExtractRestoreNote(transcript, draft, request, warnings);
                 break;
+            case "pin_note":
+                draft.TargetType = "note";
+                ExtractPinNote(transcript, draft, request, warnings);
+                break;
+            case "view_wallet_report":
+                draft.TargetType = "wallet";
+                ExtractWalletReport(transcript, draft, request, warnings);
+                break;
             case "unsupported":
                 break;
             default:
@@ -239,8 +259,14 @@ public static class VoiceDraftFallbackParser
                (hasUpdateVerb && ProfilePhraseRegex.IsMatch(text));
     }
 
+    public static bool IsPinNoteRequest(string? transcript) =>
+        !string.IsNullOrWhiteSpace(transcript) && PinNoteRegex.IsMatch(transcript);
+
     public static string DetectIntent(string transcript, string? currentPath)
     {
+        if (IsPinNoteRequest(transcript))
+            return "pin_note";
+
         if (IsDeleteRequest(transcript))
             return "unsupported";
 
@@ -249,7 +275,10 @@ public static class VoiceDraftFallbackParser
 
         var stripped = LeadingPolitePrefixRegex.Replace(transcript.Trim(), string.Empty).Trim();
         var isUpdate = UpdateVerbRegex.IsMatch(transcript) ||
-                       Regex.IsMatch(transcript, @"\b(sửa|cập\s*nhật)\s+(?:ghi\s*chú|note|ví|công\s*việc|todo|giao\s*dịch|hồ\s*sơ)", RegexOptions.IgnoreCase);
+                       Regex.IsMatch(
+                           transcript,
+                           @"\b(sửa|chỉnh\s*sửa|cập\s*nhật|đổi)\s+(?:(?:tiêu\s*đề|tên|nội\s*dung|mô\s*tả|loại|tiền\s*tệ)\s+(?:của\s+)?)?(?:ghi\s*chú|note|ví|quỹ|wallet|công\s*việc|todo|giao\s*dịch|hồ\s*sơ)",
+                           RegexOptions.IgnoreCase);
         var hasShare = SharePhraseRegex.IsMatch(transcript);
         var hasWalletWord = WalletWordRegex.IsMatch(transcript);
         var hasNoteWord = NoteWordRegex.IsMatch(transcript);
@@ -257,12 +286,17 @@ public static class VoiceDraftFallbackParser
         if (HasProfileUpdateCue(transcript))
             return "update_profile";
 
+        if (WalletReportRegex.IsMatch(transcript))
+            return "view_wallet_report";
+
+        if (WalletSettingsViewRegex.IsMatch(transcript) || NavigateWalletSettingsRegex.IsMatch(transcript))
+            return "navigate";
+
         if (!CompoundActionClauseRegex.IsMatch(transcript) && FindTransactionRegex.IsMatch(transcript))
             return "find_transaction";
 
         if (NavigatePageRegex.IsMatch(transcript) ||
-            NavigateNamedSectionRegex.IsMatch(transcript) ||
-            NavigateWalletSettingsRegex.IsMatch(transcript))
+            NavigateNamedSectionRegex.IsMatch(transcript))
         {
             return "navigate";
         }
@@ -358,7 +392,7 @@ public static class VoiceDraftFallbackParser
         }
     }
 
-    private static void ExtractUpdateNote(
+    public static void ExtractUpdateNote(
         string text,
         VoiceDraftPayload draft,
         VoiceDraftRequest request,
@@ -369,10 +403,10 @@ public static class VoiceDraftFallbackParser
 
         var targetMatch = Regex.Match(
             body,
-            @"(?:sửa|chỉnh\s*sửa|cập\s*nhật|đổi)\s+(?:ghi\s*chú|note)\s+(?<target>.+?)(?=\s+(?:thành|tiêu\s*đề|nội\s*dung|chi\s*tiết|$))",
+            @"(?:sửa|chỉnh\s*sửa|cập\s*nhật|đổi)\s+(?:(?:tiêu\s*đề|tên|nội\s*dung|chi\s*tiết)\s+(?:của\s+)?)?(?:ghi\s*chú|note)\s+(?<target>.+?)(?=\s*(?:,?\s*(?:và\s+)?(?:thành\b|là\b|tiêu\s*đề\b|nội\s*dung\b|chi\s*tiết\b)|$))",
             RegexOptions.IgnoreCase);
 
-        if (targetMatch.Success)
+        if (targetMatch.Success && string.IsNullOrWhiteSpace(draft.TargetName))
         {
             var candidate = CleanPhrase(targetMatch.Groups["target"].Value);
             if (!string.IsNullOrWhiteSpace(candidate) &&
@@ -382,21 +416,46 @@ public static class VoiceDraftFallbackParser
             }
         }
 
-        var titleMatch = Regex.Match(
-            body,
-            @"(?:tiêu\s*đề(?:\s*mới)?(?:\s*(?:là|thành|:))?|đổi\s+tên\s+thành)\s+(?<val>.+?)(?=\s*(?:,?\s*(?:nội\s*dung|chi\s*tiết|$)))",
-            RegexOptions.IgnoreCase);
-        if (titleMatch.Success)
-            draft.NoteTitle = CleanPhrase(titleMatch.Groups["val"].Value);
+        if (string.IsNullOrWhiteSpace(draft.NoteTitle))
+        {
+            var directTitleMatch = Regex.Match(
+                body,
+                @"(?:sửa|chỉnh\s*sửa|cập\s*nhật|đổi)\s+(?:(?:tiêu\s*đề|tên)\s+(?:của\s+)?)?(?:ghi\s*chú|note)\s+.+?\s+(?:thành|là)\s+(?<val>.+?)(?=\s*(?:,?\s*(?:và\s+)?(?:nội\s*dung|chi\s*tiết)|$))",
+                RegexOptions.IgnoreCase);
 
-        var contentMatch = Regex.Match(
-            body,
-            @"(?:nội\s*dung(?:\s*mới)?|chi\s*tiết)(?:\s*(?:là|thành|:))?\s+(?<val>.+)$",
-            RegexOptions.IgnoreCase);
-        if (contentMatch.Success)
-            draft.NoteContent = CleanPhrase(contentMatch.Groups["val"].Value);
+            var titleMatch = directTitleMatch.Success
+                ? directTitleMatch
+                : Regex.Match(
+                    body,
+                    @"(?:tiêu\s*đề(?:\s*mới)?\s*(?:là|thành|:)|đổi\s+(?:tên|tiêu\s*đề)\s+thành)\s+(?<val>.+?)(?=\s*(?:,?\s*(?:và\s+)?(?:nội\s*dung|chi\s*tiết)|$))",
+                    RegexOptions.IgnoreCase);
 
-        ResolveTargetFromContext("note", draft, request.CurrentPath, request.Notes, warnings, requireManage: false);
+            if (titleMatch.Success &&
+                !Regex.IsMatch(body, @"^(?:hãy\s+|làm\s*ơn\s+|giúp\s+(?:tôi|mình)\s+)?(?:sửa|chỉnh\s*sửa|cập\s*nhật|đổi)\s+(?:nội\s*dung|chi\s*tiết)\s+", RegexOptions.IgnoreCase))
+            {
+                draft.NoteTitle = CleanPhrase(titleMatch.Groups["val"].Value);
+            }
+        }
+
+        if (string.IsNullOrWhiteSpace(draft.NoteContent))
+        {
+            var directContentMatch = Regex.Match(
+                body,
+                @"(?:sửa|chỉnh\s*sửa|cập\s*nhật|đổi)\s+(?:nội\s*dung|chi\s*tiết)\s+(?:của\s+)?(?:ghi\s*chú|note)\s+.+?\s+(?:thành|là)\s+(?<val>.+?)(?=\s*(?:,?\s*(?:và\s+)?(?:tiêu\s*đề|tên)|$))",
+                RegexOptions.IgnoreCase);
+
+            var contentMatch = directContentMatch.Success
+                ? directContentMatch
+                : Regex.Match(
+                    body,
+                    @"(?:nội\s*dung(?:\s*mới)?|chi\s*tiết)\s*(?:là|thành|:)\s+(?<val>.+)$|(?<!(?:sửa|chỉnh\s*sửa|cập\s*nhật|đổi)\s+)(?:nội\s*dung(?:\s*mới)?|chi\s*tiết)\s+(?!của\s+(?:ghi\s*chú|note)\b)(?!ghi\s*chú\b)(?!note\b)(?<val>.+)$",
+                    RegexOptions.IgnoreCase);
+
+            if (contentMatch.Success)
+                draft.NoteContent = CleanPhrase(contentMatch.Groups["val"].Value);
+        }
+
+        ResolveTargetFromContext("note", draft, request.CurrentPath, request.Notes, warnings, requireManage: false, preferBestMatch: true);
     }
 
     private static void ExtractAddComment(
@@ -584,7 +643,7 @@ public static class VoiceDraftFallbackParser
         }
     }
 
-    private static void ExtractUpdateWallet(
+    public static void ExtractUpdateWallet(
         string text,
         VoiceDraftPayload draft,
         VoiceDraftRequest request,
@@ -592,27 +651,39 @@ public static class VoiceDraftFallbackParser
     {
         var targetMatch = Regex.Match(
             text,
-            @"(?:sửa|chỉnh\s*sửa|cập\s*nhật|đổi)\s+(?:ví|quỹ|wallet)\s+(?<target>.+?)(?=\s+(?:thành|tên|loại|tiền\s*tệ|mô\s*tả|$))",
+            @"(?:sửa|chỉnh\s*sửa|cập\s*nhật|đổi)\s+(?:(?:tiêu\s*đề|tên|mô\s*tả|loại|tiền\s*tệ)\s+(?:của\s+)?)?(?:ví|quỹ|wallet)\s+(?<target>.+?)(?=\s+(?:thành|tên|tiêu\s*đề|loại|tiền\s*tệ|mô\s*tả|$))",
             RegexOptions.IgnoreCase);
-        if (targetMatch.Success)
+        if (targetMatch.Success && string.IsNullOrWhiteSpace(draft.TargetName))
         {
             var candidate = CleanPhrase(targetMatch.Groups["target"].Value);
             if (!Regex.IsMatch(candidate, @"^(này|hiện\s*tại)$", RegexOptions.IgnoreCase))
                 draft.TargetName = candidate;
         }
 
-        var nameMatch = Regex.Match(
-            text,
-            @"(?:tên\s*(?:ví)?\s*(?:mới)?\s*(?:là|thành|:)|đổi\s*(?:tên)?\s*thành)\s+(?<val>.+?)(?=\s*(?:,?\s*(?:loại|tiền\s*tệ|mô\s*tả|$)))",
-            RegexOptions.IgnoreCase);
-        if (nameMatch.Success)
-            draft.WalletName = CleanPhrase(nameMatch.Groups["val"].Value);
+        if (string.IsNullOrWhiteSpace(draft.WalletName))
+        {
+            var directNameMatch = Regex.Match(
+                text,
+                @"(?:sửa|chỉnh\s*sửa|cập\s*nhật|đổi)\s+(?:(?:tiêu\s*đề|tên)\s+(?:của\s+)?)?(?:ví|quỹ|wallet)\s+.+?\s+(?:thành|là)\s+(?<val>.+?)(?=\s*(?:,?\s*(?:và\s+)?(?:loại|tiền\s*tệ|mô\s*tả)|$))",
+                RegexOptions.IgnoreCase);
+            var nameMatch = directNameMatch.Success
+                ? directNameMatch
+                : Regex.Match(
+                    text,
+                    @"(?:tên|tiêu\s*đề)(?:\s*ví)?(?:\s*mới)?\s*(?:là|thành|:)\s+(?<val>.+?)(?=\s*(?:,?\s*(?:loại|tiền\s*tệ|mô\s*tả|$)))",
+                    RegexOptions.IgnoreCase);
+            if (nameMatch.Success)
+                draft.WalletName = CleanPhrase(nameMatch.Groups["val"].Value);
+        }
 
-        var descMatch = Regex.Match(text, @"mô\s*tả(?:\s*(?:mới)?(?:\s*là|:))?\s+(?<val>.+)$", RegexOptions.IgnoreCase);
-        if (descMatch.Success)
-            draft.WalletDescription = CleanPhrase(descMatch.Groups["val"].Value);
+        if (string.IsNullOrWhiteSpace(draft.WalletDescription))
+        {
+            var descMatch = Regex.Match(text, @"mô\s*tả(?:\s*(?:mới)?(?:\s*là|thành|:))?\s+(?<val>.+)$", RegexOptions.IgnoreCase);
+            if (descMatch.Success)
+                draft.WalletDescription = CleanPhrase(descMatch.Groups["val"].Value);
+        }
 
-        ResolveTargetFromContext("wallet", draft, request.CurrentPath, request.Wallets, warnings, requireManage: true);
+        ResolveTargetFromContext("wallet", draft, request.CurrentPath, request.Wallets, warnings, requireManage: true, preferBestMatch: true);
     }
 
     public static void ExtractCreateTransaction(
@@ -1253,7 +1324,7 @@ public static class VoiceDraftFallbackParser
         draft.TransactionDescription = tx.Description;
     }
 
-    private static void ExtractNavigate(
+    public static void ExtractNavigate(
         string text,
         VoiceDraftPayload draft,
         VoiceDraftRequest request,
@@ -1261,23 +1332,41 @@ public static class VoiceDraftFallbackParser
     {
         var norm = NormalizeForMatch(text, stripEntityPrefix: false);
 
-        if (NavigateWalletSettingsRegex.IsMatch(text))
+        if (WalletSettingsViewRegex.IsMatch(text) || NavigateWalletSettingsRegex.IsMatch(text))
         {
-            var nameMatch = Regex.Match(text, @"(?:cài\s*đặt|quản\s*lý|thành\s*viên)\s+(?:ví|quỹ|wallet)\s+(?<name>.+)$", RegexOptions.IgnoreCase);
-            if (nameMatch.Success)
+            var tab = norm.Contains("chuyen tien")
+                ? "transfers"
+                : (norm.Contains("hoat dong") || norm.Contains("nhat ky") || norm.Contains("audit"))
+                    ? "audit"
+                    : "members";
+            draft.WalletSettingsTab = tab;
+
+            var nameMatch = Regex.Match(
+                text,
+                @"(?:thành\s*viên|chuyển\s*tiền|hoạt\s*động|cài\s*đặt|quản\s*lý|audit\s*log)\s+(?:(?:của|trong|ở)\s+)?(?:ví|quỹ|wallet)\s+(?<name>.+)$",
+                RegexOptions.IgnoreCase);
+            if (nameMatch.Success && string.IsNullOrWhiteSpace(draft.TargetName))
             {
                 var candidate = CleanPhrase(nameMatch.Groups["name"].Value);
                 if (!Regex.IsMatch(candidate, @"^(này|hiện\s*tại|đang\s*mở)$", RegexOptions.IgnoreCase))
                     draft.TargetName = candidate;
             }
+
             draft.TargetType = "wallet";
             ResolveTargetFromContext("wallet", draft, request.CurrentPath, request.Wallets, warnings, requireManage: false, preferBestMatch: true);
+            if (!draft.TargetId.HasValue && string.IsNullOrWhiteSpace(draft.TargetName) && request.Wallets?.Count == 1)
+            {
+                draft.TargetId = request.Wallets[0].Id;
+                draft.TargetName = request.Wallets[0].Name;
+            }
+
             if (draft.TargetId.HasValue)
             {
-                draft.NavigatePath = $"/wallets/{draft.TargetId.Value}/settings";
+                draft.NavigatePath = $"/wallets/{draft.TargetId.Value}/settings?tab={tab}";
                 return;
             }
-            draft.NavigatePath = "/wallets";
+
+            draft.NavigatePath = null;
             return;
         }
 
@@ -1450,6 +1539,128 @@ public static class VoiceDraftFallbackParser
         ResolveTrashNoteFromContext(draft, request.TrashNotes, warnings);
     }
 
+    public static void ExtractPinNote(
+        string text,
+        VoiceDraftPayload draft,
+        VoiceDraftRequest request,
+        List<string> warnings)
+    {
+        if (!draft.NotePinAction.HasValue)
+            draft.NotePinAction = !Regex.IsMatch(text, @"\b(bỏ\s*ghim|hủy\s*ghim|huỷ\s*ghim|gỡ\s*ghim|unpin)\b", RegexOptions.IgnoreCase);
+
+        if (string.IsNullOrWhiteSpace(draft.TargetName))
+        {
+            var match = Regex.Match(
+                text,
+                @"(?:bỏ\s*ghim|hủy\s*ghim|huỷ\s*ghim|gỡ\s*ghim|unpin|ghim|pin)\s+(?:lại\s+)?(?:(?:cái|một|1)\s+)?(?:(?:ghi\s*chú|note)\s+)?(?<name>.+)$",
+                RegexOptions.IgnoreCase);
+            if (match.Success)
+            {
+                var name = CleanPhrase(match.Groups["name"].Value);
+                if (!string.IsNullOrWhiteSpace(name) &&
+                    !Regex.IsMatch(name, @"^(này|hiện\s*tại|đang\s*mở)$", RegexOptions.IgnoreCase))
+                {
+                    draft.TargetName = name;
+                    draft.SearchQuery = name;
+                }
+            }
+        }
+
+        ResolveTargetFromContext("note", draft, request.CurrentPath, request.Notes, warnings, requireManage: false, preferBestMatch: true);
+        draft.NavigatePath = draft.TargetId.HasValue ? "/notes" : null;
+    }
+
+    public static void ExtractWalletReport(
+        string text,
+        VoiceDraftPayload draft,
+        VoiceDraftRequest request,
+        List<string> warnings)
+    {
+        var extractedDates = ExtractIsoDatesInOrder(text);
+        if (string.IsNullOrWhiteSpace(draft.ReportFromDate) && extractedDates.Count >= 1)
+            draft.ReportFromDate = extractedDates[0];
+        if (string.IsNullOrWhiteSpace(draft.ReportToDate) && extractedDates.Count >= 2)
+            draft.ReportToDate = extractedDates[1];
+
+        if (!string.IsNullOrWhiteSpace(draft.ReportFromDate) &&
+            !string.IsNullOrWhiteSpace(draft.ReportToDate) &&
+            string.CompareOrdinal(draft.ReportToDate, draft.ReportFromDate) < 0)
+        {
+            warnings.Add("Ngày kết thúc đang sớm hơn ngày bắt đầu, bạn có thể kiểm tra lại trên biểu đồ.");
+        }
+
+        if (string.IsNullOrWhiteSpace(draft.TargetName))
+        {
+            var walletMatch = Regex.Match(
+                text,
+                @"\b(?:của|trong|ở)\s+(?:ví|quỹ|wallet)\s+(?<target>.+?)(?=\s*(?:từ|đến|tới|theo|tháng|$))",
+                RegexOptions.IgnoreCase);
+            if (walletMatch.Success)
+            {
+                var candidate = CleanPhrase(walletMatch.Groups["target"].Value);
+                if (!string.IsNullOrWhiteSpace(candidate) &&
+                    !Regex.IsMatch(candidate, @"^(này|hiện\s*tại|đang\s*mở)$", RegexOptions.IgnoreCase))
+                {
+                    draft.TargetName = candidate;
+                }
+            }
+        }
+
+        ResolveTargetFromContext("wallet", draft, request.CurrentPath, request.Wallets, warnings, requireManage: false, preferBestMatch: true);
+
+        if (!draft.TargetId.HasValue && string.IsNullOrWhiteSpace(draft.TargetName) && request.Wallets?.Count == 1)
+        {
+            draft.TargetId = request.Wallets[0].Id;
+            draft.TargetName = request.Wallets[0].Name;
+        }
+    }
+
+    private static List<string> ExtractIsoDatesInOrder(string text)
+    {
+        var matches = new List<(int Index, string Iso)>();
+        var spokenRegex = new Regex(
+            @"(?:ngày\s*)?(?<d>\d{1,2})\s+tháng\s+(?<m>\d{1,2})\s+năm\s+(?<y>\d{4})",
+            RegexOptions.IgnoreCase);
+        foreach (Match m in spokenRegex.Matches(text))
+        {
+            if (TryFormatIsoDate(m.Groups["y"].Value, m.Groups["m"].Value, m.Groups["d"].Value, out var iso))
+                matches.Add((m.Index, iso));
+        }
+
+        var numericRegex = new Regex(@"(?<d>\d{1,2})\s*[/-]\s*(?<m>\d{1,2})\s*[/-]\s*(?<y>\d{4})");
+        foreach (Match m in numericRegex.Matches(text))
+        {
+            if (TryFormatIsoDate(m.Groups["y"].Value, m.Groups["m"].Value, m.Groups["d"].Value, out var iso))
+                matches.Add((m.Index, iso));
+        }
+
+        return matches
+            .OrderBy(x => x.Index)
+            .Select(x => x.Iso)
+            .Distinct()
+            .ToList();
+    }
+
+    private static bool TryFormatIsoDate(string yearStr, string monthStr, string dayStr, out string iso)
+    {
+        iso = string.Empty;
+        if (!int.TryParse(yearStr, out var y) ||
+            !int.TryParse(monthStr, out var m) ||
+            !int.TryParse(dayStr, out var d))
+        {
+            return false;
+        }
+
+        if (y is < 1900 or > 2100 || m is < 1 or > 12)
+            return false;
+
+        if (d < 1 || d > DateTime.DaysInMonth(y, m))
+            return false;
+
+        iso = $"{y:D4}-{m:D2}-{d:D2}";
+        return true;
+    }
+
     public static List<VoiceDraftMissingField> BuildMissingFields(
         string intent,
         VoiceDraftPayload draft,
@@ -1523,7 +1734,7 @@ public static class VoiceDraftFallbackParser
                 if (string.IsNullOrWhiteSpace(draft.WalletCurrency))
                     list.Add(new("walletCurrency", "Tiền tệ", true, "Chọn đơn vị tiền tệ (ví dụ: VND, USD, EUR)."));
                 if (!draft.WalletInitialBalance.HasValue)
-                    list.Add(new("walletInitialBalance", "Số dư ban đầu", true, "Nhập số dư khởi tạo cho ví (hoặc 0)."));
+                    list.Add(new("walletInitialBalance", "Số dư ban đầu", false, "Tùy chọn: nhập số dư khởi tạo cho ví (mặc định 0)."));
                 if (!draft.WalletMonthlyBudget.HasValue)
                     list.Add(new("walletMonthlyBudget", "Ngân sách tháng", false, "Tùy chọn: đặt hạn mức chi tiêu hàng tháng."));
                 if (string.IsNullOrWhiteSpace(draft.WalletDescription))
@@ -1605,7 +1816,15 @@ public static class VoiceDraftFallbackParser
         "update_transaction" => $"Mở form sửa giao dịch{(string.IsNullOrWhiteSpace(draft.TargetName) ? "" : $" trong \"{draft.TargetName}\"")}",
         "create_transfer" => $"Bản nháp chuyển tiền{(draft.TransferAmount.HasValue ? $" {draft.TransferAmount:N0}" : "")}",
         "update_profile" => "Mở form cập nhật hồ sơ cá nhân",
-        "navigate" => $"Mở trang {(string.IsNullOrWhiteSpace(draft.TargetName) ? draft.NavigatePath ?? "ứng dụng" : draft.TargetName)}",
+        "navigate" => string.IsNullOrWhiteSpace(draft.NavigatePath)
+            ? (string.IsNullOrWhiteSpace(draft.TargetName) ? "Không tìm thấy trang hoặc ví phù hợp." : $"Không tìm thấy ví \"{draft.TargetName}\".")
+            : draft.WalletSettingsTab switch
+            {
+                "members" => $"Mở danh sách thành viên ví \"{draft.TargetName}\"",
+                "transfers" => $"Mở danh sách chuyển tiền ví \"{draft.TargetName}\"",
+                "audit" => $"Mở lịch sử hoạt động ví \"{draft.TargetName}\"",
+                _ => $"Mở trang {(string.IsNullOrWhiteSpace(draft.TargetName) ? draft.NavigatePath : draft.TargetName)}"
+            },
         "open_wallet" => draft.TargetId.HasValue
             ? $"Mở ví \"{draft.TargetName}\""
             : string.IsNullOrWhiteSpace(draft.TargetName ?? draft.SearchQuery)
@@ -1631,6 +1850,16 @@ public static class VoiceDraftFallbackParser
             : string.IsNullOrWhiteSpace(draft.TargetName ?? draft.SearchQuery)
                 ? "Không tìm thấy ghi chú trong thùng rác."
                 : $"Không tìm thấy ghi chú \"{draft.TargetName ?? draft.SearchQuery}\" trong thùng rác.",
+        "pin_note" => draft.TargetId.HasValue
+            ? $"Mở danh sách ghi chú để bạn bấm {(draft.NotePinAction == false ? "Bỏ ghim" : "Ghim")} \"{draft.TargetName}\""
+            : string.IsNullOrWhiteSpace(draft.TargetName ?? draft.SearchQuery)
+                ? "Không tìm thấy ghi chú để ghim."
+                : $"Không tìm thấy ghi chú \"{draft.TargetName ?? draft.SearchQuery}\".",
+        "view_wallet_report" => draft.TargetId.HasValue
+            ? $"Mở báo cáo thu chi theo tháng của ví \"{draft.TargetName}\""
+            : string.IsNullOrWhiteSpace(draft.TargetName)
+                ? "Chọn ví để xem báo cáo thu chi theo tháng"
+                : $"Không tìm thấy ví \"{draft.TargetName}\".",
         "unsupported" => UnsupportedActionMessage,
         _ => "Chưa xác định được thao tác từ giọng nói"
     };

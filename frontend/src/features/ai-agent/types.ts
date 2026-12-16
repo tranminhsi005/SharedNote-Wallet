@@ -18,6 +18,8 @@ export type VoiceDraftIntent =
   | "open_todo"
   | "find_transaction"
   | "restore_note"
+  | "pin_note"
+  | "view_wallet_report"
   | "unsupported"
   | "unknown";
 
@@ -99,6 +101,10 @@ export type VoiceDraftPayload = {
   navigatePath?: string | null;
   searchQuery?: string | null;
   findLatest?: boolean | null;
+  notePinAction?: boolean | null;
+  walletSettingsTab?: "members" | "transfers" | "audit" | null;
+  reportFromDate?: string | null;
+  reportToDate?: string | null;
 };
 
 export type VoiceDraftResponse = {

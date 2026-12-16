@@ -54,6 +54,7 @@ const WALLET_TARGET_REQUIRED_INTENTS: VoiceDraftIntent[] = [
   "create_transaction",
   "update_transaction",
   "create_transfer",
+  "view_wallet_report",
 ];
 
 const STRICT_LOOKUP_INTENTS: VoiceDraftIntent[] = [
@@ -62,6 +63,8 @@ const STRICT_LOOKUP_INTENTS: VoiceDraftIntent[] = [
   "open_todo",
   "find_transaction",
   "restore_note",
+  "pin_note",
+  "navigate",
 ];
 
 const POS_STORAGE_KEY = "sharednote_ai_orb_pos_v1";
@@ -133,11 +136,13 @@ function getTargetRoute(
 ): string | null {
   switch (intent) {
     case "navigate":
-      return draft.navigatePath || "/dashboard";
+      return draft.navigatePath || null;
     case "create_note":
       return "/notes";
     case "open_note":
       return targetId ? `/notes/${targetId}` : null;
+    case "pin_note":
+      return targetId ? "/notes" : null;
     case "restore_note":
       return targetId ? "/notes/trash" : null;
     case "update_note":
@@ -152,6 +157,7 @@ function getTargetRoute(
     case "create_wallet":
       return "/wallets";
     case "open_wallet":
+    case "view_wallet_report":
     case "update_wallet":
     case "create_transaction":
     case "update_transaction":
@@ -487,6 +493,15 @@ export function VoiceAgentWidget({ currentUserKey }: Props) {
 
   const needsTargetSelection = useMemo(() => {
     if (!lastResponse || lastResponse.intent === "unknown" || lastResponse.intent === "unsupported") return null;
+    if (
+      (lastResponse.intent === "view_wallet_report" || lastResponse.intent === "navigate") &&
+      lastResponse.draft.targetName
+    ) {
+      return null;
+    }
+    if (lastResponse.intent === "navigate" && lastResponse.draft.walletSettingsTab && !lastResponse.draft.targetId) {
+      return "wallet";
+    }
     const kind = resolveTargetKind(lastResponse.intent);
     if (!kind) return null;
     const hasTarget = Boolean(
@@ -501,6 +516,18 @@ export function VoiceAgentWidget({ currentUserKey }: Props) {
 
   const handleConfirmTarget = () => {
     if (!lastResponse || !selectedTargetId) return;
+    if (lastResponse.intent === "navigate" && lastResponse.draft.walletSettingsTab) {
+      const updated: VoiceDraftResponse = {
+        ...lastResponse,
+        draft: {
+          ...lastResponse.draft,
+          targetId: selectedTargetId,
+          navigatePath: `/wallets/${selectedTargetId}/settings?tab=${lastResponse.draft.walletSettingsTab}`,
+        },
+      };
+      dispatchDraftToForm(updated, selectedTargetId);
+      return;
+    }
     dispatchDraftToForm(lastResponse, selectedTargetId);
   };
 
@@ -745,9 +772,11 @@ export function VoiceAgentWidget({ currentUserKey }: Props) {
             const isUnsupported = currentIntent === "unsupported";
             const isNotFound = Boolean(
               lastResponse &&
-              STRICT_LOOKUP_INTENTS.includes(lastResponse.intent) &&
+              (STRICT_LOOKUP_INTENTS.includes(lastResponse.intent) ||
+                (lastResponse.intent === "view_wallet_report" && Boolean(lastResponse.draft.targetName))) &&
               lastResponse.intent !== "unknown" &&
               lastResponse.intent !== "unsupported" &&
+              !needsTargetSelection &&
               getTargetRoute(
                 lastResponse.intent as Exclude<VoiceDraftIntent, "unknown" | "unsupported">,
                 lastResponse.draft,

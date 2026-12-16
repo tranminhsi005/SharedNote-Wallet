@@ -101,6 +101,10 @@ public sealed class VoiceDraftPayload
     public string? NavigatePath { get; set; }
     public string? SearchQuery { get; set; }
     public bool? FindLatest { get; set; }
+    public bool? NotePinAction { get; set; }
+    public string? WalletSettingsTab { get; set; }
+    public string? ReportFromDate { get; set; }
+    public string? ReportToDate { get; set; }
 }
 
 public sealed class VoiceDraftResponse

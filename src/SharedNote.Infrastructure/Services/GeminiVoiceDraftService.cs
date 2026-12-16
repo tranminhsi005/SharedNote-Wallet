@@ -32,6 +32,7 @@ public sealed class GeminiVoiceDraftService : IVoiceDraftService
            "create_transaction", "update_transaction", "create_transfer",
            "update_profile",
            "navigate", "open_note", "open_wallet", "open_todo", "find_transaction", "restore_note",
+           "pin_note", "view_wallet_report",
            "unsupported", "unknown".
         5. Với "share_note": notePermission là 1 (Viewer/xem), 2 (Commenter/bình luận), 3 (Editor/chỉnh sửa), hoặc null nếu không nói rõ.
         6. Với "share_wallet": walletRole là 2 (Editor/chỉnh sửa), 3 (Viewer/chỉ xem), hoặc null nếu không nói rõ.
@@ -43,7 +44,9 @@ public sealed class GeminiVoiceDraftService : IVoiceDraftService
             - Lệnh kép hồ sơ (ví dụ "Mở trang hồ sơ và cập nhật địa chỉ thành Tây Ninh", hoặc đọc thêm tên/ngày sinh): PHẢI chọn "update_profile" (KHÔNG chọn "navigate") và điền profileAddress, profileFullName, profileDateOfBirth (YYYY-MM-DD).
             - Lệnh kép tạo công việc (ví dụ "tạo công việc cho Ghi chú đi học là soạn tập" hoặc "mở ghi chú đi học và tạo công việc soạn tập"): PHẢI chọn "create_todo" (KHÔNG chọn "open_note"), điền targetType="note", targetId của ghi chú "Đi học", todoTitle="soạn tập".
             - Lệnh kép giao dịch (ví dụ "mở ví 7 tháng 12 và tạo giao dịch chi ăn bánh mochi dẻo 39.000", kể cả khi nhận diện giọng nói nhầm "mợ với 7 tháng 12"): PHẢI chọn "create_transaction" (KHÔNG chọn "open_wallet"), điền targetType="wallet", targetId của ví "Ví 7/12", transactionType=2, transactionAmount=39000, transactionDescription="ăn bánh mochi dẻo".
-            - "navigate": chỉ dùng khi mở thuần một trang ("/dashboard", "/notes", "/notes/trash", "/todos", "/wallets", "/notifications", "/profile", hoặc "/wallets/{targetId}/settings"), điền navigatePath. Ví dụ: "mở trang ví" -> navigatePath="/wallets".
+            - "navigate": chỉ dùng khi mở thuần một trang ("/dashboard", "/notes", "/notes/trash", "/todos", "/wallets", "/notifications", "/profile", hoặc "/wallets/{targetId}/settings?tab=members|transfers|audit" để xem danh sách thành viên, chuyển tiền, lịch sử hoạt động của ví), điền navigatePath và walletSettingsTab ("members"|"transfers"|"audit") nếu là trang cài đặt/lịch sử ví.
+            - "pin_note": ghim hoặc bỏ ghim ghi chú (ví dụ "ghim ghi chú sinh nhật 5", "bỏ ghim ghi chú ..."): notePinAction=true (ghim) hoặc false (bỏ ghim), targetType="note", targetName, targetId nếu khớp trong notes.
+            - "view_wallet_report": xem báo cáo/thống kê thu chi theo tháng của ví (ví dụ "Xem Báo cáo thu chi theo tháng từ ngày 1 tháng 1 năm 2026 đến ngày 12 tháng 12 năm 2016"): trích xuất reportFromDate="YYYY-MM-DD", reportToDate="YYYY-MM-DD", targetType="wallet" và targetId nếu xác định được ví.
             - "open_wallet": chỉ dùng khi mở thuần một ví cụ thể (ví dụ "Mở ví 7 tháng 12").
             - "open_note": chỉ dùng khi mở thuần một ghi chú cụ thể.
             - "open_todo": mở/tìm một công việc (todoTitle, searchQuery, và todoId + targetId nếu khớp trong todos, ngược lại null).
@@ -95,7 +98,11 @@ public sealed class GeminiVoiceDraftService : IVoiceDraftService
             "walletRole": 2|3|null,
             "navigatePath": string|null,
             "searchQuery": string|null,
-            "findLatest": boolean|null
+            "findLatest": boolean|null,
+            "notePinAction": boolean|null,
+            "walletSettingsTab": "members"|"transfers"|"audit"|null,
+            "reportFromDate": string|null,
+            "reportToDate": string|null
           },
           "warnings": [string]
         }
@@ -120,7 +127,8 @@ public sealed class GeminiVoiceDraftService : IVoiceDraftService
         CancellationToken cancellationToken = default)
     {
         var transcript = (request.Transcript ?? string.Empty).Trim();
-        if (VoiceDraftFallbackParser.IsDeleteRequest(transcript))
+        if (!VoiceDraftFallbackParser.IsPinNoteRequest(transcript) &&
+            VoiceDraftFallbackParser.IsDeleteRequest(transcript))
         {
             return new VoiceDraftResponse
             {
@@ -217,6 +225,12 @@ public sealed class GeminiVoiceDraftService : IVoiceDraftService
             var draft = parsed.Draft ?? new VoiceDraftPayload();
             var warnings = parsed.Warnings?.Where(w => !string.IsNullOrWhiteSpace(w)).ToList() ?? [];
 
+            if (string.Equals(intent, "create_note", StringComparison.OrdinalIgnoreCase) &&
+                VoiceDraftFallbackParser.IsPinNoteRequest(transcript))
+            {
+                intent = "pin_note";
+            }
+
             if (string.Equals(intent, "navigate", StringComparison.OrdinalIgnoreCase) &&
                 VoiceDraftFallbackParser.HasProfileUpdateCue(transcript))
             {
@@ -226,7 +240,7 @@ public sealed class GeminiVoiceDraftService : IVoiceDraftService
             if (intent is "open_wallet" or "open_note" or "navigate")
             {
                 var fallbackIntent = VoiceDraftFallbackParser.DetectIntent(transcript, request.CurrentPath);
-                if (fallbackIntent is "create_transaction" or "create_todo" or "create_transfer" or "share_note" or "share_wallet")
+                if (fallbackIntent is "create_transaction" or "create_todo" or "create_transfer" or "share_note" or "share_wallet" or "pin_note" or "view_wallet_report")
                 {
                     intent = fallbackIntent;
                 }
@@ -236,6 +250,14 @@ public sealed class GeminiVoiceDraftService : IVoiceDraftService
             {
                 VoiceDraftFallbackParser.ExtractUpdateProfile(transcript, draft);
             }
+            else if (string.Equals(intent, "update_note", StringComparison.OrdinalIgnoreCase))
+            {
+                VoiceDraftFallbackParser.ExtractUpdateNote(transcript, draft, request, warnings);
+            }
+            else if (string.Equals(intent, "update_wallet", StringComparison.OrdinalIgnoreCase))
+            {
+                VoiceDraftFallbackParser.ExtractUpdateWallet(transcript, draft, request, warnings);
+            }
             else if (string.Equals(intent, "create_todo", StringComparison.OrdinalIgnoreCase))
             {
                 VoiceDraftFallbackParser.ExtractCreateTodo(transcript, draft, request, warnings);
@@ -244,11 +266,24 @@ public sealed class GeminiVoiceDraftService : IVoiceDraftService
             {
                 VoiceDraftFallbackParser.ExtractCreateTransaction(transcript, draft, request, warnings);
             }
+            else if (string.Equals(intent, "pin_note", StringComparison.OrdinalIgnoreCase))
+            {
+                VoiceDraftFallbackParser.ExtractPinNote(transcript, draft, request, warnings);
+            }
+            else if (string.Equals(intent, "view_wallet_report", StringComparison.OrdinalIgnoreCase))
+            {
+                VoiceDraftFallbackParser.ExtractWalletReport(transcript, draft, request, warnings);
+            }
+            else if (string.Equals(intent, "navigate", StringComparison.OrdinalIgnoreCase) &&
+                     string.IsNullOrWhiteSpace(draft.NavigatePath))
+            {
+                VoiceDraftFallbackParser.ExtractNavigate(transcript, draft, request, warnings);
+            }
 
             ResolveContextForIntent(intent, draft, request, warnings);
 
             var missing = VoiceDraftFallbackParser.BuildMissingFields(intent, draft, warnings);
-            var isReadLookup = intent is "open_wallet" or "open_note" or "open_todo" or "find_transaction" or "restore_note";
+            var isReadLookup = intent is "open_wallet" or "open_note" or "open_todo" or "find_transaction" or "restore_note" or "pin_note" or "view_wallet_report";
             var summary = isReadLookup
                 ? VoiceDraftFallbackParser.BuildSummary(intent, draft)
                 : (string.IsNullOrWhiteSpace(parsed.Summary) ? $"Bản nháp ({intent})" : parsed.Summary);
@@ -326,8 +361,20 @@ public sealed class GeminiVoiceDraftService : IVoiceDraftService
                 draft.TargetType = "note";
                 VoiceDraftFallbackParser.ResolveTrashNoteFromContext(draft, request.TrashNotes, warnings);
                 break;
+            case "pin_note":
+                draft.TargetType = "note";
+                VoiceDraftFallbackParser.ResolveTargetFromContext("note", draft, request.CurrentPath, request.Notes, warnings, requireManage: false, preferBestMatch: true);
+                if (draft.TargetId.HasValue)
+                    draft.NavigatePath = "/notes";
+                break;
+            case "view_wallet_report":
+                draft.TargetType = "wallet";
+                VoiceDraftFallbackParser.ResolveTargetFromContext("wallet", draft, request.CurrentPath, request.Wallets, warnings, requireManage: false, preferBestMatch: true);
+                break;
             case "navigate":
-                if (string.IsNullOrWhiteSpace(draft.NavigatePath) && draft.TargetId.HasValue)
+                if (!string.IsNullOrWhiteSpace(draft.WalletSettingsTab) && draft.TargetId.HasValue)
+                    draft.NavigatePath = $"/wallets/{draft.TargetId.Value}/settings?tab={draft.WalletSettingsTab}";
+                else if (string.IsNullOrWhiteSpace(draft.NavigatePath) && draft.TargetId.HasValue)
                     draft.NavigatePath = draft.TargetType == "wallet" ? $"/wallets/{draft.TargetId.Value}" : $"/notes/{draft.TargetId.Value}";
                 break;
         }

@@ -86,9 +86,6 @@ export function WalletsPage() {
     if (!form.name.trim()) createMissing.push({ field: "walletName", label: "Tên ví", required: true, suggestion: "Nhập tên cho ví mới" });
     if (!form.type.trim()) createMissing.push({ field: "walletType", label: "Loại ví", required: true, suggestion: "Ví dụ: Personal, Shared hoặc Cash" });
     if (!form.currency.trim()) createMissing.push({ field: "walletCurrency", label: "Tiền tệ", required: true, suggestion: "Ví dụ: VND, USD hoặc EUR" });
-    if (form.initialBalance.trim() === "") createMissing.push({ field: "walletInitialBalance", label: "Số dư ban đầu", required: true, suggestion: "Nhập số dư khởi tạo (ví dụ: 0)" });
-    if (!form.monthlyBudget.trim()) createMissing.push({ field: "walletMonthlyBudget", label: "Ngân sách tháng", required: false, suggestion: "Nhập hạn mức chi tiêu tháng nếu cần" });
-    if (!form.description.trim()) createMissing.push({ field: "walletDescription", label: "Mô tả ví", required: false, suggestion: "Thêm mô tả cho ví" });
   }
 
   const openManualCreate = () => {
@@ -110,8 +107,8 @@ export function WalletsPage() {
     mutationFn: () =>
       api.post("/wallets", {
         ...form,
-        initialBalance: Number(form.initialBalance),
-        monthlyBudget: form.monthlyBudget ? Number(form.monthlyBudget) : null,
+        initialBalance: form.initialBalance.trim() === "" ? 0 : Number(form.initialBalance),
+        monthlyBudget: form.monthlyBudget.trim() ? Number(form.monthlyBudget) : null,
       }),
     onSuccess: () => {
       setShow(false);
@@ -123,8 +120,7 @@ export function WalletsPage() {
     Boolean(form.name.trim()) &&
     Boolean(form.type.trim()) &&
     Boolean(form.currency.trim()) &&
-    form.initialBalance.trim() !== "" &&
-    !Number.isNaN(Number(form.initialBalance)) &&
+    (form.initialBalance.trim() === "" || !Number.isNaN(Number(form.initialBalance))) &&
     !create.isPending;
   return (
     <div className="content wallets-v1">
@@ -224,9 +220,9 @@ export function WalletsPage() {
                 />
               </div>
               <input
-                className={`input ${aiChecked && form.initialBalance.trim() === "" ? "is-missing" : ""}`}
+                className="input"
                 type="number"
-                placeholder="Số dư ban đầu (bắt buộc)"
+                placeholder="Số dư ban đầu (không bắt buộc, mặc định 0)"
                 value={form.initialBalance}
                 onChange={(e) =>
                   setForm({ ...form, initialBalance: e.target.value })
@@ -243,7 +239,7 @@ export function WalletsPage() {
                 Cho phép số dư âm
               </label>
               <input
-                className={`input ${aiChecked && !form.monthlyBudget.trim() ? "is-missing" : ""}`}
+                className="input"
                 type="number"
                 min="0"
                 placeholder="Ngân sách tháng (không bắt buộc)"
@@ -251,7 +247,7 @@ export function WalletsPage() {
                 onChange={(e) => setForm({ ...form, monthlyBudget: e.target.value })}
               />
               <textarea
-                className={`textarea ${aiChecked && !form.description.trim() ? "is-missing" : ""}`}
+                className="textarea"
                 placeholder="Mô tả ví (không bắt buộc)"
                 value={form.description}
                 onChange={(e) =>
@@ -300,6 +296,7 @@ export function WalletDetailPage() {
   const [txEditError, setTxEditError] = useState("");
   const [pendingDraft, setPendingDraft] = useState<AiDraftHandoffState | null>(null);
   const [highlightedTxId, setHighlightedTxId] = useState<string | null>(null);
+  const [highlightedReport, setHighlightedReport] = useState(false);
   const [txEvidence, setTxEvidence] = useState<AiDraftHandoffState | null>(null);
   const [txChecked, setTxChecked] = useState(false);
   const [transferEvidence, setTransferEvidence] = useState<AiDraftHandoffState | null>(null);
@@ -540,6 +537,16 @@ export function WalletDetailPage() {
         }, 180);
       }
       setPendingDraft(null);
+      return;
+    }
+    if (pendingDraft.intent === "view_wallet_report" && wallet.data) {
+      if (pendingDraft.draft.reportFromDate) setReportFromDate(pendingDraft.draft.reportFromDate.slice(0, 10));
+      if (pendingDraft.draft.reportToDate) setReportToDate(pendingDraft.draft.reportToDate.slice(0, 10));
+      setHighlightedReport(true);
+      window.setTimeout(() => {
+        document.getElementById("wallet-report-card")?.scrollIntoView({ behavior: "smooth", block: "center" });
+      }, 180);
+      setPendingDraft(null);
     }
   }, [pendingDraft, wallet.data, tx.data, tx.isLoading]);
   if (wallet.isLoading)
@@ -631,7 +638,7 @@ export function WalletDetailPage() {
           <p className="stat-value"><SlidingNumber value={stats.data?.transactionCount || 0} /></p>
         </Card>
       </div>
-      <Card style={{ marginBottom: 16 }}>
+      <Card id="wallet-report-card" className={highlightedReport ? "ai-found-highlight" : ""} style={{ marginBottom: 16 }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}><h2 className="h2">Báo cáo thu chi theo tháng</h2><span className="muted">So sánh thu và chi</span></div>
         <div className="transaction-filters" style={{ marginTop: 14 }}><input className="input" type="date" value={reportFromDate} onChange={e => setReportFromDate(e.target.value)} /><input className="input" type="date" value={reportToDate} onChange={e => setReportToDate(e.target.value)} /></div>
         <div className="monthly-report" style={{ marginTop: 18 }}>
