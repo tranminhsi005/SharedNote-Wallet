@@ -529,6 +529,123 @@ public sealed class ShAgentTests
         Assert.DoesNotContain("{", profileReply);
     }
 
+    [Fact]
+    public async Task ChatAsync_ListNotesQuestion_ReadsNotesWithoutCreatingDraft()
+    {
+        var noteId = Guid.NewGuid();
+        var stubData = new StubShAgentDataService
+        {
+            ReadToolHandler = (toolName, _) =>
+            {
+                Assert.Equal("list_notes", toolName);
+                return new
+                {
+                    totalCount = 1,
+                    items = new[]
+                    {
+                        new { Id = noteId, Title = "Điểm rèn luyện học kỳ 2", IsPinned = false, IsExpired = false, TodoCount = 0, CompletedTodoCount = 0 }
+                    }
+                };
+            }
+        };
+        var service = CreateService(stubData);
+
+        var response = await service.ChatAsync(
+            Guid.NewGuid(),
+            new ShAgentChatRequest { Message = "Hiện tại tôi có các ghi chú nào" });
+
+        Assert.Equal("none", response.Action.Type);
+        Assert.Contains("list_notes", response.ToolsUsed);
+        Assert.Contains("Điểm rèn luyện học kỳ 2", response.Reply);
+        Assert.Equal("unknown", VoiceDraftFallbackParser.Parse(new VoiceDraftRequest { Transcript = "Hiện tại tôi có các ghi chú nào" }).Intent);
+    }
+
+    [Fact]
+    public async Task ChatAsync_ViewNoteDetail_NavigatesToNoteDetailInsteadOfCreatingDraft()
+    {
+        var noteId = Guid.NewGuid();
+        var stubData = new StubShAgentDataService
+        {
+            ContextToReturn = new VoiceDraftRequest
+            {
+                Notes = [new VoiceDraftTargetItem { Id = noteId, Name = "Điểm rèn luyện học kỳ 2", CanManage = true }]
+            },
+            ValidationToReturn = new ShAgentTargetValidationResult { IsValid = true, TargetLabel = "Điểm rèn luyện học kỳ 2" }
+        };
+        var service = CreateService(stubData);
+
+        var parsed = VoiceDraftFallbackParser.Parse(new VoiceDraftRequest
+        {
+            Transcript = "Xem chi tiết ghi chú điểm rèn luyện học kỳ 2",
+            Notes = [new VoiceDraftTargetItem { Id = noteId, Name = "Điểm rèn luyện học kỳ 2", CanManage = true }]
+        });
+        Assert.Equal("open_note", parsed.Intent);
+        Assert.Equal(noteId, parsed.Draft.TargetId);
+        Assert.Equal($"/notes/{noteId}", parsed.Draft.NavigatePath);
+
+        var response = await service.ChatAsync(
+            Guid.NewGuid(),
+            new ShAgentChatRequest { Message = "Xem chi tiết ghi chú điểm rèn luyện học kỳ 2" });
+
+        Assert.Equal("highlight", response.Action.Type);
+        Assert.Equal("open_note", response.Action.Intent);
+        Assert.Equal($"/notes/{noteId}", response.Action.NavigatePath);
+    }
+
+    [Fact]
+    public async Task ChatAsync_ViewWalletDetailWithSpokenDate_NavigatesToWalletDetail()
+    {
+        var walletId = Guid.NewGuid();
+        var stubData = new StubShAgentDataService
+        {
+            ContextToReturn = new VoiceDraftRequest
+            {
+                Wallets = [new VoiceDraftTargetItem { Id = walletId, Name = "Ví 7/12", CanManage = true }]
+            },
+            ValidationToReturn = new ShAgentTargetValidationResult { IsValid = true, TargetLabel = "Ví 7/12" }
+        };
+        var service = CreateService(stubData);
+
+        var parsed = VoiceDraftFallbackParser.Parse(new VoiceDraftRequest
+        {
+            Transcript = "Xem chi tiết ví 7 tháng 12",
+            Wallets = [new VoiceDraftTargetItem { Id = walletId, Name = "Ví 7/12", CanManage = true }]
+        });
+        Assert.Equal("open_wallet", parsed.Intent);
+        Assert.Equal(walletId, parsed.Draft.TargetId);
+        Assert.Equal($"/wallets/{walletId}", parsed.Draft.NavigatePath);
+
+        var response = await service.ChatAsync(
+            Guid.NewGuid(),
+            new ShAgentChatRequest { Message = "Xem chi tiết ví 7 tháng 12" });
+
+        Assert.Equal("highlight", response.Action.Type);
+        Assert.Equal("open_wallet", response.Action.Intent);
+        Assert.Equal($"/wallets/{walletId}", response.Action.NavigatePath);
+    }
+
+    [Fact]
+    public async Task ChatAsync_ListTodosQuestion_ReadsTodosWithoutCreatingDraft()
+    {
+        var stubData = new StubShAgentDataService
+        {
+            ReadToolHandler = (toolName, _) =>
+            {
+                Assert.Equal("list_todos", toolName);
+                return new { totalCount = 0, overdueCount = 0, items = Array.Empty<object>() };
+            }
+        };
+        var service = CreateService(stubData);
+
+        var response = await service.ChatAsync(
+            Guid.NewGuid(),
+            new ShAgentChatRequest { Message = "Hiện tại tôi có các công việc nào" });
+
+        Assert.Equal("none", response.Action.Type);
+        Assert.Contains("list_todos", response.ToolsUsed);
+        Assert.Equal("unknown", VoiceDraftFallbackParser.Parse(new VoiceDraftRequest { Transcript = "Hiện tại tôi có các công việc nào" }).Intent);
+    }
+
     private static GeminiShAgentService CreateService(IShAgentDataService dataService)
     {
         var config = new ConfigurationBuilder()

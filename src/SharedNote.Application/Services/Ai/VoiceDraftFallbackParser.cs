@@ -75,23 +75,27 @@ public static class VoiceDraftFallbackParser
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
     private static readonly Regex OpenVerbPrefixRegex = new(
-        @"^(?:(?:(?:agent|trợ\s*lý)(?:\s*ơi)?[,:\s]+)?(?:hãy|làm\s*ơn|vui\s*lòng|tôi\s*muốn|mình\s*muốn|giúp\s*(?:tôi|mình)|cho\s*(?:tôi|mình)(?:\s+xem)?)\s+)*(?:mở|vào|đi\s*tới|chuyển\s*(?:sang|tới|đến)|tìm(?:\s*kiếm)?|xem|kiểm\s*tra)\s+",
+        @"^(?:(?:(?:agent|trợ\s*lý)(?:\s*ơi)?[,:\s]+)?(?:hãy|làm\s*ơn|vui\s*lòng|tôi\s*muốn|mình\s*muốn|giúp\s*(?:tôi|mình)|cho\s*(?:tôi|mình)(?:\s+xem)?)\s+)*(?:mở|vào|vô|đi\s*(?:tới|đến|sang|vào)|chuyển\s*(?:sang|tới|đến)|dẫn\s*(?:(?:tôi|mình|em|anh|chị)\s+)?(?:tới|đến|sang|vào)|đưa\s*(?:(?:tôi|mình|em|anh|chị)\s+)?(?:tới|đến|sang|vào)|tìm(?:\s*kiếm)?|xem|hiển\s*thị|truy\s*cập|kiểm\s*tra)\s+(?:(?:chi\s*tiết|thông\s*tin|nội\s*dung|trang|mục|phần|cái)\s+)*(?:của\s+)?",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
     private static readonly Regex NavigatePageRegex = new(
-        @"^(?:(?:(?:agent|trợ\s*lý)(?:\s*ơi)?[,:\s]+)?(?:hãy|làm\s*ơn|vui\s*lòng|tôi\s*muốn|mình\s*muốn|giúp\s*(?:tôi|mình)|cho\s*(?:tôi|mình)(?:\s+xem)?)\s+)*(?:mở|vào|đi\s*tới|chuyển\s*(?:sang|tới|đến)|xem)\s+(?:(?:trang|mục|danh\s*sách|phần)\s+)?(?:trang\s*chủ|dashboard|bảng\s*điều\s*khiển|thùng\s*rác|trash|thông\s*báo|notifications?|hồ\s*sơ|trang\s*cá\s*nhân|profile|tài\s*khoản)\s*$",
+        @"^(?:(?:(?:agent|trợ\s*lý)(?:\s*ơi)?[,:\s]+)?(?:hãy|làm\s*ơn|vui\s*lòng|tôi\s*muốn|mình\s*muốn|giúp\s*(?:tôi|mình)|cho\s*(?:tôi|mình)(?:\s+xem)?)\s+)*(?:mở|vào|vô|đi\s*(?:tới|đến|sang|vào)|chuyển\s*(?:sang|tới|đến)|dẫn\s*(?:(?:tôi|mình)\s+)?(?:tới|đến|sang|vào)|xem)\s+(?:(?:trang|mục|danh\s*sách|phần)\s+)?(?:tổng\s*quan|trang\s*chủ|dashboard|bảng\s*điều\s*khiển|thùng\s*rác|trash|thông\s*báo|notifications?|hồ\s*sơ|trang\s*cá\s*nhân|profile|tài\s*khoản)\s*$",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
     private static readonly Regex NavigateNamedSectionRegex = new(
-        @"^(?:(?:(?:agent|trợ\s*lý)(?:\s*ơi)?[,:\s]+)?(?:hãy|làm\s*ơn|vui\s*lòng|tôi\s*muốn|mình\s*muốn|giúp\s*(?:tôi|mình)|cho\s*(?:tôi|mình)(?:\s+xem)?)\s+)*(?:mở|vào|đi\s*tới|chuyển\s*(?:sang|tới|đến)|xem)\s+(?:(?:trang|mục|danh\s*sách|phần)\s+(?:ví|ví\s*cá\s*nhân|tất\s*cả\s*ví|ghi\s*chú|note|công\s*việc|todo|thông\s*báo|thùng\s*rác|hồ\s*sơ|trang\s*chủ|dashboard)|(?:ví|ví\s*cá\s*nhân|ghi\s*chú|công\s*việc|todo))\s*$",
+        @"^(?:(?:(?:agent|trợ\s*lý)(?:\s*ơi)?[,:\s]+)?(?:hãy|làm\s*ơn|vui\s*lòng|tôi\s*muốn|mình\s*muốn|giúp\s*(?:tôi|mình)|cho\s*(?:tôi|mình)(?:\s+xem)?)\s+)*(?:mở|vào|vô|đi\s*(?:tới|đến|sang|vào)|chuyển\s*(?:sang|tới|đến)|dẫn\s*(?:(?:tôi|mình)\s+)?(?:tới|đến|sang|vào)|xem)\s+(?:(?:trang|mục|danh\s*sách|phần)\s+(?:ví|ví\s*cá\s*nhân|tất\s*cả\s*ví|ghi\s*chú|note|công\s*việc|todo|thông\s*báo|thùng\s*rác|hồ\s*sơ|tổng\s*quan|trang\s*chủ|dashboard)|(?:ví|ví\s*cá\s*nhân|ghi\s*chú|công\s*việc|todo))\s*$",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
     private static readonly Regex NavigateWalletSettingsRegex = new(
-        @"^(?:(?:(?:agent|trợ\s*lý)(?:\s*ơi)?[,:\s]+)?(?:hãy|làm\s*ơn|vui\s*lòng|tôi\s*muốn|mình\s*muốn|giúp\s*(?:tôi|mình))\s+)*(?:mở|vào|xem|đi\s*tới)\s+(?:cài\s*đặt|quản\s*lý|thành\s*viên)\s+(?:ví|quỹ|wallet)\b",
+        @"^(?:(?:(?:agent|trợ\s*lý)(?:\s*ơi)?[,:\s]+)?(?:hãy|làm\s*ơn|vui\s*lòng|tôi\s*muốn|mình\s*muốn|giúp\s*(?:tôi|mình))\s+)*(?:mở|vào|vô|xem|đi\s*tới)\s+(?:cài\s*đặt|quản\s*lý|thành\s*viên)\s+(?:ví|quỹ|wallet)\b",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
     private static readonly Regex CreateNoteRegex = new(
-        @"(tạo|thêm|viết|lưu)\s+(?:cho\s+(?:tôi|mình|em|anh|chị)\s+)?(?:một\s+|1\s+)?(ghi chú|note)\b|\b(ghi chú|note)\s+mới\b|\bghi chú\b",
+        @"(?:tạo|thêm|viết|lưu|soạn|điền(?:\s*sẵn)?(?:\s*bản\s*(?:nháp|giáp|nhác|nhát))?)\s+(?:cho\s+(?:tôi|mình|em|anh|chị)\s+)?(?:một\s+|1\s+)?(?:ghi\s*chú|note)\b|\b(?:ghi\s*chú|note)\s+mới\b",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+    private static readonly Regex QuestionSentenceRegex = new(
+        @"\b(có\s+(?:các|những|mấy|bao\s*nhiêu)|(?:ghi\s*chú|note|ví|quỹ|quý|wallet|công\s*việc|todo|giao\s*dịch|thông\s*báo)\s+nào|bao\s*nhiêu|mấy\s+(?:ghi\s*chú|ví|công\s*việc|giao\s*dịch)|gồm\s*(?:những|các)|là\s*gì|đang\s*có\s*(?:những|các|gì))\b|\?\s*$",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
     private static readonly Regex RestoreNoteRegex = new(
@@ -351,7 +355,7 @@ public static class VoiceDraftFallbackParser
         if (TxPhraseRegex.IsMatch(transcript))
             return isUpdate ? "update_transaction" : "create_transaction";
 
-        if (TodoWordRegex.IsMatch(transcript))
+        if (!QuestionSentenceRegex.IsMatch(transcript) && TodoWordRegex.IsMatch(transcript))
             return isUpdate ? "update_todo" : "create_todo";
 
         if (isUpdate && hasWalletWord)
@@ -363,7 +367,7 @@ public static class VoiceDraftFallbackParser
         if (CreateWalletRegex.IsMatch(transcript))
             return "create_wallet";
 
-        if (CreateNoteRegex.IsMatch(transcript))
+        if (!QuestionSentenceRegex.IsMatch(transcript) && CreateNoteRegex.IsMatch(transcript))
             return "create_note";
 
         return "unknown";
@@ -1523,6 +1527,7 @@ public static class VoiceDraftFallbackParser
     {
         var afterOpen = OpenVerbPrefixRegex.Replace(text.Trim(), string.Empty).Trim();
         var name = Regex.Replace(afterOpen, @"^(?:ví|quỹ|wallet)\s*", string.Empty, RegexOptions.IgnoreCase);
+        name = Regex.Replace(name, @"^(?:tên(?:\s*là)?|có\s*tên(?:\s*là)?|tiêu\s*đề(?:\s*là)?|là|:)\s+", string.Empty, RegexOptions.IgnoreCase);
         name = CleanPhrase(name);
 
         if (!string.IsNullOrWhiteSpace(name))
@@ -1544,6 +1549,7 @@ public static class VoiceDraftFallbackParser
     {
         var afterOpen = OpenVerbPrefixRegex.Replace(text.Trim(), string.Empty).Trim();
         var name = Regex.Replace(afterOpen, @"^(?:ghi\s*chú|note)\s*", string.Empty, RegexOptions.IgnoreCase);
+        name = Regex.Replace(name, @"^(?:tên(?:\s*là)?|có\s*tên(?:\s*là)?|tiêu\s*đề(?:\s*là)?|là|:)\s+", string.Empty, RegexOptions.IgnoreCase);
         name = CleanPhrase(name);
 
         if (!string.IsNullOrWhiteSpace(name))
@@ -1565,6 +1571,7 @@ public static class VoiceDraftFallbackParser
     {
         var afterOpen = OpenVerbPrefixRegex.Replace(text.Trim(), string.Empty).Trim();
         var title = Regex.Replace(afterOpen, @"^(?:công\s*việc|todo|việc\s*cần\s*làm|nhiệm\s*vụ)\s*", string.Empty, RegexOptions.IgnoreCase);
+        title = Regex.Replace(title, @"^(?:tên(?:\s*là)?|có\s*tên(?:\s*là)?|tiêu\s*đề(?:\s*là)?|là|:)\s+", string.Empty, RegexOptions.IgnoreCase);
         title = CleanPhrase(title);
 
         if (!string.IsNullOrWhiteSpace(title))

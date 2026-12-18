@@ -605,12 +605,12 @@ public sealed class GeminiShAgentService : IShAgentService
             };
         }
 
-        // Report/summary read questions (keep navigation/view/export commands routing to view_wallet_report)
+        // Report/summary & listing read questions (keep explicit navigation/view/export commands routing to VoiceDraftFallbackParser)
         if ((Regex.IsMatch(lower, @"(báo\s*cáo|thống\s*kê)") &&
              Regex.IsMatch(lower, @"(bao\s*nhiêu|tóm\s*tắt|số\s*liệu|tổng\s*hợp|thế\s*nào|chi\s*tiết|kết\s*quả|tỷ\s*lệ)") &&
-             !Regex.IsMatch(lower, @"^(mở|vào|đi\s*tới|chuyển|xuất|xem\s+biểu\s*đồ)\b")) ||
-            (Regex.IsMatch(lower, @"(bao\s*nhiêu|còn\s*lại|số\s*dư|thống\s*kê|tổng\s*thu|tổng\s*chi|tìm|danh\s*sách|liệt\s*kê|có\s*những|hồ\s*sơ\s*của\s*tôi|thông\s*báo|quá\s*hạn|thùng\s*rác)")
-             && !Regex.IsMatch(lower, @"^(tạo|thêm|viết|sửa|chỉnh\s*sửa|cập\s*nhật|chia\s*sẻ|chuyển\s*tiền|mở|vào|đi\s*tới|báo\s+giao\s+dịch)\b")))
+             !Regex.IsMatch(lower, @"^(mở|vào|vô|đi\s*tới|chuyển|xuất|xem\s+biểu\s*đồ|dẫn|đưa)\b")) ||
+            (Regex.IsMatch(lower, @"(bao\s*nhiêu|còn\s*lại|số\s*dư|thống\s*kê|tổng\s*thu|tổng\s*chi|tìm|danh\s*sách|liệt\s*kê|có\s*(?:những|các|mấy|bao\s*nhiêu)|(?:ghi\s*chú|note|ví|quỹ|quý|wallet|công\s*việc|todo|giao\s*dịch|thông\s*báo)\s+nào|gồm\s*(?:những|các)|hồ\s*sơ\s*của\s*tôi|thông\s*báo|quá\s*hạn|thùng\s*rác|đang\s*ghim|hết\s*hạn)")
+             && !Regex.IsMatch(lower, @"^(tạo|thêm|viết|sửa|chỉnh\s*sửa|cập\s*nhật|chia\s*sẻ|chuyển\s*tiền|mở|vào|vô|đi\s*(?:tới|đến|sang|vào)|dẫn|đưa|xem\s+(?:chi\s*tiết|thông\s*tin|nội\s*dung|trang|mục|ghi\s*chú|note|ví|quỹ|wallet|công\s*việc|todo|báo\s*cáo)|báo\s+giao\s+dịch|điền)\b")))
         {
             return await HandleOfflineReadQueryAsync(currentUserId, lower, request.PageContext, ct);
         }
@@ -841,7 +841,7 @@ public sealed class GeminiShAgentService : IShAgentService
             };
         }
 
-        if (Regex.IsMatch(lower, @"\b(ví|quỹ|quý|số\s*dư|thu|chi|tiền|ngân\s*sách)\b"))
+        if (Regex.IsMatch(lower, @"\b(ví|quỹ|quý|số\s*dư|ngân\s*sách|tiền|giao\s*dịch|tổng\s*thu|tổng\s*chi|thu\s*nhập|chi\s*phí|chi\s*tiêu)\b"))
         {
             var res = await _dataService.ExecuteReadToolAsync(currentUserId, "get_wallet_statistics", emptyArgs, pageContext, ct);
             return new ShAgentChatResponse
@@ -855,9 +855,14 @@ public sealed class GeminiShAgentService : IShAgentService
 
         if (lower.Contains("công việc") || lower.Contains("todo") || lower.Contains("quá hạn"))
         {
-            var args = lower.Contains("quá hạn")
-                ? JsonDocument.Parse("{\"overdueOnly\":true}").RootElement
-                : emptyArgs;
+            JsonElement args;
+            if (lower.Contains("quá hạn"))
+                args = JsonDocument.Parse("{\"overdueOnly\":true}").RootElement;
+            else if (Regex.IsMatch(lower, @"chưa\s*(?:xong|hoàn\s*thành)"))
+                args = JsonDocument.Parse("{\"isCompleted\":false}").RootElement;
+            else
+                args = emptyArgs;
+
             var res = await _dataService.ExecuteReadToolAsync(currentUserId, "list_todos", args, pageContext, ct);
             return new ShAgentChatResponse
             {
@@ -868,7 +873,15 @@ public sealed class GeminiShAgentService : IShAgentService
             };
         }
 
-        var notesRes = await _dataService.ExecuteReadToolAsync(currentUserId, "list_notes", emptyArgs, pageContext, ct);
+        JsonElement notesArgs;
+        if (lower.Contains("ghim"))
+            notesArgs = JsonDocument.Parse("{\"isPinned\":true}").RootElement;
+        else if (lower.Contains("hết hạn"))
+            notesArgs = JsonDocument.Parse("{\"onlyExpired\":true}").RootElement;
+        else
+            notesArgs = emptyArgs;
+
+        var notesRes = await _dataService.ExecuteReadToolAsync(currentUserId, "list_notes", notesArgs, pageContext, ct);
         return new ShAgentChatResponse
         {
             Reply = SanitizeReplyText(FormatOfflineReadReply("list_notes", notesRes)),
