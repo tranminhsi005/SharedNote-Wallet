@@ -489,3 +489,5 @@ $RECYCLE.BIN/
 
 # Temporary publish output
 /publish-check/
+# Local database scripts & backups
+/database/
