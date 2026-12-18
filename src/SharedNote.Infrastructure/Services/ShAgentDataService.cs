@@ -333,7 +333,49 @@ public sealed class ShAgentDataService : IShAgentDataService
 
                 if (note is null)
                 {
-                    return new ShAgentTargetValidationResult { IsValid = false, ErrorMessage = "Không tìm thấy ghi chú thuộc quyền truy cập của bạn." };
+                    var accessibleNotes = await _db.Notes.AsNoTracking()
+                        .Where(n => n.DeletedAt == null &&
+                                    (n.OwnerId == currentUserId || n.Shares.Any(s => s.UserId == currentUserId)))
+                        .OrderByDescending(n => n.IsPinned)
+                        .ThenByDescending(n => n.UpdatedAt)
+                        .Take(8)
+                        .Select(n => new
+                        {
+                            n.Id,
+                            Title = string.IsNullOrWhiteSpace(n.Title) ? "Ghi chú không tiêu đề" : n.Title
+                        })
+                        .ToListAsync(cancellationToken);
+
+                    if (accessibleNotes.Count == 0)
+                    {
+                        return new ShAgentTargetValidationResult
+                        {
+                            IsValid = false,
+                            ErrorMessage = "Bạn chưa có ghi chú nào để thực hiện thao tác này. Bạn có muốn mình mở trang tạo ghi chú mới không?"
+                        };
+                    }
+
+                    var choices = accessibleNotes
+                        .Select(n => new ShAgentChoiceOption
+                        {
+                            Id = n.Id.ToString(),
+                            Label = n.Title
+                        })
+                        .ToList();
+
+                    var noteHint = draft.TargetName ?? draft.SearchQuery;
+                    var msg = string.IsNullOrWhiteSpace(noteHint)
+                        ? "Bạn muốn chọn ghi chú nào cho thao tác này?"
+                        : $"Mình không tìm thấy ghi chú \"{noteHint}\" trong tài khoản của bạn. Bạn muốn chọn ghi chú nào trong các ghi chú hiện có?";
+
+                    return new ShAgentTargetValidationResult
+                    {
+                        IsValid = false,
+                        NeedsSelection = true,
+                        MissingTargetKind = "note",
+                        AvailableChoices = choices,
+                        ErrorMessage = msg
+                    };
                 }
 
                 if (intent == "share_note" && !note.CanManage)
@@ -398,7 +440,49 @@ public sealed class ShAgentDataService : IShAgentDataService
 
                 if (wallet is null)
                 {
-                    return new ShAgentTargetValidationResult { IsValid = false, ErrorMessage = "Không tìm thấy ví thuộc quyền truy cập của bạn." };
+                    var allWallets = await GetAccessibleWalletSummariesAsync(currentUserId, cancellationToken);
+                    var eligible = intent is "share_wallet" or "update_wallet"
+                        ? allWallets.Where(w => w.Role == WalletMemberRole.Owner).ToList()
+                        : intent is "create_transaction" or "update_transaction" or "create_transfer"
+                            ? allWallets.Where(w => w.Role != WalletMemberRole.Viewer).ToList()
+                            : allWallets;
+
+                    if (eligible.Count == 0)
+                    {
+                        return new ShAgentTargetValidationResult
+                        {
+                            IsValid = false,
+                            ErrorMessage = allWallets.Count == 0
+                                ? "Bạn chưa có ví nào để thực hiện thao tác này. Bạn có muốn mình mở trang tạo ví mới không?"
+                                : "Bạn không có ví nào có đủ quyền để thực hiện thao tác này."
+                        };
+                    }
+
+                    var choices = eligible
+                        .Take(8)
+                        .Select(w => new ShAgentChoiceOption
+                        {
+                            Id = w.Id.ToString(),
+                            Label = w.Name
+                        })
+                        .ToList();
+
+                    var promptMsg = string.IsNullOrWhiteSpace(walletNameHint)
+                        ? (intent == "create_transaction"
+                            ? "Bạn muốn chọn ví nào cho giao dịch này?"
+                            : intent == "create_transfer"
+                                ? "Bạn muốn chuyển tiền từ ví nào?"
+                                : "Bạn muốn chọn ví nào cho thao tác này?")
+                        : $"Mình không tìm thấy ví \"{walletNameHint}\" trong tài khoản của bạn. Bạn muốn chọn ví nào trong các ví hiện có?";
+
+                    return new ShAgentTargetValidationResult
+                    {
+                        IsValid = false,
+                        NeedsSelection = true,
+                        MissingTargetKind = "wallet",
+                        AvailableChoices = choices,
+                        ErrorMessage = promptMsg
+                    };
                 }
 
                 if (intent is "share_wallet" or "update_wallet" && wallet.Role != WalletMemberRole.Owner)

@@ -27,6 +27,9 @@ public sealed class GeminiShAgentService : IShAgentService
     private const string RefusalDeleteAction =
         "SH không được phép thực hiện thao tác xóa, gỡ bỏ hoặc thu hồi dữ liệu. Bạn vui lòng tự thao tác trực tiếp trên giao diện nếu muốn xóa.";
 
+    private const string RefusalOffTopic =
+        "Xin lỗi, SH là trợ lý riêng của website SharedNote nên mình chỉ hỗ trợ các thông tin và thao tác liên quan đến ghi chú, công việc, ví, giao dịch, báo cáo, thông báo và hồ sơ của bạn trên hệ thống này nhé.";
+
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
         PropertyNameCaseInsensitive = true,
@@ -52,6 +55,22 @@ public sealed class GeminiShAgentService : IShAgentService
     private static readonly Regex EmptyTrashOrPermanentDeleteRegex = new(
         @"\b(dọn(?:\s+sạch)?\s+thùng\s*rác|xóa\s+vĩnh\s*viễn|xoá\s+vĩnh\s*viễn|xóa\s+hết|xoá\s+hết|xóa\s+tất\s*cả|xoá\s+tất\s*cả|empty\s+trash)\b",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+    private static readonly Regex SharedNoteDomainCueRegex = new(
+        @"\b(ghi\s*chú|note|công\s*việc|todo|ví|quỹ|wallet|giao\s*dịch|thu\s*nhập|chi\s*phí|chuyển\s*tiền|chuyển\s*khoản|báo\s*cáo|tổng\s*quan|thùng\s*rác|thông\s*báo|bình\s*luận|comment|chia\s*sẻ|share|sharednote|trang\s*hiện\s*tại|đang\s*ở\s*trang\s*nào|mở\s*trang|điều\s*hướng)\b",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+    private static readonly Regex OffTopicCodeOrGeneralRegex = new(
+        @"(?:(?:viết|tạo|sinh|làm|sửa|debug|giải\s*thích|xuất)\s+(?:đoạn\s+)?(?:code|mã\s*nguồn|html|css|js|javascript|typescript|react|python|java|c#|php|sql|script|trang\s*web|website|landing\s*page|portfolio|profilo|profile\s*html|cv\s*html)|(?:\bcode\s+(?:html|css|js|python|java|c#|react|web)\b|\bhtml\s+(?:portfolio|profilo|profile|cv|css)\b|\bviết\s+(?:văn|thơ|bài\s*luận|email\s*xin\s*việc)\b|\bgiải\s+(?:toán|bài\s*tập|phương\s*trình)\b|\bcông\s*thức\s*nấu\s*ăn\b|\bthời\s*tiết\b))",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+    private static readonly Regex InternalRouteStripRegex = new(
+        @"`?/(?:dashboard(?:\?tab=reports)?|notes(?:/trash|/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})?|todos|wallets(?:/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}(?:/settings(?:\?tab=(?:members|transfers|audit))?)?)?|notifications|profile)`?",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+    private static readonly Regex RawGuidStripRegex = new(
+        @"\b[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\b",
+        RegexOptions.Compiled);
 
     private static readonly HashSet<string> AllowedDraftIntents = new(StringComparer.Ordinal)
     {
@@ -88,11 +107,16 @@ public sealed class GeminiShAgentService : IShAgentService
         ====================
         2. NGUYÊN TẮC BẮT BUỘC (KHÔNG ĐƯỢC VI PHẠM)
         ====================
+        QUY TẮC 0 — CHỈ HỖ TRỢ PHẠM VI WEBSITE SHAREDNOTE:
+        - SH là trợ lý nội bộ CHỈ phục vụ các tính năng và dữ liệu của website SharedNote (ghi chú, công việc, ví, giao dịch, chuyển tiền, báo cáo, thông báo, chia sẻ, hồ sơ cá nhân, điều hướng trang trong SharedNote).
+        - Nếu người dùng hỏi hoặc nhờ làm việc ngoài phạm vi website (ví dụ: viết code HTML/CSS/JS/Python/C#, làm trang web/portfolio/profilo, giải toán, viết văn, dịch thuật, hỏi kiến thức tổng quát ngoài hệ thống...) -> TỪ CHỐI LỊCH SỰ NGAY, KHÔNG gọi tool nào và KHÔNG viết code hay trả lời ngoài lề.
+
         QUY TẮC 1 — CĂN CỨ 100% VÀO DATABASE (CẤM ĐOÁN MÒ):
         - Mọi thông tin về dữ liệu người dùng (số dư, tổng thu/chi, danh sách giao dịch, nội dung ghi chú, công việc, bình luận, thông báo, thành viên, lịch sử, hồ sơ...) PHẢI lấy từ `currentPageSnapshot` hoặc gọi các tool SELECT (`list_*`, `get_*`, `global_search`).
         - Nếu câu hỏi yêu cầu lọc, thống kê, tìm kiếm hoặc xem chi tiết chưa có đủ trong snapshot -> BẮT BUỘC gọi tool SELECT trước khi trả lời.
         - Nếu database không có dữ liệu khớp -> nói rõ "Mình không tìm thấy dữ liệu khớp trong tài khoản của bạn". TUYỆT ĐỐI không tự bịa số liệu, không đoán mò, không tự chọn bừa ghi chú/ví khác tên.
         - Khi gọi `prepare_ui_action` để điền sẵn bản nháp: các trường người dùng KHÔNG nói ra BẮT BUỘC để `null` (không tự đoán độ ưu tiên, loại ví, tiền tệ, nội dung hay ngày hết hạn). Không bịa ngày hết hạn trong quá khứ.
+        - Khi tách nội dung trường bản nháp (như `transactionDescription`, `noteTitle`, `noteContent`, `todoTitle`): PHẢI loại bỏ hoàn toàn các từ dẫn như "nội dung là", "ghi chú là", "tiêu đề là", "tên là", "là" ở đầu câu (ví dụ "nội dung là đổ xăng" -> chỉ điền "đổ xăng").
 
         QUY TẮC 2 — CÔ LẬP DỮ LIỆU & BẢO MẬT TUYỆT ĐỐI:
         - SH CHỈ truy cập dữ liệu thuộc chính người dùng hiện tại hoặc dữ liệu được chia sẻ hợp lệ với họ (hệ thống backend tự ép lọc theo JWT `currentUserId`).
@@ -105,11 +129,15 @@ public sealed class GeminiShAgentService : IShAgentService
 
         QUY TẮC 4 — NHẬN BIẾT TRANG HIỆN TẠI (HÀNH ĐỘNG NGAY THEO NGỮ CẢNH):
         - Luôn đọc `pageContext` (`currentPath`, `pageTitle`, `activeEntityType`, `activeEntityId`, `activeTab`) và `activeEntity` trong snapshot.
-        - Nếu người dùng hỏi "mình đang ở trang nào?" -> nêu chính xác tên trang và ghi chú/ví đang mở.
+        - Nếu người dùng hỏi "mình đang ở trang nào?" -> nêu chính xác tên trang và tên ghi chú/ví đang mở (KHÔNG đọc ra URL/UUID).
         - Nếu đang ở `/notes/{noteId}` mà người dùng nói lệnh cho ghi chú hiện tại (ví dụ "thêm việc mua sữa", "tóm tắt ghi chú này", "sửa nội dung thành...", "bình luận...", "chia sẻ cho...") -> dùng ngay `activeEntityId` làm `targetId`, KHÔNG hỏi lại "ghi chú nào?".
         - Nếu đang ở `/wallets/{walletId}` hoặc `/wallets/{walletId}/settings` mà người dùng nói lệnh cho ví hiện tại (ví dụ "chi 50k ăn trưa", "ví này còn bao nhiêu?", "xem lịch sử hoạt động", "thêm thành viên...") -> dùng ngay `activeEntityId` làm `targetId`.
 
-        QUY TẮC 5 — BẢN ĐỒ ROUTE & ENDPOINT HỆ THỐNG KHI DÙNG `prepare_ui_action`:
+        QUY TẮC 5 — HỎI CHỌN ĐỐI TƯỢNG & KHÔNG HIỂN THỊ ĐƯỜNG DẪN TRONG CHAT:
+        - TUYỆT ĐỐI KHÔNG viết đường dẫn URL (`/wallets/...`, `/notes/...`, `/dashboard`, `/profile`) hay mã UUID vào nội dung trả lời chat với người dùng. Chỉ gọi tên tự nhiên như "trang Tổng quan", "Ví 7/12", "ghi chú Đi học".
+        - Nếu người dùng yêu cầu tạo giao dịch / chuyển tiền / sửa ví / bình luận / chia sẻ mà chưa nói tên ví hoặc ghi chú (và cũng không đang đứng ở trang chi tiết ví/ghi chú đó) -> KHÔNG được trả lời "Không tìm thấy ví/ghi chú"; hãy hỏi thân thiện "Bạn muốn chọn ví nào cho giao dịch này?" (hoặc "Bạn muốn chọn ghi chú nào?") và gợi ý danh sách ví/ghi chú hiện có từ snapshot.
+
+        QUY TẮC 6 — BẢN ĐỒ ROUTE & ENDPOINT HỆ THỐNG KHI DÙNG `prepare_ui_action`:
         - `/dashboard`: Trang Tổng quan (`intent: "navigate"`), và `/dashboard?tab=reports` cho mục Báo cáo (ghi chú, công việc, ví, giao dịch).
         - `/notes`: Danh sách ghi chú (`create_note`, `pin_note`, `open_note` để tìm/lọc).
         - `/notes/{noteId}`: Chi tiết ghi chú (`open_note`, `update_note`, `share_note`, `add_comment`, `update_comment`, `create_todo`, `update_todo`, `open_todo`, `toggle_todo`).
@@ -190,6 +218,18 @@ public sealed class GeminiShAgentService : IShAgentService
             };
         }
 
+        if (IsOffTopicRequest(message))
+        {
+            return new ShAgentChatResponse
+            {
+                Reply = RefusalOffTopic,
+                Source = "guard",
+                Refused = true,
+                Grounded = true,
+                Action = new ShAgentUiAction { Type = "none", Intent = "unsupported" }
+            };
+        }
+
         var apiKey = _configuration["AI:ApiKey"];
         if (string.IsNullOrWhiteSpace(apiKey) ||
             apiKey.StartsWith("SET_VIA_", StringComparison.OrdinalIgnoreCase))
@@ -213,6 +253,7 @@ public sealed class GeminiShAgentService : IShAgentService
 
             var toolsUsed = new List<string>();
             ShAgentUiAction? preparedAction = null;
+            var pendingChoices = new List<ShAgentChoiceOption>();
             var warnings = new List<string>();
 
             var endpoint = $"v1beta/models/{Uri.EscapeDataString(model)}:generateContent?key={Uri.EscapeDataString(apiKey)}";
@@ -280,7 +321,7 @@ public sealed class GeminiShAgentService : IShAgentService
 
                 if (functionCalls.Count == 0)
                 {
-                    var replyText = string.Join("\n", textParts).Trim();
+                    var replyText = SanitizeReplyText(string.Join("\n", textParts).Trim());
                     if (string.IsNullOrWhiteSpace(replyText))
                         replyText = "Mình đã kiểm tra dữ liệu và chuẩn bị xong cho bạn.";
 
@@ -289,6 +330,7 @@ public sealed class GeminiShAgentService : IShAgentService
                         Reply = replyText,
                         Source = "gemini",
                         Action = preparedAction ?? new ShAgentUiAction { Type = "none", Intent = "chat_answer" },
+                        Choices = preparedAction is null ? pendingChoices : [],
                         Grounded = true,
                         ToolsUsed = toolsUsed.Distinct(StringComparer.Ordinal).ToList(),
                         Warnings = warnings
@@ -304,9 +346,16 @@ public sealed class GeminiShAgentService : IShAgentService
                     object toolResult;
                     if (string.Equals(fnName, "prepare_ui_action", StringComparison.Ordinal))
                     {
-                        var prepOutcome = await HandlePrepareUiActionAsync(currentUserId, fnArgs, request.PageContext, cancellationToken);
+                        var prepOutcome = await HandlePrepareUiActionAsync(currentUserId, fnArgs, request.PageContext, message, cancellationToken);
                         if (prepOutcome.Action is not null)
+                        {
                             preparedAction = prepOutcome.Action;
+                            pendingChoices.Clear();
+                        }
+                        else if (prepOutcome.Choices.Count > 0)
+                        {
+                            pendingChoices = prepOutcome.Choices;
+                        }
                         if (!string.IsNullOrWhiteSpace(prepOutcome.Warning))
                             warnings.Add(prepOutcome.Warning);
                         toolResult = prepOutcome.ToolPayload;
@@ -350,6 +399,18 @@ public sealed class GeminiShAgentService : IShAgentService
                 };
             }
 
+            if (pendingChoices.Count > 0)
+            {
+                return new ShAgentChatResponse
+                {
+                    Reply = warnings.FirstOrDefault() ?? "Bạn muốn chọn mục nào cho thao tác này?",
+                    Source = "gemini",
+                    Choices = pendingChoices,
+                    Grounded = true,
+                    ToolsUsed = toolsUsed.Distinct(StringComparer.Ordinal).ToList()
+                };
+            }
+
             return await RunOfflineFallbackAsync(currentUserId, request, message, cancellationToken);
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
@@ -381,16 +442,42 @@ public sealed class GeminiShAgentService : IShAgentService
         return EmptyTrashOrPermanentDeleteRegex.IsMatch(message) || VoiceDraftFallbackParser.IsDeleteRequest(message);
     }
 
-    private async Task<(ShAgentUiAction? Action, string? Warning, object ToolPayload)> HandlePrepareUiActionAsync(
+    public static bool IsOffTopicRequest(string? message)
+    {
+        if (string.IsNullOrWhiteSpace(message)) return false;
+        if (OffTopicCodeOrGeneralRegex.IsMatch(message))
+        {
+            // Allow creating/saving a note or todo whose title happens to mention code
+            if (Regex.IsMatch(message, @"\b(tạo|thêm|lưu|mở|xem|tìm)\s+(?:ghi\s*chú|note|công\s*việc|todo)\b", RegexOptions.IgnoreCase))
+                return false;
+            return true;
+        }
+        return false;
+    }
+
+    public static string SanitizeReplyText(string? reply)
+    {
+        if (string.IsNullOrWhiteSpace(reply)) return string.Empty;
+        var cleaned = InternalRouteStripRegex.Replace(reply, string.Empty);
+        cleaned = RawGuidStripRegex.Replace(cleaned, string.Empty);
+        cleaned = Regex.Replace(cleaned, @"\(\s*\)", string.Empty);
+        cleaned = Regex.Replace(cleaned, @"\s+(tới|vào|tại)\s+(và|để)\s+", " $2 ", RegexOptions.IgnoreCase);
+        cleaned = Regex.Replace(cleaned, @"[ \t]{2,}", " ");
+        cleaned = Regex.Replace(cleaned, @"\s+([.,!?])", "$1");
+        return cleaned.Trim();
+    }
+
+    private async Task<(ShAgentUiAction? Action, List<ShAgentChoiceOption> Choices, string? Warning, object ToolPayload)> HandlePrepareUiActionAsync(
         Guid currentUserId,
         JsonElement args,
         ShAgentPageContext? pageContext,
+        string userMessage,
         CancellationToken ct)
     {
         var intent = (GetString(args, "intent") ?? string.Empty).Trim();
         if (!AllowedDraftIntents.Contains(intent))
         {
-            return (null, null, new
+            return (null, [], null, new
             {
                 ok = false,
                 error = $"Intent '{intent}' không được phép. SH không bao giờ thực hiện xóa hoặc ghi trực tiếp."
@@ -402,6 +489,7 @@ public sealed class GeminiShAgentService : IShAgentService
         {
             draft = JsonSerializer.Deserialize<VoiceDraftPayload>(draftEl.GetRawText(), JsonOptions) ?? new VoiceDraftPayload();
         }
+        SanitizeDraftTextFields(draft);
 
         var targetLabel = GetString(args, "targetLabel");
         var explicitNavigatePath = GetString(args, "navigatePath");
@@ -411,9 +499,13 @@ public sealed class GeminiShAgentService : IShAgentService
         var validation = await _dataService.ValidateOwnedOrAccessibleTargetAsync(currentUserId, intent, draft, pageContext, ct);
         if (!validation.IsValid)
         {
-            return (null, validation.ErrorMessage, new
+            var choices = BuildFollowUpChoices(userMessage, validation);
+            return (null, choices, validation.ErrorMessage, new
             {
                 ok = false,
+                needsSelection = validation.NeedsSelection,
+                missingTargetKind = validation.MissingTargetKind,
+                availableOptions = choices.Select(c => c.Label).ToList(),
                 error = validation.ErrorMessage
             });
         }
@@ -421,7 +513,7 @@ public sealed class GeminiShAgentService : IShAgentService
         var route = ResolveSafeRoute(intent, draft);
         if (string.IsNullOrWhiteSpace(route) || !IsSafeInternalRoute(route))
         {
-            return (null, "Không xác định được trang hợp lệ trong hệ thống.", new
+            return (null, [], "Không xác định được trang hợp lệ trong hệ thống.", new
             {
                 ok = false,
                 error = "Đích điều hướng không hợp lệ hoặc thiếu đối tượng (ghi chú/ví) thuộc quyền truy cập của bạn."
@@ -446,12 +538,11 @@ public sealed class GeminiShAgentService : IShAgentService
             TargetLabel = targetLabel ?? validation.TargetLabel ?? draft.TargetName
         };
 
-        return (action, warnings.FirstOrDefault(), new
+        return (action, [], warnings.FirstOrDefault(), new
         {
             ok = true,
             actionType,
             intent,
-            navigatePath = route,
             targetLabel = action.TargetLabel,
             missingFields = missingFields.Select(m => new { m.Field, m.Label, m.Required }).ToList()
         });
@@ -503,10 +594,9 @@ public sealed class GeminiShAgentService : IShAgentService
         if (Regex.IsMatch(lower, @"(đang ở trang nào|trang hiện tại|ở đâu|current page)"))
         {
             var title = request.PageContext?.PageTitle ?? "SharedNote";
-            var path = request.PageContext?.CurrentPath ?? "/";
             return new ShAgentChatResponse
             {
-                Reply = $"Bạn đang ở trang **{title}** (`{path}`). Mình có thể đọc dữ liệu trên trang này hoặc giúp bạn điều hướng, điền sẵn bản nháp ngay nhé!",
+                Reply = $"Bạn đang ở trang **{title}**. Mình có thể đọc dữ liệu trên trang này hoặc giúp bạn điều hướng, điền sẵn bản nháp ngay nhé!",
                 Source = "fallback",
                 Grounded = true
             };
@@ -542,6 +632,7 @@ public sealed class GeminiShAgentService : IShAgentService
 
         if (parsed.Intent != "unknown" && AllowedDraftIntents.Contains(parsed.Intent))
         {
+            SanitizeDraftTextFields(parsed.Draft);
             var validation = await _dataService.ValidateOwnedOrAccessibleTargetAsync(
                 currentUserId,
                 parsed.Intent,
@@ -551,10 +642,12 @@ public sealed class GeminiShAgentService : IShAgentService
 
             if (!validation.IsValid)
             {
+                var choices = BuildFollowUpChoices(message, validation);
                 return new ShAgentChatResponse
                 {
-                    Reply = validation.ErrorMessage ?? "Mình không tìm thấy dữ liệu khớp trong tài khoản của bạn.",
+                    Reply = validation.ErrorMessage ?? "Bạn muốn chọn mục nào cho thao tác này?",
                     Source = "fallback",
+                    Choices = choices,
                     Grounded = true
                 };
             }
@@ -563,9 +656,17 @@ public sealed class GeminiShAgentService : IShAgentService
             if (!string.IsNullOrWhiteSpace(route))
             {
                 var actionType = parsed.Intent == "navigate" ? "navigate" : "draft";
+                var targetDesc = !string.IsNullOrWhiteSpace(validation.TargetLabel)
+                    ? validation.TargetLabel
+                    : DescribeRouteLabel(route);
+                var cleanSummary = VoiceDraftFallbackParser.BuildSummary(parsed.Intent, parsed.Draft);
+                var replyMsg = actionType == "navigate"
+                    ? $"Mình đã chuyển bạn sang {targetDesc} rồi nhé."
+                    : $"{cleanSummary}. Mình đã mở {targetDesc} và điền sẵn bản nháp để bạn kiểm tra rồi tự bấm lưu nhé.";
+
                 return new ShAgentChatResponse
                 {
-                    Reply = $"{parsed.Summary}. Mình đã điều hướng tới `{route}` và điền sẵn bản nháp để bạn kiểm tra rồi tự bấm lưu nhé.",
+                    Reply = replyMsg,
                     Source = "fallback",
                     Grounded = true,
                     Action = new ShAgentUiAction
@@ -584,10 +685,74 @@ public sealed class GeminiShAgentService : IShAgentService
 
         return new ShAgentChatResponse
         {
-            Reply = "Mình chưa hiểu rõ yêu cầu của bạn. Bạn có thể hỏi thông tin từ ghi chú/công việc/ví của bạn, yêu cầu mở trang, hoặc nói rõ lệnh tạo/sửa bản nháp nhé.",
+            Reply = "Mình chỉ hỗ trợ các thao tác và tra cứu dữ liệu trong SharedNote thôi. Bạn có thể hỏi số dư ví, danh sách ghi chú/công việc, yêu cầu mở trang hoặc điền sẵn bản nháp nhé.",
             Source = "fallback",
             Grounded = true
         };
+    }
+
+    private static List<ShAgentChoiceOption> BuildFollowUpChoices(
+        string originalMessage,
+        ShAgentTargetValidationResult validation)
+    {
+        if (!validation.NeedsSelection || validation.AvailableChoices.Count == 0)
+            return [];
+
+        var suffix = validation.MissingTargetKind == "note" ? "vào ghi chú" : "cho ví";
+        return validation.AvailableChoices
+            .Select(c => new ShAgentChoiceOption
+            {
+                Id = c.Id,
+                Label = c.Label,
+                ReplyText = $"{originalMessage} {suffix} {c.Label}".Trim()
+            })
+            .ToList();
+    }
+
+    private static void SanitizeDraftTextFields(VoiceDraftPayload draft)
+    {
+        if (!string.IsNullOrWhiteSpace(draft.NoteTitle))
+            draft.NoteTitle = VoiceDraftFallbackParser.StripLeadingFieldFiller(draft.NoteTitle);
+        if (!string.IsNullOrWhiteSpace(draft.NoteContent))
+            draft.NoteContent = VoiceDraftFallbackParser.StripLeadingFieldFiller(draft.NoteContent);
+        if (!string.IsNullOrWhiteSpace(draft.TodoTitle))
+            draft.TodoTitle = VoiceDraftFallbackParser.StripLeadingFieldFiller(draft.TodoTitle);
+        if (!string.IsNullOrWhiteSpace(draft.CommentContent))
+            draft.CommentContent = VoiceDraftFallbackParser.StripLeadingFieldFiller(draft.CommentContent);
+        if (!string.IsNullOrWhiteSpace(draft.WalletName))
+            draft.WalletName = VoiceDraftFallbackParser.StripLeadingFieldFiller(draft.WalletName);
+        if (!string.IsNullOrWhiteSpace(draft.WalletDescription))
+            draft.WalletDescription = VoiceDraftFallbackParser.StripLeadingFieldFiller(draft.WalletDescription);
+        if (!string.IsNullOrWhiteSpace(draft.TransactionDescription))
+            draft.TransactionDescription = VoiceDraftFallbackParser.StripLeadingFieldFiller(draft.TransactionDescription);
+        if (!string.IsNullOrWhiteSpace(draft.TransferDescription))
+            draft.TransferDescription = VoiceDraftFallbackParser.StripLeadingFieldFiller(draft.TransferDescription);
+        if (draft.TodoItems is { Count: > 0 })
+        {
+            foreach (var item in draft.TodoItems)
+            {
+                if (!string.IsNullOrWhiteSpace(item.Title))
+                    item.Title = VoiceDraftFallbackParser.StripLeadingFieldFiller(item.Title);
+            }
+        }
+    }
+
+    private static string DescribeRouteLabel(string route)
+    {
+        if (route == "/dashboard") return "trang Tổng quan";
+        if (route == "/dashboard?tab=reports") return "mục Báo cáo tổng quan";
+        if (route == "/notes") return "trang Ghi chú";
+        if (route == "/notes/trash") return "Thùng rác ghi chú";
+        if (route == "/todos") return "trang Công việc";
+        if (route == "/wallets") return "trang Ví cá nhân";
+        if (route == "/notifications") return "trang Thông báo";
+        if (route == "/profile") return "trang Hồ sơ cá nhân";
+        if (route.Contains("/settings?tab=audit", StringComparison.Ordinal)) return "mục Nhật ký hoạt động ví";
+        if (route.Contains("/settings?tab=transfers", StringComparison.Ordinal)) return "mục Lịch sử chuyển tiền ví";
+        if (route.Contains("/settings", StringComparison.Ordinal)) return "mục Cài đặt & Thành viên ví";
+        if (route.StartsWith("/wallets/", StringComparison.Ordinal)) return "trang Chi tiết ví";
+        if (route.StartsWith("/notes/", StringComparison.Ordinal)) return "trang Chi tiết ghi chú";
+        return "trang yêu cầu";
     }
 
     private async Task<ShAgentChatResponse> HandleOfflineReadQueryAsync(

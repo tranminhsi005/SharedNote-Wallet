@@ -35,11 +35,19 @@ public sealed class ShAgentUiAction
     public string? TargetLabel { get; set; }
 }
 
+public sealed class ShAgentChoiceOption
+{
+    public string Id { get; init; } = string.Empty;
+    public string Label { get; init; } = string.Empty;
+    public string ReplyText { get; init; } = string.Empty;
+}
+
 public sealed class ShAgentChatResponse
 {
     public string Reply { get; init; } = string.Empty;
     public string Source { get; init; } = "gemini";
     public ShAgentUiAction Action { get; init; } = new();
+    public List<ShAgentChoiceOption> Choices { get; init; } = [];
     public bool Grounded { get; init; }
     public List<string> ToolsUsed { get; init; } = [];
     public List<string> Warnings { get; init; } = [];

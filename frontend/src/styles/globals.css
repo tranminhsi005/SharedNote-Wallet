@@ -3014,3 +3014,34 @@ button:disabled {
     grid-template-columns: 1fr;
   }
 }
+
+
+.sh-choice-list {
+  margin-top: 10px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.sh-choice-btn {
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid #353535;
+  background: #0e0e0e;
+  color: #ffffff;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.16s ease, background 0.16s ease, color 0.16s ease;
+}
+
+.sh-choice-btn:hover:not(:disabled) {
+  border-color: var(--sh-accent, #c6ff3d);
+  background: #1b2408;
+  color: #c6ff3d;
+}
+
+.sh-choice-btn:focus-visible {
+  outline: 2px solid #c6ff3d;
+  outline-offset: 2px;
+}

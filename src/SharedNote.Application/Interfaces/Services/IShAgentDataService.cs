@@ -38,4 +38,7 @@ public sealed class ShAgentTargetValidationResult
     public bool IsValid { get; init; }
     public string? ErrorMessage { get; init; }
     public string? TargetLabel { get; init; }
+    public bool NeedsSelection { get; init; }
+    public string? MissingTargetKind { get; init; }
+    public List<ShAgentChoiceOption> AvailableChoices { get; init; } = [];
 }

@@ -4,6 +4,7 @@ using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Logging.Abstractions;
 using SharedNote.Application.DTOs.Ai;
 using SharedNote.Application.Interfaces.Services;
+using SharedNote.Application.Services.Ai;
 using SharedNote.Infrastructure.Services;
 
 namespace SharedNote.UnitTests.Services;
@@ -129,6 +130,109 @@ public sealed class ShAgentTests
 
         Assert.Equal("none", response.Action.Type);
         Assert.Null(response.Action.NavigatePath);
+    }
+
+    [Fact]
+    public void Parse_CreateTransactionWithNoiDungLa_StripsFillerPrefix()
+    {
+        var walletId = Guid.NewGuid();
+        var req = new VoiceDraftRequest
+        {
+            Transcript = "tạo giao dịch chi nội dung là đổ xăng giá 50000 cho ví 7/12",
+            Wallets = [new VoiceDraftTargetItem { Id = walletId, Name = "Ví 7/12", CanManage = true }]
+        };
+
+        var res = VoiceDraftFallbackParser.Parse(req);
+
+        Assert.Equal("create_transaction", res.Intent);
+        Assert.Equal(2, res.Draft.TransactionType);
+        Assert.Equal(50_000m, res.Draft.TransactionAmount);
+        Assert.Equal("đổ xăng", res.Draft.TransactionDescription);
+        Assert.Equal(walletId, res.Draft.TargetId);
+    }
+
+    [Fact]
+    public void Parse_CreateNoteWithTenLaAndNoiDungLa_StripsFillerPrefixes()
+    {
+        var req = new VoiceDraftRequest
+        {
+            Transcript = "tạo ghi chú tên là kế hoạch tuần với nội dung là hoàn thành báo cáo"
+        };
+
+        var res = VoiceDraftFallbackParser.Parse(req);
+
+        Assert.Equal("create_note", res.Intent);
+        Assert.Equal("kế hoạch tuần", res.Draft.NoteTitle);
+        Assert.Equal("hoàn thành báo cáo", res.Draft.NoteContent);
+    }
+
+    [Theory]
+    [InlineData("viết code html profilo", true)]
+    [InlineData("viết code python sắp xếp mảng", true)]
+    [InlineData("tạo ghi chú học code html", false)]
+    [InlineData("tạo giao dịch chi nội dung là đổ xăng giá 50000", false)]
+    public void IsOffTopicRequest_RefusesCodingOutsideSharedNote(string message, bool expectedRefused)
+    {
+        Assert.Equal(expectedRefused, GeminiShAgentService.IsOffTopicRequest(message));
+    }
+
+    [Fact]
+    public void SanitizeReplyText_RemovesInternalRoutesAndGuids()
+    {
+        var id = Guid.NewGuid();
+        var raw = $"Mình đã điều hướng tới `/wallets/{id}` và mở `/notes/{id}` rồi nhé.";
+        var cleaned = GeminiShAgentService.SanitizeReplyText(raw);
+
+        Assert.DoesNotContain("/wallets/", cleaned);
+        Assert.DoesNotContain("/notes/", cleaned);
+        Assert.DoesNotContain(id.ToString(), cleaned);
+    }
+
+    [Fact]
+    public async Task ChatAsync_CreateTransactionWithoutWallet_AsksUserToSelectWalletWithChoices()
+    {
+        var w1 = Guid.NewGuid();
+        var w2 = Guid.NewGuid();
+        var stubData = new StubShAgentDataService
+        {
+            ValidationToReturn = new ShAgentTargetValidationResult
+            {
+                IsValid = false,
+                NeedsSelection = true,
+                MissingTargetKind = "wallet",
+                ErrorMessage = "Bạn muốn chọn ví nào cho giao dịch này?",
+                AvailableChoices =
+                [
+                    new ShAgentChoiceOption { Id = w1.ToString(), Label = "Ví 7/12" },
+                    new ShAgentChoiceOption { Id = w2.ToString(), Label = "Ví chi tiêu" }
+                ]
+            }
+        };
+        var service = CreateService(stubData);
+
+        var response = await service.ChatAsync(
+            Guid.NewGuid(),
+            new ShAgentChatRequest { Message = "tạo giao dịch chi nội dung là đổ xăng giá 50000" });
+
+        Assert.False(response.Refused);
+        Assert.Equal("Bạn muốn chọn ví nào cho giao dịch này?", response.Reply);
+        Assert.Equal(2, response.Choices.Count);
+        Assert.Contains(response.Choices, c => c.Label == "Ví 7/12" && c.ReplyText.Contains("cho ví Ví 7/12"));
+    }
+
+    [Fact]
+    public async Task ChatAsync_OffTopicHtmlRequest_IsRefusedImmediately()
+    {
+        var stubData = new StubShAgentDataService();
+        var service = CreateService(stubData);
+
+        var response = await service.ChatAsync(
+            Guid.NewGuid(),
+            new ShAgentChatRequest { Message = "viết code html profilo" });
+
+        Assert.True(response.Refused);
+        Assert.Equal("unsupported", response.Action.Intent);
+        Assert.Equal(0, stubData.SnapshotCalls);
     }
 
     private static GeminiShAgentService CreateService(IShAgentDataService dataService)

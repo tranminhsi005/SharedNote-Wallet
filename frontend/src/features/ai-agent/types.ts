@@ -182,10 +182,17 @@ export type ShAgentUiAction = {
   targetLabel?: string | null;
 };
 
+export type ShAgentChoiceOption = {
+  id: string;
+  label: string;
+  replyText: string;
+};
+
 export type ShAgentChatResponse = {
   reply: string;
   source: "gemini" | "fallback" | "guard";
   action: ShAgentUiAction;
+  choices?: ShAgentChoiceOption[];
   grounded: boolean;
   toolsUsed: string[];
   warnings: string[];
@@ -203,5 +210,6 @@ export type ShChatMessage = {
   refused?: boolean;
   toolsUsed?: string[];
   action?: ShAgentUiAction | null;
+  choices?: ShAgentChoiceOption[];
   handoff?: AiDraftHandoffState | null;
 };

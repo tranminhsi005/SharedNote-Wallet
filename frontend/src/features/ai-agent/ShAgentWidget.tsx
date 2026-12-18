@@ -322,6 +322,7 @@ export function ShAgentWidget({ currentUserKey }: Props) {
           refused: res.refused,
           toolsUsed: res.toolsUsed,
           action: res.action,
+          choices: res.choices ?? [],
           handoff,
         };
 
@@ -624,7 +625,7 @@ export function ShAgentWidget({ currentUserKey }: Props) {
             <div className="sh-header-title">
               <div className="sh-header-row">
                 <b>SH</b>
-                <span className="sh-page-pill" title={pageContext.currentPath}>
+                <span className="sh-page-pill">
                   {pageContext.pageTitle}
                 </span>
               </div>
@@ -666,6 +667,22 @@ export function ShAgentWidget({ currentUserKey }: Props) {
               >
                 <FormattedMessageBody text={m.text} />
 
+                {m.role === "ai" && m.choices && m.choices.length > 0 && (
+                  <div className="sh-choice-list" role="group" aria-label="Chọn đối tượng">
+                    {m.choices.map((choice) => (
+                      <button
+                        key={choice.id}
+                        type="button"
+                        className="sh-choice-btn"
+                        disabled={sending}
+                        onClick={() => void sendToSh(choice.replyText, "text")}
+                      >
+                        {choice.label}
+                      </button>
+                    ))}
+                  </div>
+                )}
+
                 {m.role === "ai" && m.action && m.action.type !== "none" && isSafeInternalRoute(m.action.navigatePath) && (
                   <div className="sh-action-pill">
                     <span>
@@ -674,7 +691,7 @@ export function ShAgentWidget({ currentUserKey }: Props) {
                         : m.action.type === "highlight"
                           ? "Đã định vị"
                           : "Đã điều hướng"}
-                      {m.action.targetLabel ? `: ${m.action.targetLabel}` : ` (${m.action.navigatePath})`}
+                      : {m.action.targetLabel || resolvePageContext(m.action.navigatePath).pageTitle}
                     </span>
                     <button
                       type="button"
