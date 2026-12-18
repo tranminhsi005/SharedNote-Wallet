@@ -40,7 +40,7 @@ import { TodosPage } from "../features/todos/TodosPage";
 import { ShAgentWidget } from "../features/ai-agent/ShAgentWidget";
 
 const nav = [
-  { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
+  { to: "/dashboard", label: "Tổng quan", icon: LayoutDashboard },
   { to: "/notes", label: "Ghi chú", icon: FileText },
   { to: "/todos", label: "Công việc", icon: ListTodo },
   { to: "/wallets", label: "Ví cá nhân", icon: WalletCards },

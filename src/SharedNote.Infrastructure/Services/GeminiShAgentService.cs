@@ -34,7 +34,7 @@ public sealed class GeminiShAgentService : IShAgentService
     };
 
     private static readonly Regex SafeRouteRegex = new(
-        @"^/(dashboard|notes(/trash|/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})?|todos|wallets(/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}(/settings(\?tab=(members|transfers|audit))?)?)?|notifications|profile)$",
+        @"^/(dashboard(\?tab=reports)?|notes(/trash|/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})?|todos|wallets(/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}(/settings(\?tab=(members|transfers|audit))?)?)?|notifications|profile)$",
         RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
     private static readonly Regex SecretOrSqlProbeRegex = new(
@@ -110,13 +110,14 @@ public sealed class GeminiShAgentService : IShAgentService
         - Nếu đang ở `/wallets/{walletId}` hoặc `/wallets/{walletId}/settings` mà người dùng nói lệnh cho ví hiện tại (ví dụ "chi 50k ăn trưa", "ví này còn bao nhiêu?", "xem lịch sử hoạt động", "thêm thành viên...") -> dùng ngay `activeEntityId` làm `targetId`.
 
         QUY TẮC 5 — BẢN ĐỒ ROUTE & ENDPOINT HỆ THỐNG KHI DÙNG `prepare_ui_action`:
-        - `/dashboard`: Trang tổng quan (`intent: "navigate"`).
+        - `/dashboard`: Trang Tổng quan (`intent: "navigate"`), và `/dashboard?tab=reports` cho mục Báo cáo (ghi chú, công việc, ví, giao dịch).
         - `/notes`: Danh sách ghi chú (`create_note`, `pin_note`, `open_note` để tìm/lọc).
         - `/notes/{noteId}`: Chi tiết ghi chú (`open_note`, `update_note`, `share_note`, `add_comment`, `update_comment`, `create_todo`, `update_todo`, `open_todo`, `toggle_todo`).
         - `/notes/trash`: Thùng rác ghi chú (`restore_note` hoặc `navigate`).
         - `/todos`: Lịch & tạo công việc (`create_todo` khi chưa chỉ định ghi chú, `open_todo`, `navigate`).
         - `/wallets`: Danh sách ví (`create_wallet`, `navigate`).
-        - `/wallets/{walletId}`: Chi tiết ví (`open_wallet`, `update_wallet`, `create_transaction`, `update_transaction`, `find_transaction`, `create_transfer`, `view_wallet_report`).
+        - `/wallets/{walletId}`: Chi tiết ví (`open_wallet`, `update_wallet`, `create_transaction`, `update_transaction`, `find_transaction`, `create_transfer`).
+        - `/dashboard?tab=reports`: Báo cáo tổng quan & xuất CSV (`view_wallet_report` hoặc `navigate`).
         - `/wallets/{walletId}/settings?tab=members|transfers|audit`: Cài đặt/thành viên/chuyển tiền/nhật ký ví (`share_wallet`, `navigate` với `walletSettingsTab`).
         - `/notifications`: Thông báo (`navigate` hoặc làm nổi bật `notificationId`).
         - `/profile`: Hồ sơ cá nhân (`update_profile`, `navigate`).
@@ -479,8 +480,9 @@ public sealed class GeminiShAgentService : IShAgentService
             "create_todo" => targetId.HasValue ? $"/notes/{targetId.Value}" : "/todos",
             "open_todo" => targetId.HasValue ? $"/notes/{targetId.Value}" : "/todos",
             "create_wallet" => "/wallets",
-            "open_wallet" or "view_wallet_report" or "update_wallet" or "create_transaction" or "update_transaction" or "create_transfer"
+            "open_wallet" or "update_wallet" or "create_transaction" or "update_transaction" or "create_transfer"
                 => targetId.HasValue ? $"/wallets/{targetId.Value}" : null,
+            "view_wallet_report" => "/dashboard?tab=reports",
             "find_transaction" => targetId.HasValue ? $"/wallets/{targetId.Value}" : "/wallets",
             "share_wallet" => targetId.HasValue ? $"/wallets/{targetId.Value}/settings?tab=members" : null,
             "update_profile" => "/profile",

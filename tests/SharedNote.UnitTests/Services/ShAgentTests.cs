@@ -12,6 +12,7 @@ public sealed class ShAgentTests
 {
     [Theory]
     [InlineData("/dashboard", true)]
+    [InlineData("/dashboard?tab=reports", true)]
     [InlineData("/notes", true)]
     [InlineData("/notes/trash", true)]
     [InlineData("/notes/5afeb819-28b8-445d-9949-c34d26bca824", true)]

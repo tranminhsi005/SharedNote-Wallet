@@ -1,7 +1,7 @@
 import type { ShAgentPageContext } from "./types";
 
 const SAFE_ROUTE_REGEX =
-  /^\/(dashboard|notes(\/trash|\/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})?|todos|wallets(\/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}(\/settings(\?tab=(members|transfers|audit))?)?)?|notifications|profile)$/;
+  /^\/(dashboard(\?tab=reports)?|notes(\/trash|\/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})?|todos|wallets(\/[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}(\/settings(\?tab=(members|transfers|audit))?)?)?|notifications|profile)$/;
 
 export function isSafeInternalRoute(path: string | null | undefined): path is string {
   if (!path) return false;
@@ -13,13 +13,14 @@ export function resolvePageContext(pathname: string, search = ""): ShAgentPageCo
   const params = new URLSearchParams(search);
 
   if (path === "/dashboard" || path === "/") {
+    const isReports = params.get("tab") === "reports";
     return {
       currentPath: path,
       currentSearch: search,
-      pageTitle: "Dashboard tổng quan",
+      pageTitle: isReports ? "Tổng quan · Báo cáo" : "Tổng quan",
       activeEntityType: null,
       activeEntityId: null,
-      activeTab: null,
+      activeTab: isReports ? "reports" : null,
     };
   }
 

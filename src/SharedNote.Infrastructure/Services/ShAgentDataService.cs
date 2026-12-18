@@ -391,6 +391,11 @@ public sealed class ShAgentDataService : IShAgentDataService
                     : (draft.TargetName ?? draft.SearchQuery);
 
                 var wallet = await FindAccessibleWalletAsync(currentUserId, fallbackWalletId, walletNameHint, cancellationToken);
+                if (intent == "view_wallet_report" && wallet is null && !fallbackWalletId.HasValue && string.IsNullOrWhiteSpace(walletNameHint))
+                {
+                    return new ShAgentTargetValidationResult { IsValid = true, TargetLabel = "Báo cáo tổng quan" };
+                }
+
                 if (wallet is null)
                 {
                     return new ShAgentTargetValidationResult { IsValid = false, ErrorMessage = "Không tìm thấy ví thuộc quyền truy cập của bạn." };

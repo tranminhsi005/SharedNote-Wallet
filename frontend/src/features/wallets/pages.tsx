@@ -10,7 +10,7 @@ import {
   Settings,
   Wallet as WalletIcon,
 } from "lucide-react";
-import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { api } from "../../lib/apiClient";
 import type {
   ApiResponse,
@@ -277,6 +277,7 @@ export function WalletsPage() {
 export function WalletDetailPage() {
   const { walletId } = useParams();
   const location = useLocation();
+  const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const [type, setType] = useState("1");
   const [description, setDescription] = useState("");
@@ -288,15 +289,12 @@ export function WalletDetailPage() {
   const [txType, setTxType] = useState("");
   const [txFromDate, setTxFromDate] = useState("");
   const [txToDate, setTxToDate] = useState("");
-  const [reportFromDate, setReportFromDate] = useState("");
-  const [reportToDate, setReportToDate] = useState("");
   const [editOpen, setEditOpen] = useState(false);
   const [transactionEdit, setTransactionEdit] = useState<Transaction | null>(null);
   const [transactionForm, setTransactionForm] = useState({ type: "1", amount: "", description: "" });
   const [txEditError, setTxEditError] = useState("");
   const [pendingDraft, setPendingDraft] = useState<AiDraftHandoffState | null>(null);
   const [highlightedTxId, setHighlightedTxId] = useState<string | null>(null);
-  const [highlightedReport, setHighlightedReport] = useState(false);
   const [txEvidence, setTxEvidence] = useState<AiDraftHandoffState | null>(null);
   const [txChecked, setTxChecked] = useState(false);
   const [transferEvidence, setTransferEvidence] = useState<AiDraftHandoffState | null>(null);
@@ -348,11 +346,10 @@ export function WalletDetailPage() {
     },
   });
   const stats = useQuery({
-    queryKey: ["stats", walletId, reportFromDate, reportToDate],
+    queryKey: ["stats", walletId],
     queryFn: async () => {
       const r = await api.get<Statistics | ApiResponse<Statistics>>(
         `/wallets/${walletId}/statistics`,
-        { params: { fromDate: reportFromDate || undefined, toDate: reportToDate || undefined } },
       );
       const raw: any = r.data;
       return raw.data?.currentBalance === undefined ? raw : raw.data;
@@ -441,11 +438,31 @@ export function WalletDetailPage() {
   });
 
   useEffect(() => {
+    const txId = searchParams.get("tx");
+    if (!txId || tx.isLoading) return;
+    setHighlightedTxId(txId);
+    const timer = window.setTimeout(() => {
+      document.getElementById(`tx-${txId}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+    }, 180);
+    return () => window.clearTimeout(timer);
+  }, [searchParams, tx.data, tx.isLoading]);
+
+  useEffect(() => {
     const aiDraft = (location.state as { aiDraft?: AiDraftHandoffState } | null)?.aiDraft;
     if (!aiDraft) return;
     setPendingDraft(aiDraft);
     navigate(location.pathname + location.search, { replace: true, state: null });
   }, [location.pathname, location.search, location.state, navigate]);
+
+  useEffect(() => {
+    const txId = searchParams.get("tx");
+    if (!txId || tx.isLoading) return;
+    setHighlightedTxId(txId);
+    const timer = window.setTimeout(() => {
+      document.getElementById(`tx-${txId}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+    }, 180);
+    return () => window.clearTimeout(timer);
+  }, [searchParams, tx.data, tx.isLoading]);
 
   useEffect(() => {
     if (!pendingDraft) return;
@@ -539,15 +556,6 @@ export function WalletDetailPage() {
       setPendingDraft(null);
       return;
     }
-    if (pendingDraft.intent === "view_wallet_report" && wallet.data) {
-      if (pendingDraft.draft.reportFromDate) setReportFromDate(pendingDraft.draft.reportFromDate.slice(0, 10));
-      if (pendingDraft.draft.reportToDate) setReportToDate(pendingDraft.draft.reportToDate.slice(0, 10));
-      setHighlightedReport(true);
-      window.setTimeout(() => {
-        document.getElementById("wallet-report-card")?.scrollIntoView({ behavior: "smooth", block: "center" });
-      }, 180);
-      setPendingDraft(null);
-    }
   }, [pendingDraft, wallet.data, tx.data, tx.isLoading]);
   if (wallet.isLoading)
     return (
@@ -638,13 +646,6 @@ export function WalletDetailPage() {
           <p className="stat-value"><SlidingNumber value={stats.data?.transactionCount || 0} /></p>
         </Card>
       </div>
-      <Card id="wallet-report-card" className={highlightedReport ? "ai-found-highlight" : ""} style={{ marginBottom: 16 }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}><h2 className="h2">Báo cáo thu chi theo tháng</h2><span className="muted">So sánh thu và chi</span></div>
-        <div className="transaction-filters" style={{ marginTop: 14 }}><input className="input" type="date" value={reportFromDate} onChange={e => setReportFromDate(e.target.value)} /><input className="input" type="date" value={reportToDate} onChange={e => setReportToDate(e.target.value)} /></div>
-        <div className="monthly-report" style={{ marginTop: 18 }}>
-          {(stats.data?.monthly ?? []).map((item: { month: string; income: number; expense: number }) => { const max = Math.max(item.income, item.expense, 1); return <div className="monthly-report-row" key={item.month}><strong>{item.month}</strong><div className="monthly-bars"><span className="monthly-bar income" style={{ width: `${Math.max(3, item.income / max * 100)}%` }} title={`Thu ${money(item.income, w.currency)}`} /><span className="monthly-bar expense" style={{ width: `${Math.max(3, item.expense / max * 100)}%` }} title={`Chi ${money(item.expense, w.currency)}`} /></div><small className="muted">+{money(item.income, w.currency)} / -{money(item.expense, w.currency)}</small></div>; })}
-        </div>
-      </Card>
       <div className="grid two-grid">
         <Card id="wallet-tx-card" className="wallet-card-action">
           <h2 className="h2">Thêm giao dịch</h2>

@@ -77,6 +77,7 @@ public static class DependencyInjection
                 serviceProvider.GetRequiredService<ILogger<GeminiVoiceDraftService>>()));
 
         services.AddScoped<IShAgentDataService, ShAgentDataService>();
+        services.AddScoped<IReportService, ReportService>();
         services.AddScoped<IShAgentService>(serviceProvider =>
             new GeminiShAgentService(
                 geminiHttpClient,
