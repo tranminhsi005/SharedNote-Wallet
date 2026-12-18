@@ -204,7 +204,7 @@ public sealed class ShAgentTests
                 AvailableChoices =
                 [
                     new ShAgentChoiceOption { Id = w1.ToString(), Label = "Ví 7/12" },
-                    new ShAgentChoiceOption { Id = w2.ToString(), Label = "Ví chi tiêu" }
+                    new ShAgentChoiceOption { Id = w2.ToString(), Label = "Học bổng" }
                 ]
             }
         };
@@ -217,7 +217,73 @@ public sealed class ShAgentTests
         Assert.False(response.Refused);
         Assert.Equal("Bạn muốn chọn ví nào cho giao dịch này?", response.Reply);
         Assert.Equal(2, response.Choices.Count);
-        Assert.Contains(response.Choices, c => c.Label == "Ví 7/12" && c.ReplyText.Contains("cho ví Ví 7/12"));
+        Assert.Contains(response.Choices, c => c.Label == "Ví 7/12" && c.ReplyText.EndsWith("cho Ví 7/12", StringComparison.Ordinal));
+        Assert.Contains(response.Choices, c => c.Label == "Học bổng" && c.ReplyText.EndsWith("cho ví Học bổng", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Parse_CreateTransactionWithDongSuffixAndNoType_ExtractsExactAmountAndCleanDescription()
+    {
+        var walletId = Guid.NewGuid();
+        var request = new VoiceDraftRequest
+        {
+            Transcript = "Báo Giao dịch đi bách hóa xanh số tiền là 63.000đ cho ví Ví 7/12",
+            Wallets = [new VoiceDraftTargetItem { Id = walletId, Name = "Ví 7/12", CanManage = true }]
+        };
+
+        var res = VoiceDraftFallbackParser.Parse(request);
+
+        Assert.Equal("create_transaction", res.Intent);
+        Assert.Equal(walletId, res.Draft.TargetId);
+        Assert.Equal(63_000m, res.Draft.TransactionAmount);
+        Assert.Equal("đi bách hóa xanh", res.Draft.TransactionDescription);
+        Assert.Null(res.Draft.TransactionType);
+        Assert.Contains(res.MissingFields, m => m.Field == "transactionType");
+        Assert.DoesNotContain(res.MissingFields, m => m.Field == "transactionAmount");
+        Assert.DoesNotContain(res.MissingFields, m => m.Field == "transactionDescription");
+    }
+
+    [Theory]
+    [InlineData("tạo giao dịch chi ăn sáng 35.000đ cho Ví 7/12", 35_000, "ăn sáng", 2)]
+    [InlineData("chi 120,000đ tiền sách cho ví 7/12", 120_000, "sách", 2)]
+    public void Parse_VietnameseDongFormats_ParsesAmountAndDescriptionCleanly(
+        string transcript,
+        decimal expectedAmount,
+        string expectedDescription,
+        int expectedType)
+    {
+        var walletId = Guid.NewGuid();
+        var res = VoiceDraftFallbackParser.Parse(new VoiceDraftRequest
+        {
+            Transcript = transcript,
+            Wallets = [new VoiceDraftTargetItem { Id = walletId, Name = "Ví 7/12", CanManage = true }]
+        });
+
+        Assert.Equal("create_transaction", res.Intent);
+        Assert.Equal(expectedAmount, res.Draft.TransactionAmount);
+        Assert.Equal(expectedDescription, res.Draft.TransactionDescription);
+        Assert.Equal(expectedType, res.Draft.TransactionType);
+    }
+
+    [Fact]
+    public void Parse_CreateTransferWithDongSuffix_ParsesExactTransferAmount()
+    {
+        var fromId = Guid.NewGuid();
+        var toId = Guid.NewGuid();
+        var res = VoiceDraftFallbackParser.Parse(new VoiceDraftRequest
+        {
+            Transcript = "chuyển tiền 250.000đ từ ví A sang ví B",
+            Wallets =
+            [
+                new VoiceDraftTargetItem { Id = fromId, Name = "Ví A", CanManage = true },
+                new VoiceDraftTargetItem { Id = toId, Name = "Ví B", CanManage = true }
+            ]
+        });
+
+        Assert.Equal("create_transfer", res.Intent);
+        Assert.Equal(250_000m, res.Draft.TransferAmount);
+        Assert.Equal(fromId, res.Draft.FromWalletId);
+        Assert.Equal(toId, res.Draft.ToWalletId);
     }
 
     [Fact]

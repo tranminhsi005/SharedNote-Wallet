@@ -455,19 +455,9 @@ export function WalletDetailPage() {
   }, [location.pathname, location.search, location.state, navigate]);
 
   useEffect(() => {
-    const txId = searchParams.get("tx");
-    if (!txId || tx.isLoading) return;
-    setHighlightedTxId(txId);
-    const timer = window.setTimeout(() => {
-      document.getElementById(`tx-${txId}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
-    }, 180);
-    return () => window.clearTimeout(timer);
-  }, [searchParams, tx.data, tx.isLoading]);
-
-  useEffect(() => {
     if (!pendingDraft) return;
     if (pendingDraft.intent === "create_transaction" && wallet.data) {
-      if (pendingDraft.draft.transactionType) setType(String(pendingDraft.draft.transactionType));
+      setType(pendingDraft.draft.transactionType ? String(pendingDraft.draft.transactionType) : "");
       setAmount(
         pendingDraft.draft.transactionAmount !== null && pendingDraft.draft.transactionAmount !== undefined
           ? String(pendingDraft.draft.transactionAmount)
@@ -652,6 +642,9 @@ export function WalletDetailPage() {
           <VoiceEvidenceBanner
             handoff={txEvidence}
             liveMissing={[
+              ...(!type
+                ? [{ field: "transactionType", label: "Loại giao dịch", required: true, suggestion: "Chọn Thu nhập hoặc Chi phí" }]
+                : []),
               ...(!description.trim()
                 ? [{ field: "transactionDescription", label: "Nội dung giao dịch", required: true, suggestion: "Nhập mô tả khoản thu/chi" }]
                 : []),
@@ -662,7 +655,13 @@ export function WalletDetailPage() {
             checked={txChecked}
             onCheckMissing={() => {
               setTxChecked(true);
-              focusFirstMissingField("#wallet-tx-card");
+              if (!type) {
+                const toggleBtn = document.querySelector<HTMLElement>("#wallet-tx-card .tx-type-toggle button");
+                toggleBtn?.focus();
+                toggleBtn?.scrollIntoView({ behavior: "smooth", block: "center" });
+              } else {
+                focusFirstMissingField("#wallet-tx-card");
+              }
             }}
             onDismiss={() => {
               setTxEvidence(null);
@@ -670,13 +669,16 @@ export function WalletDetailPage() {
             }}
           />
           <div className="form-grid" style={{ marginTop: 18 }}>
-            <div className="tx-type-toggle">
-              <motion.span
-                className={`tx-pill ${type === "1" ? "tx-pill-income" : "tx-pill-expense"}`}
-                animate={{ left: type === "1" ? "5px" : "50%" }}
-                transition={{ type: "spring", stiffness: 235, damping: 22, mass: 0.82 }}
-              />
+            <div className={`tx-type-toggle ${txChecked && !type ? "is-missing" : ""}`}>
+              {(type === "1" || type === "2") && (
+                <motion.span
+                  className={`tx-pill ${type === "1" ? "tx-pill-income" : "tx-pill-expense"}`}
+                  animate={{ left: type === "1" ? "5px" : "50%" }}
+                  transition={{ type: "spring", stiffness: 235, damping: 22, mass: 0.82 }}
+                />
+              )}
               <button
+                type="button"
                 className={`tx-type-btn ${type === "1" ? "active-income" : ""}`}
                 onClick={() => setType("1")}
               >
@@ -685,6 +687,7 @@ export function WalletDetailPage() {
                 </span>
               </button>
               <button
+                type="button"
                 className={`tx-type-btn ${type === "2" ? "active-expense" : ""}`}
                 onClick={() => setType("2")}
               >
@@ -712,7 +715,7 @@ export function WalletDetailPage() {
               onChange={(e) => setAmount(e.target.value)}
             />
             <Button
-              disabled={!amount || !description || add.isPending}
+              disabled={!type || !amount || !description || add.isPending}
               onClick={() => add.mutate()}
             >
               <AssetIcon name="add.png" size={16} /> Lưu giao dịch

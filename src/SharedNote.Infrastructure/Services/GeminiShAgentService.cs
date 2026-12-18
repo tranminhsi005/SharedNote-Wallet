@@ -277,7 +277,9 @@ public sealed class GeminiShAgentService : IShAgentService
                 using var response = await _httpClient.PostAsJsonAsync(endpoint, body, cancellationToken);
                 if (!response.IsSuccessStatusCode)
                 {
-                    _logger.LogWarning("Gemini SH chat returned HTTP {StatusCode}; falling back locally.", (int)response.StatusCode);
+                    var errorBody = await response.Content.ReadAsStringAsync(cancellationToken);
+                    var snippet = errorBody.Length > 300 ? errorBody[..300] : errorBody;
+                    _logger.LogWarning("Gemini SH chat returned HTTP {StatusCode}: {ErrorSnippet}; falling back locally.", (int)response.StatusCode, snippet);
                     var fallback = await RunOfflineFallbackAsync(currentUserId, request, message, cancellationToken);
                     fallback.Warnings.Add("Không kết nối được Gemini AI, SH đã xử lý bằng bộ phân tích nội bộ.");
                     return fallback;
@@ -698,13 +700,20 @@ public sealed class GeminiShAgentService : IShAgentService
         if (!validation.NeedsSelection || validation.AvailableChoices.Count == 0)
             return [];
 
-        var suffix = validation.MissingTargetKind == "note" ? "vào ghi chú" : "cho ví";
         return validation.AvailableChoices
-            .Select(c => new ShAgentChoiceOption
+            .Select(c =>
             {
-                Id = c.Id,
-                Label = c.Label,
-                ReplyText = $"{originalMessage} {suffix} {c.Label}".Trim()
+                var label = c.Label.Trim();
+                var prefix = validation.MissingTargetKind == "note"
+                    ? (Regex.IsMatch(label, @"^(?:ghi\s*chú|note)\b", RegexOptions.IgnoreCase) ? "vào" : "vào ghi chú")
+                    : (Regex.IsMatch(label, @"^(?:ví|quỹ|wallet)\b", RegexOptions.IgnoreCase) ? "cho" : "cho ví");
+
+                return new ShAgentChoiceOption
+                {
+                    Id = c.Id,
+                    Label = c.Label,
+                    ReplyText = $"{originalMessage} {prefix} {label}".Trim()
+                };
             })
             .ToList();
     }

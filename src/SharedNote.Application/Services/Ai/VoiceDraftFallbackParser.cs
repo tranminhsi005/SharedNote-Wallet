@@ -38,6 +38,10 @@ public static class VoiceDraftFallbackParser
         @"(chuyển\s*tiền|chuyển\s*khoản)",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
+    private static readonly Regex TransactionAmountRegex = new(
+        @"(?:(?:có\s+)?(?:số\s*tiền|giá|hết|khoảng|tốn)(?:\s*(?:là|:))?\s*)?(?<![\dA-Za-zÀ-ỹ/.-])(?<num>(?:\d{1,3}(?:[.,]\d{3})+|\d+(?:[.,]\d+)?)\s*(?:tỷ|ty|triệu|tr|nghìn|ngàn|k|đồng|vnđ|vnd|usd|đ|\$)(?=$|[\s,.;:!?)])|(?:\d{1,3}(?:[.,]\d{3})+|\d{3,})(?=$|[\s,.;:!?)]))",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
     private static readonly Regex CommentPhraseRegex = new(
         @"(bình\s*luận|comment|nhận\s*xét)",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
@@ -809,10 +813,7 @@ public static class VoiceDraftFallbackParser
             RegexOptions.IgnoreCase);
         var txClause = txClauseMatch.Success ? txClauseMatch.Value : text;
 
-        var amtMatch = Regex.Match(
-            txClause,
-            @"(?:số\s*tiền(?:\s*là)?\s*)?(?<num>\d[\d.,]*\s*(?:tỷ|triệu|tr|nghìn|ngàn|k)\b|\b\d[\d.,]{2,}\b(?=\s*(?:đồng|vnđ|vnd|usd|\$)?))",
-            RegexOptions.IgnoreCase);
+        var amtMatch = TransactionAmountRegex.Match(txClause);
         if (amtMatch.Success)
         {
             if (!draft.TransactionAmount.HasValue)
@@ -821,7 +822,7 @@ public static class VoiceDraftFallbackParser
             if (string.IsNullOrWhiteSpace(draft.TransactionDescription))
             {
                 var afterAmt = txClause[(amtMatch.Index + amtMatch.Length)..].Trim();
-                afterAmt = Regex.Replace(afterAmt, @"^(?:đồng|vnđ|vnd|usd)\b\s*", string.Empty, RegexOptions.IgnoreCase).Trim();
+                afterAmt = Regex.Replace(afterAmt, @"^(?:đồng|vnđ|vnd|usd|đ|\$)(?=$|[\s,.;:!?)])\s*", string.Empty, RegexOptions.IgnoreCase).Trim();
                 afterAmt = Regex.Replace(afterAmt, @"\b(?:vào|từ|trong|cho)\s+(?:ví|quỹ|wallet)\s+.+$", string.Empty, RegexOptions.IgnoreCase).Trim();
                 afterAmt = Regex.Replace(afterAmt, @"^(?:với\s+)?(?:nội\s*dung|mô\s*tả|ghi\s*chú|tên|tiền|cho|để|mua)\s*(?:là|:)?\s*", string.Empty, RegexOptions.IgnoreCase).Trim();
                 afterAmt = StripLeadingFieldFiller(CleanPhrase(afterAmt));
@@ -838,7 +839,11 @@ public static class VoiceDraftFallbackParser
                         @"^(?:(?:tạo|thêm|ghi)\s+)?(?:giao\s*dịch|khoản\s*(?:chi|thu)|chi\s*tiêu|chi\s*phí|thu\s*nhập)?\s*(?:loại\s*)?(?:chi|thu)?\s*",
                         string.Empty,
                         RegexOptions.IgnoreCase).Trim();
-                    beforeAmt = Regex.Replace(beforeAmt, @"\s*(?:có\s+)?(?:số\s*tiền|giá|hết|khoảng|tốn|là|:)\s*$", string.Empty, RegexOptions.IgnoreCase).Trim();
+                    beforeAmt = Regex.Replace(
+                        beforeAmt,
+                        @"\s*(?:có\s+)?(?:(?:số\s*tiền|giá|hết|khoảng|tốn)(?:\s*(?:là|:))?|(?:là|:))\s*$",
+                        string.Empty,
+                        RegexOptions.IgnoreCase).Trim();
                     var cleanedBefore = StripLeadingFieldFiller(CleanPhrase(beforeAmt));
                     if (!string.IsNullOrWhiteSpace(cleanedBefore))
                         draft.TransactionDescription = cleanedBefore;
@@ -901,10 +906,7 @@ public static class VoiceDraftFallbackParser
         VoiceDraftRequest request,
         List<string> warnings)
     {
-        var amtMatch = Regex.Match(
-            text,
-            @"(?<num>\d[\d.,]*\s*(?:tỷ|triệu|tr|nghìn|ngàn|k)\b|\b\d[\d.,]{2,}\b)",
-            RegexOptions.IgnoreCase);
+        var amtMatch = TransactionAmountRegex.Match(text);
         if (amtMatch.Success)
             draft.TransferAmount = ParseVietnameseAmount(amtMatch.Groups["num"].Value);
 
@@ -2018,7 +2020,7 @@ public static class VoiceDraftFallbackParser
         else if (Regex.IsMatch(s, @"(triệu|tr)\b")) multiplier = 1_000_000m;
         else if (Regex.IsMatch(s, @"(nghìn|ngàn|k)\b")) multiplier = 1_000m;
 
-        var numToken = Regex.Match(s, @"[\d.,]+").Value;
+        var numToken = Regex.Match(s, @"[\d.,]+").Value.TrimEnd('.', ',');
         if (string.IsNullOrWhiteSpace(numToken))
             return null;
 

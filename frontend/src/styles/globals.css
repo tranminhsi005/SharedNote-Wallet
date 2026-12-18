@@ -2087,7 +2087,8 @@ button:disabled {
 
 .input.is-missing,
 .select.is-missing,
-.textarea.is-missing {
+.textarea.is-missing,
+.tx-type-toggle.is-missing {
   border-color: #f87171 !important;
   box-shadow: 0 0 0 2px #f8717126;
 }
