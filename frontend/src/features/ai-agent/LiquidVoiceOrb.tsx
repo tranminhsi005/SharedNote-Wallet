@@ -6,10 +6,11 @@ interface LiquidVoiceOrbProps {
   state: LiquidOrbState;
   onClick: () => void;
   ariaLabel: string;
-  title: string;
+  title?: string;
   disabled?: boolean;
   style?: CSSProperties;
   isDragging?: boolean;
+  className?: string;
   onPointerDown?: PointerEventHandler<HTMLButtonElement>;
   onPointerMove?: PointerEventHandler<HTMLButtonElement>;
   onPointerUp?: PointerEventHandler<HTMLButtonElement>;
@@ -18,6 +19,7 @@ interface LiquidVoiceOrbProps {
 
 const VERTEX_SHADER = "attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}";
 
+// Matches the navy / cobalt / orange / warm-white liquid orb from Chat với FS.html
 const FRAGMENT_SHADER = `precision mediump float;
 uniform vec2 res;uniform float t,e;
 float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
@@ -28,27 +30,25 @@ void main(){
  vec2 u=(gl_FragCoord.xy*2.-res)/res.y;
  float d=length(u),a=atan(u.y,u.x);
  float w=sin(a*3.+t*1.7)*.5+sin(a*5.-t*2.3)*.3+sin(a*2.+t*1.1)*.4;
- float R=.7+w*(.018+.05*e);
- vec2 p=u*(1.5+.5*d*d);
+ float R=.72+w*(.018+.05*e);
+ vec2 p=u*(1.4+.6*d*d);
  vec2 q=vec2(fbm(p+t*.23),fbm(p+vec2(5.2,1.3)-t*.19));
  vec2 r=vec2(fbm(p+3.*q+vec2(1.7,9.2)+t*.27),fbm(p+3.*q+vec2(8.3,2.8)-t*.21));
  float f=fbm(p+3.*r);
- vec3 c=mix(vec3(0.),vec3(.12,.32,0.),smoothstep(.2,.5,f));
- c=mix(c,vec3(.73,.96,.05),smoothstep(.42,.68,r.x));
- c=mix(c,vec3(.93,1.,.3),smoothstep(.55,.8,q.y*f*1.7));
- c=mix(c,vec3(0.),smoothstep(.48,.72,r.y)*.9);
- c+=vec3(.6,.9,.1)*pow(1.-abs(sin(f*14.+t)),8.)*.22;
- float rim=pow(clamp(d/R,0.,1.),5.);
- c+=vec3(.7,1.,.1)*rim*.75;
- c+=vec3(.95,1.,.8)*pow(max(0.,1.-length(u-vec2(-.24,.3))*2.6),3.)*.55;
+ vec3 c=mix(vec3(.04,.09,.24),vec3(.12,.36,.95),smoothstep(.25,.6,f));
+ c=mix(c,vec3(.98,.35,.04),smoothstep(.45,.66,r.x));
+ c=mix(c,vec3(1.,.96,.92),smoothstep(.55,.82,q.y*f*1.7));
+ c=mix(c,vec3(.05,.11,.3),smoothstep(.55,.75,r.y)*.8);
+ c+=vec3(1.)*pow(1.-abs(sin(f*14.+t)),9.)*.2;
+ c+=mix(vec3(1.,.45,.1),vec3(.3,.55,1.),.5+.5*sin(a+t*.7))*pow(clamp(d/R,0.,1.),5.)*.8;
+ c+=vec3(1.)*pow(max(0.,1.-length(u-vec2(-.24,.3))*2.6),3.)*.6;
  float in_=smoothstep(R+.008,R-.008,d);
- float glow=exp(-max(d-R,0.)*13.)*(.4+.3*e)*smoothstep(1.,.8,d);
- float ring=0.;
+ float glow=exp(-max(d-R,0.)*13.)*(.45+.3*e);
  for(int i=0;i<3;i++){float k=fract(t*.22+float(i)/3.);
-  ring+=smoothstep(.012,0.,abs(d-R-k*.25-w*.012))*(1.-k);}
- ring*=e*smoothstep(1.,.9,d);
- float al=clamp(in_+(1.-in_)*(glow+ring),0.,1.);
- vec3 col=c*in_+vec3(.73,.96,.05)*(1.-in_)*(glow+ring);
+  glow+=smoothstep(.012,0.,abs(d-R-k*.22-w*.012))*(1.-k)*e;}
+ glow*=smoothstep(1.,.85,d);
+ float al=clamp(in_+(1.-in_)*glow,0.,1.);
+ vec3 col=c*in_+vec3(1.,.48,.15)*(1.-in_)*glow;
  gl_FragColor=vec4(min(col,vec3(al)),al);
 }`;
 
@@ -60,11 +60,13 @@ export function LiquidVoiceOrb({
   disabled,
   style,
   isDragging,
+  className = "",
   onPointerDown,
   onPointerMove,
   onPointerUp,
   onPointerCancel,
 }: LiquidVoiceOrbProps) {
+  const buttonRef = useRef<HTMLButtonElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const stateRef = useRef<LiquidOrbState>(state);
   const [noGl, setNoGl] = useState(false);
@@ -126,6 +128,7 @@ export function LiquidVoiceOrb({
 
     let t = 0;
     let e = 0;
+    let b = 0;
     let last = 0;
     let rafId = 0;
 
@@ -140,6 +143,16 @@ export function LiquidVoiceOrb({
             ? 0.5
             : 0;
       e += (goal - e) * 0.1;
+
+      const beat =
+        curState === "listen" && slow === 1
+          ? 0.13 * Math.pow(Math.abs(Math.sin(ms / 230)), 4) * (0.7 + 0.3 * Math.sin(ms / 610))
+          : 0;
+      b += (beat - b) * 0.35;
+      if (buttonRef.current) {
+        buttonRef.current.style.transform = `scale(${1 + b})`;
+      }
+
       t += dt * slow * (curState === "think" ? 2.6 : curState === "listen" ? 1.6 : 0.8);
 
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -170,8 +183,9 @@ export function LiquidVoiceOrb({
 
   return (
     <button
+      ref={buttonRef}
       type="button"
-      className={`ai-liquid-orb ${state !== "idle" ? "is-active" : ""} ${isDragging ? "is-dragging" : ""} ${noGl ? "nogl" : ""}`}
+      className={`sh-liquid-orb ${state !== "idle" ? "is-active" : ""} ${isDragging ? "is-dragging" : ""} ${noGl ? "nogl" : ""} ${className}`}
       style={style}
       onClick={onClick}
       onPointerDown={onPointerDown}

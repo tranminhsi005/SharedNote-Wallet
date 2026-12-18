@@ -20,6 +20,9 @@ export type VoiceDraftIntent =
   | "restore_note"
   | "pin_note"
   | "view_wallet_report"
+  | "update_comment"
+  | "toggle_todo"
+  | "chat_answer"
   | "unsupported"
   | "unknown";
 
@@ -106,6 +109,10 @@ export type VoiceDraftPayload = {
   reportFromDate?: string | null;
   reportToDate?: string | null;
   todoItems?: VoiceDraftTodoDraftItem[] | null;
+
+  commentId?: string | null;
+  notificationId?: string | null;
+  todoCompleteAction?: boolean | null;
 };
 
 export type VoiceDraftTodoDraftItem = {
@@ -136,10 +143,65 @@ export type VoiceEvidenceRecord = {
 };
 
 export type AiDraftHandoffState = {
-  intent: Exclude<VoiceDraftIntent, "unknown" | "unsupported">;
+  intent: Exclude<VoiceDraftIntent, "unknown" | "unsupported" | "chat_answer">;
   transcript: string;
   createdAt: string;
   source: "gemini" | "fallback";
   draft: VoiceDraftPayload;
   missingFields: VoiceDraftMissingField[];
+};
+
+export type ShAgentHistoryMessage = {
+  role: "user" | "model";
+  text: string;
+};
+
+export type ShAgentPageContext = {
+  currentPath: string;
+  currentSearch?: string;
+  pageTitle: string;
+  activeEntityType?: "note" | "wallet" | null;
+  activeEntityId?: string | null;
+  activeTab?: string | null;
+};
+
+export type ShAgentChatRequest = {
+  message: string;
+  inputMode?: "text" | "voice";
+  clientNowIso?: string;
+  pageContext?: ShAgentPageContext;
+  history?: ShAgentHistoryMessage[];
+};
+
+export type ShAgentUiAction = {
+  type: "none" | "navigate" | "draft" | "highlight";
+  intent: VoiceDraftIntent;
+  navigatePath?: string | null;
+  draft?: VoiceDraftPayload | null;
+  missingFields: VoiceDraftMissingField[];
+  targetLabel?: string | null;
+};
+
+export type ShAgentChatResponse = {
+  reply: string;
+  source: "gemini" | "fallback" | "guard";
+  action: ShAgentUiAction;
+  grounded: boolean;
+  toolsUsed: string[];
+  warnings: string[];
+  refused: boolean;
+};
+
+export type ShChatMessage = {
+  id: string;
+  role: "user" | "ai";
+  text: string;
+  createdAt: string;
+  inputMode?: "text" | "voice";
+  source?: "gemini" | "fallback" | "guard";
+  grounded?: boolean;
+  refused?: boolean;
+  toolsUsed?: string[];
+  action?: ShAgentUiAction | null;
+  handoff?: AiDraftHandoffState | null;
 };

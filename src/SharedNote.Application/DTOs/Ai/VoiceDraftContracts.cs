@@ -106,6 +106,11 @@ public sealed class VoiceDraftPayload
     public string? ReportFromDate { get; set; }
     public string? ReportToDate { get; set; }
     public List<VoiceDraftTodoDraftItem>? TodoItems { get; set; }
+
+    // Extended interactive UI hints (SH Agent)
+    public Guid? CommentId { get; set; }
+    public Guid? NotificationId { get; set; }
+    public bool? TodoCompleteAction { get; set; }
 }
 
 public class VoiceDraftTodoDraftItem

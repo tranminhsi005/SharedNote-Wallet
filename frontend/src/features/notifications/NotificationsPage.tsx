@@ -1,10 +1,12 @@
+import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Bell, Check } from 'lucide-react';
-import { useNavigate } from 'react-router-dom';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { api } from '../../lib/apiClient';
 import type { Notification } from '../../lib/types';
 import { date } from '../../lib/format';
 import { Button, Card, Empty, ErrorBox, Loading, PageHeader } from '../../components/ui';
+import type { AiDraftHandoffState } from '../ai-agent/types';
 
 const notificationTitle = (title?: string) => ({
   'New comment': 'Bình luận mới',
@@ -28,7 +30,9 @@ const notificationMessage = (message?: string) => {
 
 export function NotificationsPage() {
   const queryClient = useQueryClient();
+  const location = useLocation();
   const navigate = useNavigate();
+  const [highlightedId, setHighlightedId] = useState<string | null>(null);
   const query = useQuery({
     queryKey: ['notifications'],
     queryFn: async () => {
@@ -36,6 +40,16 @@ export function NotificationsPage() {
       return Array.isArray(response.data) ? response.data : response.data.data ?? response.data.items ?? [];
     },
   });
+  useEffect(() => {
+    const aiDraft = (location.state as { aiDraft?: AiDraftHandoffState } | null)?.aiDraft;
+    const targetId = aiDraft?.draft?.notificationId ?? null;
+    if (!targetId) return;
+    setHighlightedId(targetId);
+    window.setTimeout(() => {
+      document.getElementById(`notification-${targetId}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }, 180);
+    navigate(location.pathname + location.search, { replace: true, state: null });
+  }, [location.pathname, location.search, location.state, navigate]);
   const read = useMutation({
     mutationFn: (id: string) => api.patch(`/notifications/${id}/read`),
     onSuccess: () => {
@@ -57,7 +71,7 @@ export function NotificationsPage() {
       {query.isLoading ? <Loading /> : query.isError ? <ErrorBox onRetry={() => query.refetch()} /> : query.data?.length ? (
         <div className="notifications-list">
           {query.data.map((notification: Notification, index: number) => (
-            <Card key={notification.id} className={`interactive notification-card ${notification.noteId ? 'is-clickable' : ''}`} onClick={() => void openNotification(notification)} style={{ opacity: notification.isRead ? 0.65 : 1, animationDelay: `${Math.min(index, 8) * 55}ms` }}>
+            <Card key={notification.id} id={`notification-${notification.id}`} className={`interactive notification-card ${notification.noteId ? 'is-clickable' : ''} ${highlightedId === notification.id ? 'ai-found-highlight' : ''}`} onClick={() => void openNotification(notification)} style={{ opacity: notification.isRead ? 0.65 : 1, animationDelay: `${Math.min(index, 8) * 55}ms` }}>
               <div className="notification-content">
                 <span className="avatar notification-icon"><Bell size={17} /></span>
                 <div className="grow">

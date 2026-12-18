@@ -64,19 +64,25 @@ public static class DependencyInjection
                 client,
                 serviceProvider.GetRequiredService<IConfiguration>());
         });
-        services.AddSingleton<IVoiceDraftService>(serviceProvider =>
+        var geminiHttpClient = new HttpClient
         {
-            var client = new HttpClient
-            {
-                BaseAddress = new Uri("https://generativelanguage.googleapis.com/"),
-                Timeout = TimeSpan.FromSeconds(20)
-            };
+            BaseAddress = new Uri("https://generativelanguage.googleapis.com/"),
+            Timeout = TimeSpan.FromSeconds(45)
+        };
 
-            return new GeminiVoiceDraftService(
-                client,
+        services.AddSingleton<IVoiceDraftService>(serviceProvider =>
+            new GeminiVoiceDraftService(
+                geminiHttpClient,
                 serviceProvider.GetRequiredService<IConfiguration>(),
-                serviceProvider.GetRequiredService<ILogger<GeminiVoiceDraftService>>());
-        });
+                serviceProvider.GetRequiredService<ILogger<GeminiVoiceDraftService>>()));
+
+        services.AddScoped<IShAgentDataService, ShAgentDataService>();
+        services.AddScoped<IShAgentService>(serviceProvider =>
+            new GeminiShAgentService(
+                geminiHttpClient,
+                serviceProvider.GetRequiredService<IConfiguration>(),
+                serviceProvider.GetRequiredService<IShAgentDataService>(),
+                serviceProvider.GetRequiredService<ILogger<GeminiShAgentService>>()));
         services.AddHostedService<TodoReminderHostedService>();
 
         services.AddScoped<INoteRepository, NoteRepository>();

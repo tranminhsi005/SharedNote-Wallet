@@ -17,20 +17,57 @@ namespace SharedNote.API.Controllers;
 public sealed class AiAgentController : ControllerBase
 {
     private readonly IVoiceDraftService _voiceDraftService;
+    private readonly IShAgentService _shAgentService;
     private readonly AppDbContext _db;
     private readonly ICurrentUserService _currentUser;
     private readonly ILogger<AiAgentController> _logger;
 
     public AiAgentController(
         IVoiceDraftService voiceDraftService,
+        IShAgentService shAgentService,
         AppDbContext db,
         ICurrentUserService currentUser,
         ILogger<AiAgentController> logger)
     {
         _voiceDraftService = voiceDraftService;
+        _shAgentService = shAgentService;
         _db = db;
         _currentUser = currentUser;
         _logger = logger;
+    }
+
+    [HttpPost("chat")]
+    public async Task<ActionResult<ApiResponse<ShAgentChatResponse>>> Chat(
+        ShAgentChatRequest request,
+        CancellationToken cancellationToken)
+    {
+        if (!_currentUser.UserId.HasValue)
+            return Unauthorized();
+
+        if (string.IsNullOrWhiteSpace(request.Message))
+        {
+            return BadRequest(new
+            {
+                message = "Vui lòng nhập hoặc nói nội dung cần SH hỗ trợ."
+            });
+        }
+
+        if (request.Message.Length > 2000)
+        {
+            return BadRequest(new
+            {
+                message = "Nội dung tin nhắn quá dài (tối đa 2000 ký tự)."
+            });
+        }
+
+        var result = await _shAgentService.ChatAsync(
+            _currentUser.UserId.Value,
+            request,
+            cancellationToken);
+
+        return Ok(ApiResponse<ShAgentChatResponse>.Success(
+            result,
+            "SH đã phản hồi."));
     }
 
     [HttpPost("voice-draft")]
@@ -169,11 +206,11 @@ public sealed class AiAgentController : ControllerBase
                 Transcript = request.Transcript,
                 CurrentPath = request.CurrentPath,
                 ClientNowIso = request.ClientNowIso,
-                Notes = dbNotes.Count > 0 ? dbNotes : request.Notes,
-                TrashNotes = dbTrashNotes.Count > 0 ? dbTrashNotes : request.TrashNotes,
-                Wallets = dbWallets.Count > 0 ? dbWallets : request.Wallets,
-                Todos = dbTodos.Count > 0 ? dbTodos : request.Todos,
-                Transactions = dbTransactions.Count > 0 ? dbTransactions : request.Transactions
+                Notes = dbNotes,
+                TrashNotes = dbTrashNotes,
+                Wallets = dbWallets,
+                Todos = dbTodos,
+                Transactions = dbTransactions
             };
         }
         catch (Exception ex) when (ex is not OperationCanceledException)

@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <TargetFramework>net9.0</TargetFramework>
@@ -21,6 +21,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\src\SharedNote.Application\SharedNote.Application.csproj" />
     <ProjectReference Include="..\..\src\SharedNote.Domain\SharedNote.Domain.csproj" />
+    <ProjectReference Include="..\..\src\SharedNote.Infrastructure\SharedNote.Infrastructure.csproj" />
   </ItemGroup>
 
   <ItemGroup>
