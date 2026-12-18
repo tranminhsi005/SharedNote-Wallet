@@ -2213,19 +2213,19 @@ button:disabled {
   border-radius: 50%;
   border: 0;
   padding: 0;
-  background: #0d1833;
+  background: #0c0c0c;
   display: grid;
   place-items: center;
   cursor: grab;
   touch-action: none;
   user-select: none;
-  box-shadow: 0 14px 36px #060c1dcc, 0 0 0 1px #22335a;
+  box-shadow: 0 14px 36px #000000d9, 0 0 0 1px #262626;
   transition: transform 0.2s ease, box-shadow 0.2s ease;
 }
 
 .sh-launcher:hover {
   transform: scale(1.06);
-  box-shadow: 0 18px 44px #060c1de6, 0 0 24px #fa5a0f44;
+  box-shadow: 0 18px 44px #000000ee, 0 0 24px #c6ff3d44;
 }
 
 .sh-launcher.is-dragging {
@@ -2234,7 +2234,7 @@ button:disabled {
 }
 
 .sh-launcher:focus-visible {
-  outline: 2px solid #fa5a0f;
+  outline: 2px solid #c6ff3d;
   outline-offset: 3px;
 }
 
@@ -2242,7 +2242,7 @@ button:disabled {
   position: absolute;
   inset: -3px;
   border-radius: 50%;
-  background: conic-gradient(from var(--sh-a, 0deg), #fa5a0f, #ff9a4d, #0f1d3d, #2f6bff, #fa5a0f);
+  background: conic-gradient(from var(--sh-a, 0deg), #c6ff3d, #ebff9e, #111111, #ffffff, #c6ff3d);
   animation: sh-spin-ring 5s linear infinite;
   z-index: 0;
 }
@@ -2253,7 +2253,7 @@ button:disabled {
   width: calc(100% - 6px);
   height: calc(100% - 6px);
   border-radius: 50%;
-  background: radial-gradient(circle at 50% 35%, #192b59, #0b1530 78%);
+  background: radial-gradient(circle at 50% 35%, #1c240c, #0a0a0a 78%);
   display: grid;
   place-items: center;
   overflow: hidden;
@@ -2266,22 +2266,23 @@ button:disabled {
   bottom: -2px;
   padding: 2px 7px;
   border-radius: 999px;
-  background: #fa5a0f;
-  color: #fff;
+  background: #c6ff3d;
+  color: #0a0a0a;
   font-family: "Be Vietnam Pro", "Plus Jakarta Sans", system-ui, sans-serif;
   font-size: 10.5px;
   font-weight: 700;
   letter-spacing: 0.04em;
-  box-shadow: 0 4px 10px #00000080;
-  border: 1.5px solid #0d1833;
+  box-shadow: 0 4px 10px #00000099;
+  border: 1.5px solid #0c0c0c;
 }
 
 .sh-app {
-  --sh-card: #0d1833;
-  --sh-ink: #eef2ff;
-  --sh-soft: #172647;
-  --sh-line: #22335a;
-  --sh-or: #fa5a0f;
+  --sh-card: #0c0c0c;
+  --sh-ink: #ffffff;
+  --sh-soft: #171717;
+  --sh-line: #272727;
+  --sh-accent: #c6ff3d;
+  --sh-accent-ink: #0a0a0a;
   position: fixed;
   z-index: 2140;
   display: flex;
@@ -2291,7 +2292,7 @@ button:disabled {
   border: 1px solid var(--sh-line);
   border-radius: 28px;
   overflow: hidden;
-  box-shadow: 0 30px 80px #060c1de6, 0 0 0 1px #ffffff0d;
+  box-shadow: 0 30px 80px #000000ee, 0 0 0 1px #ffffff0d;
   font: 400 14.5px/1.58 "Be Vietnam Pro", "Plus Jakarta Sans", system-ui, sans-serif;
   animation: sh-msg-up 0.28s cubic-bezier(0.2, 1.2, 0.4, 1) both;
 }
@@ -2302,7 +2303,7 @@ button:disabled {
   align-items: center;
   padding: 13px 16px;
   border-bottom: 1px solid var(--sh-line);
-  background: linear-gradient(180deg, #101e40, #0d1833);
+  background: linear-gradient(180deg, #141414, #0c0c0c);
 }
 
 .sh-logo {
@@ -2313,12 +2314,12 @@ button:disabled {
   display: grid;
   place-items: center;
   padding: 3px;
-  background: conic-gradient(from var(--sh-a, 0deg), #fa5a0f, #ff9a4d, #0f1d3d, #2f6bff, #fa5a0f);
+  background: conic-gradient(from var(--sh-a, 0deg), #c6ff3d, #ebff9e, #111111, #ffffff, #c6ff3d);
   animation: sh-spin-ring 5s linear infinite;
 }
 
 .sh-logo > .sh-dino-mascot {
-  background: #0d1833;
+  background: #0c0c0c;
   border-radius: 50%;
   overflow: hidden;
 }
@@ -2348,8 +2349,8 @@ button:disabled {
   padding: 2px 9px;
   border-radius: 999px;
   background: var(--sh-soft);
-  border: 1px solid var(--sh-line);
-  color: #b8c7ee;
+  border: 1px solid #2e2e2e;
+  color: #e8e8e8;
   font-size: 11px;
   font-weight: 500;
 }
@@ -2358,7 +2359,7 @@ button:disabled {
   display: block;
   margin-top: 2px;
   font-size: 11px;
-  color: #8da2d4;
+  color: #9a9a9a;
 }
 
 .sh-header-tools {
@@ -2373,14 +2374,14 @@ button:disabled {
   border-radius: 999px;
   border: 1px solid transparent;
   background: transparent;
-  color: #a9b9e6;
+  color: #b5b5b5;
   display: grid;
   place-items: center;
   transition: background 0.16s ease, color 0.16s ease;
 }
 
 .sh-icon-btn:hover:not(:disabled) {
-  background: var(--sh-soft);
+  background: #1f1f1f;
   color: #fff;
 }
 
@@ -2390,7 +2391,7 @@ button:disabled {
 .sh-voice-orb:focus-visible,
 .sh-voice-acts button:focus-visible,
 .sh-action-btn:focus-visible {
-  outline: 2px solid var(--sh-or);
+  outline: 2px solid var(--sh-accent);
   outline-offset: 2px;
 }
 
@@ -2402,8 +2403,8 @@ button:disabled {
   flex-direction: column;
   gap: 12px;
   background:
-    radial-gradient(60% 45% at 10% 0, #fa5a0f18, transparent),
-    radial-gradient(60% 50% at 100% 100%, #2f6bff1c, transparent);
+    radial-gradient(60% 45% at 10% 0, #c6ff3d14, transparent),
+    radial-gradient(60% 50% at 100% 100%, #ffffff0a, transparent);
 }
 
 .sh-m {
@@ -2415,21 +2416,22 @@ button:disabled {
 }
 
 .sh-ai {
-  background: var(--sh-soft);
+  background: #161616;
   color: var(--sh-ink);
   border-bottom-left-radius: 6px;
   align-self: flex-start;
-  border: 1px solid #263a66;
+  border: 1px solid #2a2a2a;
 }
 
 .sh-ai.is-refused {
   border-color: #f8717166;
-  background: #2b1523;
+  background: #221215;
 }
 
 .sh-me {
-  background: linear-gradient(135deg, #fa5a0f, #ff7d2e);
-  color: #fff;
+  background: linear-gradient(135deg, #c6ff3d, #a9e61f);
+  color: var(--sh-accent-ink);
+  font-weight: 500;
   border-bottom-right-radius: 6px;
   align-self: flex-end;
 }
@@ -2442,24 +2444,31 @@ button:disabled {
 .sh-inline-code {
   padding: 1px 6px;
   border-radius: 6px;
-  background: #091227;
-  border: 1px solid #2a3e6b;
+  background: #080808;
+  border: 1px solid #2f2f2f;
+  color: #c6ff3d;
   font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
   font-size: 12.5px;
+}
+
+.sh-me .sh-inline-code {
+  background: #0a0a0a1f;
+  border-color: #0a0a0a33;
+  color: #0a0a0a;
 }
 
 .sh-action-pill {
   margin-top: 9px;
   padding: 7px 10px;
   border-radius: 12px;
-  background: #0d1833;
-  border: 1px solid #2f467a;
+  background: #0e0e0e;
+  border: 1px solid #c6ff3d44;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
   font-size: 12px;
-  color: #c8d6f9;
+  color: #e8f5cc;
 }
 
 .sh-action-btn {
@@ -2470,10 +2479,10 @@ button:disabled {
   padding: 4px 10px;
   border-radius: 999px;
   border: 0;
-  background: var(--sh-or);
-  color: #fff;
+  background: var(--sh-accent);
+  color: var(--sh-accent-ink);
   font-size: 11.5px;
-  font-weight: 600;
+  font-weight: 700;
 }
 
 .sh-grounded-meta {
@@ -2482,7 +2491,7 @@ button:disabled {
   align-items: center;
   gap: 5px;
   font-size: 11px;
-  color: #93a7d8;
+  color: #a3b87a;
 }
 
 .sh-dots i {
@@ -2491,7 +2500,7 @@ button:disabled {
   height: 7px;
   margin: 0 2px;
   border-radius: 50%;
-  background: var(--sh-or);
+  background: var(--sh-accent);
   animation: sh-hop 1s infinite;
 }
 
@@ -2508,14 +2517,14 @@ button:disabled {
   gap: 8px;
   padding: 11px 13px;
   border-top: 1px solid var(--sh-line);
-  background: #0b152d;
+  background: #0a0a0a;
 }
 
 .sh-input {
   flex: 1;
   min-width: 0;
   background: var(--sh-soft);
-  border: 1px solid #263a66;
+  border: 1px solid #2b2b2b;
   border-radius: 99px;
   padding: 10px 16px;
   color: var(--sh-ink);
@@ -2523,7 +2532,7 @@ button:disabled {
 }
 
 .sh-input::placeholder {
-  color: #8799c7;
+  color: #8c8c8c;
 }
 
 .sh-round {
@@ -2531,10 +2540,10 @@ button:disabled {
   width: 44px;
   height: 44px;
   border-radius: 50%;
-  border: 0;
+  border: 1px solid #2b2b2b;
   display: grid;
   place-items: center;
-  background: var(--sh-soft);
+  background: #181818;
   color: var(--sh-ink);
   transition: transform 0.2s ease, background 0.18s ease;
 }
@@ -2544,8 +2553,9 @@ button:disabled {
 }
 
 .sh-send {
-  background: var(--sh-or);
-  color: #fff;
+  background: var(--sh-accent);
+  border-color: var(--sh-accent);
+  color: var(--sh-accent-ink);
 }
 
 .sh-voice {
@@ -2559,7 +2569,7 @@ button:disabled {
   gap: 14px;
   padding: 18px;
   color: #fff;
-  background: radial-gradient(circle at 50% 65%, #1c3470, #0a1430 70%);
+  background: radial-gradient(circle at 50% 65%, #192408, #060606 72%);
   visibility: hidden;
   pointer-events: none;
   clip-path: circle(0 at calc(100% - 86px) calc(100% - 34px));
@@ -2579,11 +2589,11 @@ button:disabled {
   margin: 0;
   padding: 14px 18px;
   border-radius: 20px;
-  background: #ffffff14;
-  border: 1px solid #ffffff2e;
+  background: #ffffff0f;
+  border: 1px solid #ffffff26;
   font-size: 1rem;
   line-height: 1.55;
-  color: #eef2ff;
+  color: #ffffff;
 }
 
 .sh-voice-orb-wrap {
@@ -2610,13 +2620,13 @@ button:disabled {
 }
 
 .sh-liquid-orb.nogl {
-  background: radial-gradient(circle at 35% 30%, #fff, #fa5a0f 30%, #2f6bff 60%, #0f1d3d);
+  background: radial-gradient(circle at 35% 30%, #ffffff, #c6ff3d 34%, #3d5c07 62%, #0a0a0a);
 }
 
 .sh-voice-status {
   margin: 0;
   font-size: 13px;
-  color: #cad8fa;
+  color: #d4e4b2;
   text-align: center;
 }
 
@@ -2629,14 +2639,16 @@ button:disabled {
   border-radius: 99px;
   padding: 9px 26px;
   font-weight: 500;
-  border: 1px solid #ffffff55;
+  border: 1px solid #ffffff44;
   color: #fff;
   background: transparent;
 }
 
 .sh-voice-acts .sh-voice-go {
-  background: var(--sh-or);
-  border-color: var(--sh-or);
+  background: var(--sh-accent);
+  border-color: var(--sh-accent);
+  color: var(--sh-accent-ink);
+  font-weight: 600;
 }
 
 .sh-voice-acts button:disabled {

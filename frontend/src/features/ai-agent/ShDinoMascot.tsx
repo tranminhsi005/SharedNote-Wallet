@@ -299,32 +299,32 @@ export function ShDinoMascot({
         ) : (
           <svg viewBox="0 0 64 64" width={size} height={size} className="sh-dino-fallback-svg">
             {/* Dorsal spikes */}
-            <path d="M18 14 L23 7 L27 14 Z M28 11 L33 4 L37 12 Z M38 13 L43 7 L45 16 Z" fill="#fa5a0f" />
+            <path d="M18 14 L23 7 L27 14 Z M28 11 L33 4 L37 12 Z M38 13 L43 7 L45 16 Z" fill="#c6ff3d" />
             {/* Dino head & body */}
             <path
               d="M14 48 C14 34 18 15 33 14 C46 13 53 20 53 30 C53 37 46 40 39 40 L39 54 C39 57 21 57 18 53 C15 51 14 50 14 48 Z"
               fill="#57c878"
-              stroke="#0f1d3d"
+              stroke="#0a0a0a"
               strokeWidth="2.5"
             />
             {/* Belly highlight */}
-            <path d="M23 41 C28 41 33 44 33 54 L23 54 Z" fill="#b7f0ad" />
+            <path d="M23 41 C28 41 33 44 33 54 L23 54 Z" fill="#dcff96" />
             {/* Eyes */}
-            <circle cx="29" cy="26" r="4.8" fill="#fff" stroke="#0f1d3d" strokeWidth="1.8" />
-            <circle cx="42" cy="26" r="4.8" fill="#fff" stroke="#0f1d3d" strokeWidth="1.8" />
+            <circle cx="29" cy="26" r="4.8" fill="#fff" stroke="#0a0a0a" strokeWidth="1.8" />
+            <circle cx="42" cy="26" r="4.8" fill="#fff" stroke="#0a0a0a" strokeWidth="1.8" />
             {reaction === "blink" ? (
               <>
-                <line x1="25" y1="26" x2="33" y2="26" stroke="#0f1d3d" strokeWidth="2.2" strokeLinecap="round" />
-                <line x1="38" y1="26" x2="46" y2="26" stroke="#0f1d3d" strokeWidth="2.2" strokeLinecap="round" />
+                <line x1="25" y1="26" x2="33" y2="26" stroke="#0a0a0a" strokeWidth="2.2" strokeLinecap="round" />
+                <line x1="38" y1="26" x2="46" y2="26" stroke="#0a0a0a" strokeWidth="2.2" strokeLinecap="round" />
               </>
             ) : (
               <>
-                <circle cx={29 + pupilOffset.x} cy={26 + pupilOffset.y} r="2.2" fill="#0f1d3d" />
-                <circle cx={42 + pupilOffset.x} cy={26 + pupilOffset.y} r="2.2" fill="#0f1d3d" />
+                <circle cx={29 + pupilOffset.x} cy={26 + pupilOffset.y} r="2.2" fill="#0a0a0a" />
+                <circle cx={42 + pupilOffset.x} cy={26 + pupilOffset.y} r="2.2" fill="#0a0a0a" />
               </>
             )}
             {/* Smile */}
-            <path d="M29 34 Q36 38 44 33" fill="none" stroke="#0f1d3d" strokeWidth="2.2" strokeLinecap="round" />
+            <path d="M29 34 Q36 38 44 33" fill="none" stroke="#0a0a0a" strokeWidth="2.2" strokeLinecap="round" />
           </svg>
         )}
       </span>

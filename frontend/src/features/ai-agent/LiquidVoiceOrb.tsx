@@ -19,7 +19,7 @@ interface LiquidVoiceOrbProps {
 
 const VERTEX_SHADER = "attribute vec2 p;void main(){gl_Position=vec4(p,0.,1.);}";
 
-// Matches the navy / cobalt / orange / warm-white liquid orb from Chat với FS.html
+// Matches SharedNote black / neon lime (#c6ff3d) / white palette
 const FRAGMENT_SHADER = `precision mediump float;
 uniform vec2 res;uniform float t,e;
 float h(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
@@ -35,12 +35,12 @@ void main(){
  vec2 q=vec2(fbm(p+t*.23),fbm(p+vec2(5.2,1.3)-t*.19));
  vec2 r=vec2(fbm(p+3.*q+vec2(1.7,9.2)+t*.27),fbm(p+3.*q+vec2(8.3,2.8)-t*.21));
  float f=fbm(p+3.*r);
- vec3 c=mix(vec3(.04,.09,.24),vec3(.12,.36,.95),smoothstep(.25,.6,f));
- c=mix(c,vec3(.98,.35,.04),smoothstep(.45,.66,r.x));
- c=mix(c,vec3(1.,.96,.92),smoothstep(.55,.82,q.y*f*1.7));
- c=mix(c,vec3(.05,.11,.3),smoothstep(.55,.75,r.y)*.8);
+ vec3 c=mix(vec3(.03,.04,.02),vec3(.24,.38,.05),smoothstep(.25,.6,f));
+ c=mix(c,vec3(.776,1.,.239),smoothstep(.45,.66,r.x));
+ c=mix(c,vec3(.96,1.,.90),smoothstep(.55,.82,q.y*f*1.7));
+ c=mix(c,vec3(.04,.05,.03),smoothstep(.55,.75,r.y)*.82);
  c+=vec3(1.)*pow(1.-abs(sin(f*14.+t)),9.)*.2;
- c+=mix(vec3(1.,.45,.1),vec3(.3,.55,1.),.5+.5*sin(a+t*.7))*pow(clamp(d/R,0.,1.),5.)*.8;
+ c+=mix(vec3(.776,1.,.239),vec3(1.,1.,1.),.5+.5*sin(a+t*.7))*pow(clamp(d/R,0.,1.),5.)*.8;
  c+=vec3(1.)*pow(max(0.,1.-length(u-vec2(-.24,.3))*2.6),3.)*.6;
  float in_=smoothstep(R+.008,R-.008,d);
  float glow=exp(-max(d-R,0.)*13.)*(.45+.3*e);
@@ -48,7 +48,7 @@ void main(){
   glow+=smoothstep(.012,0.,abs(d-R-k*.22-w*.012))*(1.-k)*e;}
  glow*=smoothstep(1.,.85,d);
  float al=clamp(in_+(1.-in_)*glow,0.,1.);
- vec3 col=c*in_+vec3(1.,.48,.15)*(1.-in_)*glow;
+ vec3 col=c*in_+vec3(.776,1.,.239)*(1.-in_)*glow;
  gl_FragColor=vec4(min(col,vec3(al)),al);
 }`;
 
