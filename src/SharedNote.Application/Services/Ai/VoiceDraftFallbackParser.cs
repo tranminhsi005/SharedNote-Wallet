@@ -11,7 +11,7 @@ public static class VoiceDraftFallbackParser
     public const string UnsupportedActionMessage = "Tôi không thể thực hiện công việc này.";
 
     private static readonly Regex LeadingPolitePrefixRegex = new(
-        @"^(?:(?:(?:agent|trợ\s*lý)(?:\s*ơi)?[,:\s]+)?(?:hãy|làm\s*ơn|vui\s*lòng|tôi\s*muốn|mình\s*muốn|muốn|cần|nhờ|giúp\s*(?:tôi|mình|em|anh|chị)|hộ\s*(?:tôi|mình|em|anh|chị)|cho\s*(?:tôi|mình|em|anh|chị))\s+)+",
+        @"^(?:(?:(?:agent|trợ\s*lý)(?:\s*ơi)?[,:\s]+)?(?:hãy|làm\s*ơn|vui\s*lòng|tôi\s*muốn|mình\s*muốn|muốn|cần|nhờ|giúp\s*(?:tôi|mình|em|anh|chị)|hộ\s*(?:tôi|mình|em|anh|chị)|cho\s*(?:tôi|mình|em|anh|chị)|điền(?:\s*sẵn)?(?:\s*bản\s*(?:nháp|giáp|nhác|nhát))?|bản\s*(?:nháp|giáp|nhác|nhát))\s+)+",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
     private static readonly Regex LeadingDeleteRegex = new(
@@ -245,7 +245,7 @@ public static class VoiceDraftFallbackParser
         return false;
     }
 
-    public static bool HasProfileUpdateCue(string text)
+    public static bool HasProfileUpdateCue(string? text, string? currentPath = null)
     {
         if (string.IsNullOrWhiteSpace(text))
             return false;
@@ -256,10 +256,11 @@ public static class VoiceDraftFallbackParser
             RegexOptions.IgnoreCase);
         var hasUpdateVerb = Regex.IsMatch(
             text,
-            @"\b(cập\s*nhật|sửa|chỉnh\s*sửa|đổi|thay\s*đổi)\b",
+            @"\b(cập\s*nhật|sửa|chỉnh\s*sửa|chỉnh|đổi|thay\s*đổi|thay|điền|nhập|ghi|đặt|bản\s*(?:nháp|giáp|nhác|nhát))\b",
             RegexOptions.IgnoreCase);
+        var isOnProfilePage = string.Equals(currentPath?.Trim(), "/profile", StringComparison.OrdinalIgnoreCase);
 
-        return (hasField && (hasUpdateVerb || ProfilePhraseRegex.IsMatch(text))) ||
+        return (hasField && (hasUpdateVerb || isOnProfilePage || ProfilePhraseRegex.IsMatch(text))) ||
                (hasUpdateVerb && ProfilePhraseRegex.IsMatch(text));
     }
 
@@ -287,7 +288,7 @@ public static class VoiceDraftFallbackParser
         var hasWalletWord = WalletWordRegex.IsMatch(transcript);
         var hasNoteWord = NoteWordRegex.IsMatch(transcript);
 
-        if (HasProfileUpdateCue(transcript))
+        if (HasProfileUpdateCue(transcript, currentPath))
             return "update_profile";
 
         if (!Regex.IsMatch(stripped, @"^(?:tạo|thêm|viết|lưu|sửa|cập\s*nhật)\s+(?:ghi\s*chú|note|công\s*việc|todo|giao\s*dịch|ví|quỹ|wallet)\b", RegexOptions.IgnoreCase) &&

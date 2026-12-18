@@ -1,5 +1,6 @@
 using System.Globalization;
 using System.Net.Http.Json;
+using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
@@ -797,7 +798,7 @@ public sealed class GeminiShAgentService : IShAgentService
             var res = await _dataService.ExecuteReadToolAsync(currentUserId, "get_overview_report", reportArgs, pageContext, ct);
             return new ShAgentChatResponse
             {
-                Reply = $"Dữ liệu báo cáo của bạn từ database: {JsonSerializer.Serialize(res)}",
+                Reply = SanitizeReplyText(FormatOfflineReadReply("get_overview_report", res)),
                 Source = "fallback",
                 Grounded = true,
                 ToolsUsed = ["get_overview_report"]
@@ -809,7 +810,7 @@ public sealed class GeminiShAgentService : IShAgentService
             var res = await _dataService.ExecuteReadToolAsync(currentUserId, "list_trash_notes", emptyArgs, pageContext, ct);
             return new ShAgentChatResponse
             {
-                Reply = $"Dữ liệu thùng rác của bạn từ database: {JsonSerializer.Serialize(res)}",
+                Reply = SanitizeReplyText(FormatOfflineReadReply("list_trash_notes", res)),
                 Source = "fallback",
                 Grounded = true,
                 ToolsUsed = ["list_trash_notes"]
@@ -821,7 +822,7 @@ public sealed class GeminiShAgentService : IShAgentService
             var res = await _dataService.ExecuteReadToolAsync(currentUserId, "list_notifications", emptyArgs, pageContext, ct);
             return new ShAgentChatResponse
             {
-                Reply = $"Thông báo của bạn trong database: {JsonSerializer.Serialize(res)}",
+                Reply = SanitizeReplyText(FormatOfflineReadReply("list_notifications", res)),
                 Source = "fallback",
                 Grounded = true,
                 ToolsUsed = ["list_notifications"]
@@ -833,19 +834,19 @@ public sealed class GeminiShAgentService : IShAgentService
             var res = await _dataService.ExecuteReadToolAsync(currentUserId, "get_my_profile", emptyArgs, pageContext, ct);
             return new ShAgentChatResponse
             {
-                Reply = $"Thông tin hồ sơ của bạn: {JsonSerializer.Serialize(res)}",
+                Reply = SanitizeReplyText(FormatOfflineReadReply("get_my_profile", res)),
                 Source = "fallback",
                 Grounded = true,
                 ToolsUsed = ["get_my_profile"]
             };
         }
 
-        if (lower.Contains("ví") || lower.Contains("số dư") || lower.Contains("thu") || lower.Contains("chi") || lower.Contains("tiền"))
+        if (Regex.IsMatch(lower, @"\b(ví|quỹ|quý|số\s*dư|thu|chi|tiền|ngân\s*sách)\b"))
         {
             var res = await _dataService.ExecuteReadToolAsync(currentUserId, "get_wallet_statistics", emptyArgs, pageContext, ct);
             return new ShAgentChatResponse
             {
-                Reply = $"Thống kê ví từ database: {JsonSerializer.Serialize(res)}",
+                Reply = SanitizeReplyText(FormatOfflineReadReply("get_wallet_statistics", res)),
                 Source = "fallback",
                 Grounded = true,
                 ToolsUsed = ["get_wallet_statistics"]
@@ -860,7 +861,7 @@ public sealed class GeminiShAgentService : IShAgentService
             var res = await _dataService.ExecuteReadToolAsync(currentUserId, "list_todos", args, pageContext, ct);
             return new ShAgentChatResponse
             {
-                Reply = $"Danh sách công việc từ database: {JsonSerializer.Serialize(res)}",
+                Reply = SanitizeReplyText(FormatOfflineReadReply("list_todos", res)),
                 Source = "fallback",
                 Grounded = true,
                 ToolsUsed = ["list_todos"]
@@ -870,11 +871,307 @@ public sealed class GeminiShAgentService : IShAgentService
         var notesRes = await _dataService.ExecuteReadToolAsync(currentUserId, "list_notes", emptyArgs, pageContext, ct);
         return new ShAgentChatResponse
         {
-            Reply = $"Danh sách ghi chú của bạn từ database: {JsonSerializer.Serialize(notesRes)}",
+            Reply = SanitizeReplyText(FormatOfflineReadReply("list_notes", notesRes)),
             Source = "fallback",
             Grounded = true,
             ToolsUsed = ["list_notes"]
         };
+    }
+
+    public static string FormatOfflineReadReply(string toolName, object result)
+    {
+        var root = JsonSerializer.SerializeToElement(result);
+        if (root.ValueKind != JsonValueKind.Object)
+            return "Mình đã kiểm tra dữ liệu từ hệ thống nhưng chưa có mục nào khớp.";
+
+        var err = GetJsonStr(root, "error");
+        if (!string.IsNullOrWhiteSpace(err))
+            return err;
+
+        return toolName switch
+        {
+            "get_wallet_statistics" => FormatWalletStatsReply(root),
+            "get_overview_report" => FormatOverviewReportReply(root),
+            "list_notes" => FormatNotesListReply(root),
+            "list_trash_notes" => FormatTrashNotesReply(root),
+            "list_todos" => FormatTodosReply(root),
+            "list_notifications" => FormatNotificationsReply(root),
+            "get_my_profile" => FormatProfileReply(root),
+            _ => "Mình đã kiểm tra dữ liệu từ hệ thống nhưng chưa có mục nào khớp."
+        };
+    }
+
+    private static string FormatWalletStatsReply(JsonElement root)
+    {
+        var hasWallets = TryGetJsonProp(root, "wallets", out var walletsEl) &&
+                         walletsEl.ValueKind == JsonValueKind.Array &&
+                         walletsEl.GetArrayLength() > 0;
+        var hasTotals = TryGetJsonProp(root, "totalsByCurrency", out var totalsEl) &&
+                        totalsEl.ValueKind == JsonValueKind.Array &&
+                        totalsEl.GetArrayLength() > 0;
+
+        if (!hasWallets && !hasTotals)
+        {
+            return GetJsonStr(root, "message") ?? "Bạn hiện chưa có ví nào trong tài khoản.";
+        }
+
+        var sb = new StringBuilder();
+        if (hasTotals)
+        {
+            foreach (var t in totalsEl.EnumerateArray())
+            {
+                var currency = GetJsonStr(t, "currency") ?? "VND";
+                var count = GetJsonInt(t, "walletCount") ?? (hasWallets ? walletsEl.GetArrayLength() : 0);
+                var balance = GetJsonDec(t, "totalCurrentBalance") ?? 0m;
+                var income = GetJsonDec(t, "totalIncome") ?? 0m;
+                var expense = GetJsonDec(t, "totalExpense") ?? 0m;
+                if (sb.Length > 0) sb.AppendLine();
+                sb.AppendLine($"Tổng số dư hiện tại của {count} ví ({currency}): **{FormatViNumber(balance)} {currency}**");
+                sb.AppendLine($"- Tổng thu: **+{FormatViNumber(income)} {currency}** · Tổng chi: **-{FormatViNumber(expense)} {currency}**");
+            }
+        }
+
+        if (hasWallets)
+        {
+            sb.AppendLine("Chi tiết từng ví:");
+            foreach (var w in walletsEl.EnumerateArray())
+            {
+                var name = GetJsonStr(w, "name") ?? "Ví";
+                var currency = GetJsonStr(w, "currency") ?? "VND";
+                var balance = GetJsonDec(w, "currentBalance") ?? 0m;
+                var income = GetJsonDec(w, "totalIncome") ?? 0m;
+                var expense = GetJsonDec(w, "totalExpense") ?? 0m;
+                var txCount = GetJsonInt(w, "transactionCount") ?? 0;
+                var budgetPct = GetJsonDec(w, "budgetUsagePercent");
+                var budgetText = budgetPct.HasValue ? $" · {FormatViNumber(budgetPct.Value)}% ngân sách" : string.Empty;
+
+                sb.AppendLine($"- **{name}**: {FormatViNumber(balance)} {currency} (thu +{FormatViNumber(income)} · chi -{FormatViNumber(expense)} · {txCount} giao dịch{budgetText})");
+            }
+        }
+
+        return sb.ToString().Trim();
+    }
+
+    private static string FormatOverviewReportReply(JsonElement root)
+    {
+        var periodCode = (GetJsonStr(root, "period") ?? "month").ToLowerInvariant();
+        var periodLabel = periodCode switch
+        {
+            "week" => "theo tuần",
+            "year" => "theo năm",
+            "custom" => "theo khoảng ngày tùy chọn",
+            _ => "theo tháng"
+        };
+        var selectedWallet = GetJsonStr(root, "selectedWallet") ?? "Tất cả ví";
+
+        var lines = new List<string>();
+        if (TryGetJsonProp(root, "transactions", out var txEl) && txEl.ValueKind == JsonValueKind.Object)
+        {
+            var cur = GetJsonStr(txEl, "currency") ?? "VND";
+            var count = GetJsonInt(txEl, "totalCount") ?? 0;
+            var inc = GetJsonDec(txEl, "totalIncome") ?? 0m;
+            var exp = GetJsonDec(txEl, "totalExpense") ?? 0m;
+            var net = GetJsonDec(txEl, "netChange") ?? (inc - exp);
+            var netPrefix = net >= 0 ? "+" : "-";
+            lines.Add($"- **Giao dịch**: {count} giao dịch · Thu +{FormatViNumber(inc)} {cur} · Chi -{FormatViNumber(exp)} {cur} · Ròng {netPrefix}{FormatViNumber(Math.Abs(net))} {cur}");
+        }
+
+        if (TryGetJsonProp(root, "wallets", out var wEl) && wEl.ValueKind == JsonValueKind.Object)
+        {
+            var count = GetJsonInt(wEl, "totalWallets") ?? 0;
+            var cur = GetJsonStr(wEl, "primaryCurrency") ?? "VND";
+            var bal = GetJsonDec(wEl, "totalBalancePrimaryCurrency") ?? 0m;
+            var warnCount = GetJsonInt(wEl, "overBudgetOrNegativeCount") ?? 0;
+            var warnSuffix = warnCount > 0 ? $" · {warnCount} ví vượt ngân sách/âm" : string.Empty;
+            lines.Add($"- **Ví**: {count} ví · Tổng số dư {FormatViNumber(bal)} {cur}{warnSuffix}");
+        }
+
+        if (TryGetJsonProp(root, "todos", out var todoEl) && todoEl.ValueKind == JsonValueKind.Object)
+        {
+            var total = GetJsonInt(todoEl, "totalInPeriod") ?? 0;
+            var done = GetJsonInt(todoEl, "completedCount") ?? 0;
+            var pending = GetJsonInt(todoEl, "pendingCount") ?? 0;
+            var overdue = GetJsonInt(todoEl, "overdueCount") ?? 0;
+            var rate = GetJsonDec(todoEl, "completionRate") ?? 0m;
+            lines.Add($"- **Công việc**: {total} việc (đã xong {done} · còn {pending} · quá hạn {overdue} · hoàn thành {FormatViNumber(rate)}%)");
+        }
+
+        if (TryGetJsonProp(root, "notes", out var noteEl) && noteEl.ValueKind == JsonValueKind.Object)
+        {
+            var total = GetJsonInt(noteEl, "totalInPeriod") ?? 0;
+            var pinned = GetJsonInt(noteEl, "pinnedCount") ?? 0;
+            var shared = GetJsonInt(noteEl, "sharedWithMeCount") ?? 0;
+            var expired = GetJsonInt(noteEl, "expiredCount") ?? 0;
+            lines.Add($"- **Ghi chú**: {total} ghi chú (đã ghim {pinned} · được chia sẻ {shared} · hết hạn {expired})");
+        }
+
+        if (lines.Count == 0)
+            return "Mình đã kiểm tra dữ liệu báo cáo nhưng chưa có số liệu trong khoảng thời gian này.";
+
+        return $"Báo cáo {periodLabel} ({selectedWallet}):\n{string.Join("\n", lines)}";
+    }
+
+    private static string FormatNotesListReply(JsonElement root)
+    {
+        if (!TryGetJsonProp(root, "items", out var itemsEl) || itemsEl.ValueKind != JsonValueKind.Array || itemsEl.GetArrayLength() == 0)
+            return "Bạn chưa có ghi chú nào khớp yêu cầu.";
+
+        var total = GetJsonInt(root, "totalCount") ?? itemsEl.GetArrayLength();
+        var sb = new StringBuilder();
+        sb.AppendLine($"Bạn có **{total}** ghi chú:");
+        foreach (var n in itemsEl.EnumerateArray().Take(10))
+        {
+            var title = GetJsonStr(n, "title") ?? "Ghi chú không tiêu đề";
+            var pinned = GetJsonBool(n, "isPinned") == true ? " [Đã ghim]" : string.Empty;
+            var expired = GetJsonBool(n, "isExpired") == true ? " [Hết hạn]" : string.Empty;
+            var todos = GetJsonInt(n, "todoCount") ?? 0;
+            var done = GetJsonInt(n, "completedTodoCount") ?? 0;
+            var todoText = todos > 0 ? $" ({done}/{todos} việc xong)" : string.Empty;
+            sb.AppendLine($"- **{title}**{pinned}{expired}{todoText}");
+        }
+        return sb.ToString().Trim();
+    }
+
+    private static string FormatTrashNotesReply(JsonElement root)
+    {
+        if (!TryGetJsonProp(root, "items", out var itemsEl) || itemsEl.ValueKind != JsonValueKind.Array || itemsEl.GetArrayLength() == 0)
+            return "Thùng rác của bạn hiện đang trống.";
+
+        var total = GetJsonInt(root, "totalCount") ?? itemsEl.GetArrayLength();
+        var sb = new StringBuilder();
+        sb.AppendLine($"Thùng rác hiện có **{total}** ghi chú:");
+        foreach (var n in itemsEl.EnumerateArray().Take(10))
+        {
+            var title = GetJsonStr(n, "title") ?? "Ghi chú không tiêu đề";
+            sb.AppendLine($"- {title}");
+        }
+        return sb.ToString().Trim();
+    }
+
+    private static string FormatTodosReply(JsonElement root)
+    {
+        if (!TryGetJsonProp(root, "items", out var itemsEl) || itemsEl.ValueKind != JsonValueKind.Array || itemsEl.GetArrayLength() == 0)
+            return "Bạn chưa có công việc nào khớp yêu cầu.";
+
+        var total = GetJsonInt(root, "totalCount") ?? itemsEl.GetArrayLength();
+        var overdue = GetJsonInt(root, "overdueCount") ?? 0;
+        var sb = new StringBuilder();
+        sb.AppendLine($"Tổng **{total}** công việc{(overdue > 0 ? $" ({overdue} quá hạn)" : string.Empty)}:");
+        foreach (var t in itemsEl.EnumerateArray().Take(10))
+        {
+            var title = GetJsonStr(t, "title") ?? "Công việc";
+            var noteTitle = GetJsonStr(t, "noteTitle");
+            var done = GetJsonBool(t, "isCompleted") == true;
+            var isOverdue = GetJsonBool(t, "isOverdue") == true;
+            var status = done ? "Đã xong" : isOverdue ? "Quá hạn" : "Chưa xong";
+            var priority = (GetJsonInt(t, "priorityCode") ?? 2) switch
+            {
+                4 => "Khẩn cấp",
+                3 => "Cao",
+                1 => "Thấp",
+                _ => "Trung bình"
+            };
+            var dueStr = GetJsonStr(t, "dueDate");
+            var dueSuffix = DateTimeOffset.TryParse(dueStr, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var dueDt)
+                ? $" · hạn {dueDt.ToOffset(TimeSpan.FromHours(7)):dd/MM/yyyy}"
+                : string.Empty;
+            var noteSuffix = string.IsNullOrWhiteSpace(noteTitle) ? string.Empty : $" · ghi chú \"{noteTitle}\"";
+            sb.AppendLine($"- **{title}** [{status} · {priority}{noteSuffix}{dueSuffix}]");
+        }
+        return sb.ToString().Trim();
+    }
+
+    private static string FormatNotificationsReply(JsonElement root)
+    {
+        if (!TryGetJsonProp(root, "items", out var itemsEl) || itemsEl.ValueKind != JsonValueKind.Array || itemsEl.GetArrayLength() == 0)
+            return "Bạn chưa có thông báo nào.";
+
+        var total = GetJsonInt(root, "totalCount") ?? itemsEl.GetArrayLength();
+        var unread = GetJsonInt(root, "unreadCount") ?? 0;
+        var sb = new StringBuilder();
+        sb.AppendLine($"Bạn có **{total}** thông báo ({unread} chưa đọc):");
+        foreach (var n in itemsEl.EnumerateArray().Take(8))
+        {
+            var title = GetJsonStr(n, "title") ?? "Thông báo";
+            var msg = GetJsonStr(n, "message");
+            var unreadTag = GetJsonBool(n, "isRead") == false ? "[Chưa đọc] " : string.Empty;
+            var msgSuffix = string.IsNullOrWhiteSpace(msg) ? string.Empty : $" — {msg}";
+            sb.AppendLine($"- {unreadTag}**{title}**{msgSuffix}");
+        }
+        return sb.ToString().Trim();
+    }
+
+    private static string FormatProfileReply(JsonElement root)
+    {
+        var lines = new List<string>();
+        var fullName = GetJsonStr(root, "fullName");
+        var username = GetJsonStr(root, "username");
+        var email = GetJsonStr(root, "email");
+        var dobStr = GetJsonStr(root, "dateOfBirth");
+        var address = GetJsonStr(root, "address");
+
+        if (!string.IsNullOrWhiteSpace(fullName)) lines.Add($"- Họ và tên: **{fullName}**");
+        if (!string.IsNullOrWhiteSpace(username)) lines.Add($"- Tên đăng nhập: **{username}**");
+        if (!string.IsNullOrWhiteSpace(email)) lines.Add($"- Email: {email}");
+        if (!string.IsNullOrWhiteSpace(dobStr))
+        {
+            var formattedDob = DateTime.TryParse(dobStr, CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal, out var dt)
+                ? dt.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture)
+                : dobStr;
+            lines.Add($"- Ngày sinh: {formattedDob}");
+        }
+        if (!string.IsNullOrWhiteSpace(address)) lines.Add($"- Địa chỉ: {address}");
+
+        return lines.Count == 0
+            ? "Mình đã kiểm tra nhưng chưa thấy thông tin hồ sơ chi tiết."
+            : $"Thông tin hồ sơ cá nhân của bạn:\n{string.Join("\n", lines)}";
+    }
+
+    private static string FormatViNumber(decimal value)
+        => value.ToString("#,##0.##", CultureInfo.GetCultureInfo("vi-VN"));
+
+    private static bool TryGetJsonProp(JsonElement obj, string camelName, out JsonElement value)
+    {
+        if (obj.ValueKind == JsonValueKind.Object)
+        {
+            if (obj.TryGetProperty(camelName, out value))
+                return true;
+            foreach (var prop in obj.EnumerateObject())
+            {
+                if (string.Equals(prop.Name, camelName, StringComparison.OrdinalIgnoreCase))
+                {
+                    value = prop.Value;
+                    return true;
+                }
+            }
+        }
+        value = default;
+        return false;
+    }
+
+    private static string? GetJsonStr(JsonElement obj, string name)
+        => TryGetJsonProp(obj, name, out var el) && el.ValueKind == JsonValueKind.String ? el.GetString() : null;
+
+    private static int? GetJsonInt(JsonElement obj, string name)
+    {
+        if (!TryGetJsonProp(obj, name, out var el)) return null;
+        if (el.ValueKind == JsonValueKind.Number && el.TryGetInt32(out var v)) return v;
+        return null;
+    }
+
+    private static decimal? GetJsonDec(JsonElement obj, string name)
+    {
+        if (!TryGetJsonProp(obj, name, out var el)) return null;
+        if (el.ValueKind == JsonValueKind.Number && el.TryGetDecimal(out var v)) return v;
+        return null;
+    }
+
+    private static bool? GetJsonBool(JsonElement obj, string name)
+    {
+        if (!TryGetJsonProp(obj, name, out var el)) return null;
+        if (el.ValueKind == JsonValueKind.True) return true;
+        if (el.ValueKind == JsonValueKind.False) return false;
+        return null;
     }
 
     private static List<object> BuildInitialContents(

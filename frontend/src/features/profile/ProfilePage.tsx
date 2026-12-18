@@ -57,23 +57,28 @@ export function ProfilePage() {
 
   useEffect(() => {
     if (!q.data || !pendingDraft || pendingDraft.intent !== "update_profile") return;
-    const base = {
-      fullName: q.data.fullName || "",
-      address: q.data.address || "",
-      dateOfBirth: q.data.dateOfBirth ? q.data.dateOfBirth.slice(0, 10) : "",
-      avatarUrl: q.data.avatarUrl || "",
-    };
-    setForm({
-      ...base,
-      fullName: pendingDraft.draft.profileFullName?.trim()
-        ? pendingDraft.draft.profileFullName
-        : base.fullName,
-      address: pendingDraft.draft.profileAddress?.trim()
-        ? pendingDraft.draft.profileAddress
-        : base.address,
-      dateOfBirth: pendingDraft.draft.profileDateOfBirth?.trim()
-        ? pendingDraft.draft.profileDateOfBirth.slice(0, 10)
-        : base.dateOfBirth,
+    setForm((prev) => {
+      const hasSyncedUser = lastSyncedUserRef.current === q.data;
+      const base = {
+        fullName: hasSyncedUser ? (prev.fullName || q.data.fullName || "") : (q.data.fullName || ""),
+        address: hasSyncedUser ? (prev.address || q.data.address || "") : (q.data.address || ""),
+        dateOfBirth: hasSyncedUser
+          ? (prev.dateOfBirth || (q.data.dateOfBirth ? q.data.dateOfBirth.slice(0, 10) : ""))
+          : (q.data.dateOfBirth ? q.data.dateOfBirth.slice(0, 10) : ""),
+        avatarUrl: hasSyncedUser ? (prev.avatarUrl || q.data.avatarUrl || "") : (q.data.avatarUrl || ""),
+      };
+      return {
+        ...base,
+        fullName: pendingDraft.draft.profileFullName?.trim()
+          ? pendingDraft.draft.profileFullName
+          : base.fullName,
+        address: pendingDraft.draft.profileAddress?.trim()
+          ? pendingDraft.draft.profileAddress
+          : base.address,
+        dateOfBirth: pendingDraft.draft.profileDateOfBirth?.trim()
+          ? pendingDraft.draft.profileDateOfBirth.slice(0, 10)
+          : base.dateOfBirth,
+      };
     });
     setAiEvidence(pendingDraft);
     setAiChecked(false);

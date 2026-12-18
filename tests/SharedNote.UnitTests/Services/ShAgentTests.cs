@@ -396,6 +396,139 @@ public sealed class ShAgentTests
         Assert.Equal(0, stubData.SnapshotCalls);
     }
 
+    [Theory]
+    [InlineData("điền bản giáp địa chỉ Thành Long An", "/profile", "Long An")]
+    [InlineData("điền bản giáp địa chỉ Thành Long An", "/dashboard", "Long An")]
+    [InlineData("địa chỉ Thành Long An", "/profile", "Long An")]
+    public void Parse_ProfileDraftWithTypoOrOnProfilePage_PrefillsAddress(
+        string transcript,
+        string currentPath,
+        string expectedAddress)
+    {
+        var res = VoiceDraftFallbackParser.Parse(new VoiceDraftRequest
+        {
+            Transcript = transcript,
+            CurrentPath = currentPath
+        });
+
+        Assert.Equal("update_profile", res.Intent);
+        Assert.Equal(expectedAddress, res.Draft.ProfileAddress);
+    }
+
+    [Fact]
+    public async Task ChatAsync_WalletBalanceQuestionWithQuyTypo_ReturnsCleanFormattedVietnameseReplyWithoutRawJsonOrUuid()
+    {
+        var wId = Guid.NewGuid();
+        var stubData = new StubShAgentDataService
+        {
+            ReadToolHandler = (toolName, _) =>
+            {
+                Assert.Equal("get_wallet_statistics", toolName);
+                return new
+                {
+                    wallets = new[]
+                    {
+                        new
+                        {
+                            Id = wId,
+                            Name = "Ví 7/12",
+                            Currency = "VND",
+                            CurrentBalance = 193000.0000m,
+                            InitialBalance = 1000000.0000m,
+                            MonthlyBudget = 750000.0000m,
+                            TotalIncome = 0m,
+                            TotalExpense = 807000.0000m,
+                            NetChange = -807000.0000m,
+                            TransactionCount = 18,
+                            BudgetUsagePercent = (decimal?)107.6m
+                        }
+                    },
+                    totalsByCurrency = new[]
+                    {
+                        new
+                        {
+                            Currency = "VND",
+                            WalletCount = 6,
+                            TotalCurrentBalance = 3943913.0000m,
+                            TotalIncome = 455000.0000m,
+                            TotalExpense = 5339087.0000m,
+                            TotalNetChange = -4884087.0000m
+                        }
+                    }
+                };
+            }
+        };
+        var service = CreateService(stubData);
+
+        var response = await service.ChatAsync(
+            Guid.NewGuid(),
+            new ShAgentChatRequest { Message = "tổng hết số dư của tất cả các quý của tôi là bao nhiêu" });
+
+        Assert.Contains("3.943.913 VND", response.Reply);
+        Assert.Contains("Ví 7/12", response.Reply);
+        Assert.DoesNotContain("{", response.Reply);
+        Assert.DoesNotContain("}", response.Reply);
+        Assert.DoesNotContain("\\u", response.Reply);
+        Assert.DoesNotContain(wId.ToString(), response.Reply);
+    }
+
+    [Fact]
+    public void FormatOfflineReadReply_AllReadTools_ProduceCleanVietnameseWithoutJsonOrGuids()
+    {
+        var sampleGuid = Guid.NewGuid();
+
+        var reportReply = GeminiShAgentService.FormatOfflineReadReply("get_overview_report", new
+        {
+            Period = "month",
+            SelectedWallet = "Tất cả ví",
+            transactions = new { TotalCount = 12, Currency = "VND", TotalIncome = 500000m, TotalExpense = 300000m, NetChange = 200000m },
+            notes = new { TotalInPeriod = 4, PinnedCount = 1, SharedWithMeCount = 1, ExpiredCount = 0 }
+        });
+        Assert.Contains("Báo cáo theo tháng", reportReply);
+        Assert.Contains("+500.000 VND", reportReply);
+
+        var notesReply = GeminiShAgentService.FormatOfflineReadReply("list_notes", new
+        {
+            totalCount = 1,
+            items = new[] { new { Id = sampleGuid, Title = "Đi học", IsPinned = true, IsExpired = false, TodoCount = 3, CompletedTodoCount = 1 } }
+        });
+        Assert.Contains("Đi học", notesReply);
+        Assert.DoesNotContain(sampleGuid.ToString(), notesReply);
+
+        var todosReply = GeminiShAgentService.FormatOfflineReadReply("list_todos", new
+        {
+            totalCount = 1,
+            overdueCount = 0,
+            items = new[] { new { NoteTitle = "Đi học", Title = "Soạn tập", IsCompleted = false, PriorityCode = 3, DueDate = (DateTime?)new DateTime(2026, 12, 20, 10, 0, 0, DateTimeKind.Utc), IsOverdue = false } }
+        });
+        Assert.Contains("Soạn tập", todosReply);
+        Assert.Contains("Cao", todosReply);
+
+        var trashReply = GeminiShAgentService.FormatOfflineReadReply("list_trash_notes", new { totalCount = 0, items = Array.Empty<object>() });
+        Assert.Contains("trống", trashReply);
+
+        var notifReply = GeminiShAgentService.FormatOfflineReadReply("list_notifications", new
+        {
+            totalCount = 1,
+            unreadCount = 1,
+            items = new[] { new { Title = "Nhắc nhở", Message = "Sắp đến hạn", IsRead = false } }
+        });
+        Assert.Contains("[Chưa đọc]", notifReply);
+
+        var profileReply = GeminiShAgentService.FormatOfflineReadReply("get_my_profile", new
+        {
+            Id = sampleGuid,
+            Username = "minhsi",
+            Email = "test@example.com",
+            FullName = "Trần Minh Sĩ",
+            Address = "Long An"
+        });
+        Assert.Contains("Trần Minh Sĩ", profileReply);
+        Assert.Contains("Long An", profileReply);
+        Assert.DoesNotContain(sampleGuid.ToString(), profileReply);
+        Assert.DoesNotContain("{", profileReply);
+    }
+
     private static GeminiShAgentService CreateService(IShAgentDataService dataService)
     {
         var config = new ConfigurationBuilder()
@@ -432,6 +565,7 @@ public sealed class ShAgentTests
         public JsonElement? LastToolArgs { get; private set; }
         public VoiceDraftRequest ContextToReturn { get; init; } = new();
         public ShAgentTargetValidationResult ValidationToReturn { get; init; } = new() { IsValid = true };
+        public Func<string, JsonElement, object>? ReadToolHandler { get; init; }
 
         public Task<object> GetPageSnapshotAsync(Guid currentUserId, ShAgentPageContext? pageContext, CancellationToken cancellationToken = default)
         {
@@ -444,7 +578,7 @@ public sealed class ShAgentTests
             ReadToolCalls++;
             LastToolName = toolName;
             LastToolArgs = args.Clone();
-            return Task.FromResult<object>(new { });
+            return Task.FromResult<object>(ReadToolHandler is not null ? ReadToolHandler(toolName, args) : new { });
         }
 
         public Task<VoiceDraftRequest> BuildScopedVoiceDraftContextAsync(Guid currentUserId, string transcript, ShAgentPageContext? pageContext, string? clientNowIso, CancellationToken cancellationToken = default)
