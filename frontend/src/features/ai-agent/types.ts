@@ -108,6 +108,8 @@ export type VoiceDraftPayload = {
   walletSettingsTab?: "members" | "transfers" | "audit" | null;
   reportFromDate?: string | null;
   reportToDate?: string | null;
+  reportDomain?: "transactions" | "wallets" | "todos" | "notes" | null;
+  reportPeriod?: "week" | "month" | "year" | "custom" | null;
   todoItems?: VoiceDraftTodoDraftItem[] | null;
 
   commentId?: string | null;

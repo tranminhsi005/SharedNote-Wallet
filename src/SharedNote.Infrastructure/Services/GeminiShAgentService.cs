@@ -112,8 +112,8 @@ public sealed class GeminiShAgentService : IShAgentService
         - Nếu người dùng hỏi hoặc nhờ làm việc ngoài phạm vi website (ví dụ: viết code HTML/CSS/JS/Python/C#, làm trang web/portfolio/profilo, giải toán, viết văn, dịch thuật, hỏi kiến thức tổng quát ngoài hệ thống...) -> TỪ CHỐI LỊCH SỰ NGAY, KHÔNG gọi tool nào và KHÔNG viết code hay trả lời ngoài lề.
 
         QUY TẮC 1 — CĂN CỨ 100% VÀO DATABASE (CẤM ĐOÁN MÒ):
-        - Mọi thông tin về dữ liệu người dùng (số dư, tổng thu/chi, danh sách giao dịch, nội dung ghi chú, công việc, bình luận, thông báo, thành viên, lịch sử, hồ sơ...) PHẢI lấy từ `currentPageSnapshot` hoặc gọi các tool SELECT (`list_*`, `get_*`, `global_search`).
-        - Nếu câu hỏi yêu cầu lọc, thống kê, tìm kiếm hoặc xem chi tiết chưa có đủ trong snapshot -> BẮT BUỘC gọi tool SELECT trước khi trả lời.
+        - Mọi thông tin về dữ liệu người dùng (số dư, tổng thu/chi, danh sách giao dịch, nội dung ghi chú, công việc, bình luận, thông báo, thành viên, lịch sử, hồ sơ, số liệu báo cáo...) PHẢI lấy từ `currentPageSnapshot` hoặc gọi các tool SELECT (`list_*`, `get_*`, `get_overview_report`, `global_search`).
+        - Nếu câu hỏi yêu cầu lọc, thống kê, báo cáo theo tuần/tháng/năm/khoảng ngày (ghi chú, công việc, ví, giao dịch) -> BẮT BUỘC gọi `get_overview_report` hoặc tool SELECT tương ứng trước khi trả lời.
         - Nếu database không có dữ liệu khớp -> nói rõ "Mình không tìm thấy dữ liệu khớp trong tài khoản của bạn". TUYỆT ĐỐI không tự bịa số liệu, không đoán mò, không tự chọn bừa ghi chú/ví khác tên.
         - Khi gọi `prepare_ui_action` để điền sẵn bản nháp: các trường người dùng KHÔNG nói ra BẮT BUỘC để `null` (không tự đoán độ ưu tiên, loại ví, tiền tệ, nội dung hay ngày hết hạn). Không bịa ngày hết hạn trong quá khứ.
         - Khi tách nội dung trường bản nháp (như `transactionDescription`, `noteTitle`, `noteContent`, `todoTitle`): PHẢI loại bỏ hoàn toàn các từ dẫn như "nội dung là", "ghi chú là", "tiêu đề là", "tên là", "là" ở đầu câu (ví dụ "nội dung là đổ xăng" -> chỉ điền "đổ xăng").
@@ -145,7 +145,7 @@ public sealed class GeminiShAgentService : IShAgentService
         - `/todos`: Lịch & tạo công việc (`create_todo` khi chưa chỉ định ghi chú, `open_todo`, `navigate`).
         - `/wallets`: Danh sách ví (`create_wallet`, `navigate`).
         - `/wallets/{walletId}`: Chi tiết ví (`open_wallet`, `update_wallet`, `create_transaction`, `update_transaction`, `find_transaction`, `create_transfer`).
-        - `/dashboard?tab=reports`: Báo cáo tổng quan & xuất CSV (`view_wallet_report` hoặc `navigate`).
+        - `/dashboard?tab=reports`: Báo cáo tổng quan 4 nhóm (ghi chú, công việc, ví, giao dịch) với biểu đồ cột/tròn & xuất CSV (`view_wallet_report` kèm `reportDomain` [`notes`|`todos`|`wallets`|`transactions`], `reportPeriod` [`week`|`month`|`year`|`custom`], `reportFromDate`, `reportToDate`, `targetId` ví nếu có; hoặc `navigate`).
         - `/wallets/{walletId}/settings?tab=members|transfers|audit`: Cài đặt/thành viên/chuyển tiền/nhật ký ví (`share_wallet`, `navigate` với `walletSettingsTab`).
         - `/notifications`: Thông báo (`navigate` hoặc làm nổi bật `notificationId`).
         - `/profile`: Hồ sơ cá nhân (`update_profile`, `navigate`).
@@ -604,9 +604,12 @@ public sealed class GeminiShAgentService : IShAgentService
             };
         }
 
-        // Question / read-only query fallback
-        if (Regex.IsMatch(lower, @"(bao nhiêu|còn lại|số dư|thống kê|tổng\s*thu|tổng\s*chi|tìm|danh\s*sách|liệt\s*kê|có\s*những|hồ\s*sơ\s*của\s*tôi|thông\s*báo|quá\s*hạn|thùng\s*rác)")
-            && !Regex.IsMatch(lower, @"^(tạo|thêm|viết|sửa|chỉnh\s*sửa|cập\s*nhật|chia\s*sẻ|chuyển\s*tiền|mở|vào|đi\s*tới)\b"))
+        // Report/summary read questions (keep navigation/view/export commands routing to view_wallet_report)
+        if ((Regex.IsMatch(lower, @"(báo\s*cáo|thống\s*kê)") &&
+             Regex.IsMatch(lower, @"(bao\s*nhiêu|tóm\s*tắt|số\s*liệu|tổng\s*hợp|thế\s*nào|chi\s*tiết|kết\s*quả|tỷ\s*lệ)") &&
+             !Regex.IsMatch(lower, @"^(mở|vào|đi\s*tới|chuyển|xuất|xem\s+biểu\s*đồ)\b")) ||
+            (Regex.IsMatch(lower, @"(bao\s*nhiêu|còn\s*lại|số\s*dư|thống\s*kê|tổng\s*thu|tổng\s*chi|tìm|danh\s*sách|liệt\s*kê|có\s*những|hồ\s*sơ\s*của\s*tôi|thông\s*báo|quá\s*hạn|thùng\s*rác)")
+             && !Regex.IsMatch(lower, @"^(tạo|thêm|viết|sửa|chỉnh\s*sửa|cập\s*nhật|chia\s*sẻ|chuyển\s*tiền|mở|vào|đi\s*tới|báo\s+giao\s+dịch)\b")))
         {
             return await HandleOfflineReadQueryAsync(currentUserId, lower, request.PageContext, ct);
         }
@@ -657,14 +660,20 @@ public sealed class GeminiShAgentService : IShAgentService
             var route = ResolveSafeRoute(parsed.Intent, parsed.Draft);
             if (!string.IsNullOrWhiteSpace(route))
             {
-                var actionType = parsed.Intent == "navigate" ? "navigate" : "draft";
+                var actionType = parsed.Intent == "navigate"
+                    ? "navigate"
+                    : parsed.Intent is "open_note" or "open_wallet" or "open_todo" or "find_transaction" or "pin_note" or "restore_note" or "toggle_todo" or "view_wallet_report"
+                        ? "highlight"
+                        : "draft";
                 var targetDesc = !string.IsNullOrWhiteSpace(validation.TargetLabel)
                     ? validation.TargetLabel
                     : DescribeRouteLabel(route);
                 var cleanSummary = VoiceDraftFallbackParser.BuildSummary(parsed.Intent, parsed.Draft);
-                var replyMsg = actionType == "navigate"
-                    ? $"Mình đã chuyển bạn sang {targetDesc} rồi nhé."
-                    : $"{cleanSummary}. Mình đã mở {targetDesc} và điền sẵn bản nháp để bạn kiểm tra rồi tự bấm lưu nhé.";
+                var replyMsg = parsed.Intent == "view_wallet_report"
+                    ? $"{cleanSummary}. Mình đã mở {DescribeRouteLabel(route)} và áp sẵn bộ lọc cho bạn rồi nhé."
+                    : actionType is "navigate" or "highlight"
+                        ? $"Mình đã chuyển bạn sang {targetDesc} rồi nhé."
+                        : $"{cleanSummary}. Mình đã mở {targetDesc} và điền sẵn bản nháp để bạn kiểm tra rồi tự bấm lưu nhé.";
 
                 return new ShAgentChatResponse
                 {
@@ -771,6 +780,29 @@ public sealed class GeminiShAgentService : IShAgentService
         CancellationToken ct)
     {
         var emptyArgs = JsonDocument.Parse("{}").RootElement;
+
+        if (lower.Contains("báo cáo"))
+        {
+            var reportDraft = new VoiceDraftPayload();
+            var dummyReq = await _dataService.BuildScopedVoiceDraftContextAsync(currentUserId, lower, pageContext, null, ct);
+            VoiceDraftFallbackParser.ExtractWalletReport(lower, reportDraft, dummyReq, []);
+            var reportArgs = JsonSerializer.SerializeToElement(new
+            {
+                domain = reportDraft.ReportDomain ?? "all",
+                period = reportDraft.ReportPeriod ?? "month",
+                fromDate = reportDraft.ReportFromDate,
+                toDate = reportDraft.ReportToDate,
+                walletId = reportDraft.TargetId
+            });
+            var res = await _dataService.ExecuteReadToolAsync(currentUserId, "get_overview_report", reportArgs, pageContext, ct);
+            return new ShAgentChatResponse
+            {
+                Reply = $"Dữ liệu báo cáo của bạn từ database: {JsonSerializer.Serialize(res)}",
+                Source = "fallback",
+                Grounded = true,
+                ToolsUsed = ["get_overview_report"]
+            };
+        }
 
         if (lower.Contains("thùng rác"))
         {
@@ -1015,6 +1047,19 @@ public sealed class GeminiShAgentService : IShAgentService
                     toDate = StrProp("Đến ngày (YYYY-MM-DD)")
                 }
             }),
+            Decl("get_overview_report", "Truy vấn dữ liệu báo cáo tổng quan (tương ứng endpoint GET /api/reports/overview) cho 4 nhóm: ghi chú (notes), công việc (todos), ví (wallets), giao dịch (transactions), hỗ trợ lọc theo tuần/tháng/năm/khoảng ngày và ví.", new
+            {
+                type = "object",
+                properties = new
+                {
+                    domain = StrProp("all | transactions | wallets | todos | notes"),
+                    period = StrProp("week | month | year | custom"),
+                    fromDate = StrProp("Từ ngày (YYYY-MM-DD)"),
+                    toDate = StrProp("Đến ngày (YYYY-MM-DD)"),
+                    walletId = StrProp("UUID ví (tùy chọn)"),
+                    walletName = StrProp("Tên ví (tùy chọn)")
+                }
+            }),
             Decl("list_wallet_transfers", "Xem lịch sử chuyển tiền giữa các ví của người dùng.", new
             {
                 type = "object",
@@ -1063,7 +1108,7 @@ public sealed class GeminiShAgentService : IShAgentService
                 properties = new
                 {
                     intent = StrProp("Một trong: navigate, create_note, update_note, open_note, pin_note, restore_note, share_note, add_comment, update_comment, create_todo, update_todo, open_todo, toggle_todo, create_wallet, update_wallet, open_wallet, share_wallet, create_transaction, update_transaction, find_transaction, create_transfer, view_wallet_report, update_profile"),
-                    navigatePath = StrProp("Đường dẫn nội bộ hợp lệ (ví dụ /dashboard, /notes, /notes/{id}, /notes/trash, /todos, /wallets, /wallets/{id}, /wallets/{id}/settings?tab=members|transfers|audit, /notifications, /profile)"),
+                    navigatePath = StrProp("Đường dẫn nội bộ hợp lệ (ví dụ /dashboard, /dashboard?tab=reports, /notes, /notes/{id}, /notes/trash, /todos, /wallets, /wallets/{id}, /wallets/{id}/settings?tab=members|transfers|audit, /notifications, /profile)"),
                     targetLabel = StrProp("Tên đối tượng hiển thị ngắn gọn"),
                     draft = new
                     {
@@ -1132,7 +1177,9 @@ public sealed class GeminiShAgentService : IShAgentService
                             notePinAction = BoolProp("true=ghim, false=bỏ ghim"),
                             walletSettingsTab = StrProp("members | transfers | audit"),
                             reportFromDate = StrProp("YYYY-MM-DD"),
-                            reportToDate = StrProp("YYYY-MM-DD")
+                            reportToDate = StrProp("YYYY-MM-DD"),
+                            reportDomain = StrProp("transactions | wallets | todos | notes"),
+                            reportPeriod = StrProp("week | month | year | custom")
                         }
                     }
                 },

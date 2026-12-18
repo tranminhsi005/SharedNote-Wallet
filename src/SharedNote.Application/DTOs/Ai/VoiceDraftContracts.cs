@@ -105,6 +105,8 @@ public sealed class VoiceDraftPayload
     public string? WalletSettingsTab { get; set; }
     public string? ReportFromDate { get; set; }
     public string? ReportToDate { get; set; }
+    public string? ReportDomain { get; set; }
+    public string? ReportPeriod { get; set; }
     public List<VoiceDraftTodoDraftItem>? TodoItems { get; set; }
 
     // Extended interactive UI hints (SH Agent)

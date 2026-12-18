@@ -23,6 +23,7 @@ import type { OverviewReportResponse, ReportDomain, ReportPeriod } from "./repor
 interface OverviewReportsSectionProps {
   wallets: Wallet[];
   initialDomain?: ReportDomain;
+  initialPeriod?: ReportPeriod;
   initialFromDate?: string;
   initialToDate?: string;
   initialWalletId?: string;
@@ -104,13 +105,14 @@ const priorityLabel = (p: number) =>
 export function OverviewReportsSection({
   wallets,
   initialDomain = "transactions",
+  initialPeriod,
   initialFromDate = "",
   initialToDate = "",
   initialWalletId = "",
 }: OverviewReportsSectionProps) {
   const [domain, setDomain] = useState<ReportDomain>(initialDomain);
   const [period, setPeriod] = useState<ReportPeriod>(
-    initialFromDate || initialToDate ? "custom" : "month",
+    initialPeriod ?? (initialFromDate || initialToDate ? "custom" : "month"),
   );
   const [anchorDate, setAnchorDate] = useState<Date>(() => new Date());
   const [customFrom, setCustomFrom] = useState<string>(() => {

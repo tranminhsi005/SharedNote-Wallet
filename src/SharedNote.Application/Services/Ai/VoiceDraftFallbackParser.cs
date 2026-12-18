@@ -103,7 +103,7 @@ public static class VoiceDraftFallbackParser
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
     private static readonly Regex WalletReportRegex = new(
-        @"\b(báo\s*cáo\s*thu\s*chi|báo\s*cáo\s*theo\s*tháng|thống\s*kê\s*thu\s*chi|thống\s*kê\s*ví|báo\s*cáo\s*ví)\b",
+        @"\b(báo\s*cáo\s*(?:tổng\s*quan|thu\s*chi|theo\s*tháng|theo\s*tuần|theo\s*năm|giao\s*dịch|ví|ghi\s*chú|note|công\s*việc|todo)|thống\s*kê\s*(?:tổng\s*quan|thu\s*chi|giao\s*dịch|ví|ghi\s*chú|công\s*việc|todo)|xuất\s*(?:file\s*)?(?:csv|biểu\s*đồ)(?:\s*báo\s*cáo)?)\b|(?:^|[\s,.;:!?])(?:xem|mở|vào|đi\s*tới|chuyển\s*(?:sang|tới|đến)|hiển\s*thị|lọc|tổng\s*hợp|tóm\s*tắt|tạo|lập)\s+(?:(?:phần|mục|trang)\s+)?báo\s*cáo\b",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
     private static readonly Regex WalletSettingsViewRegex = new(
@@ -290,7 +290,8 @@ public static class VoiceDraftFallbackParser
         if (HasProfileUpdateCue(transcript))
             return "update_profile";
 
-        if (WalletReportRegex.IsMatch(transcript))
+        if (!Regex.IsMatch(stripped, @"^(?:tạo|thêm|viết|lưu|sửa|cập\s*nhật)\s+(?:ghi\s*chú|note|công\s*việc|todo|giao\s*dịch|ví|quỹ|wallet)\b", RegexOptions.IgnoreCase) &&
+            WalletReportRegex.IsMatch(transcript))
             return "view_wallet_report";
 
         if (WalletSettingsViewRegex.IsMatch(transcript) || NavigateWalletSettingsRegex.IsMatch(transcript))
@@ -813,6 +814,22 @@ public static class VoiceDraftFallbackParser
             RegexOptions.IgnoreCase);
         var txClause = txClauseMatch.Success ? txClauseMatch.Value : text;
 
+        var explicitDesc = Regex.Match(
+            txClause,
+            @"(?:nội\s*dung|mô\s*tả|ghi\s*chú|tên(?:\s*giao\s*dịch)?)(?:\s*là|:)?\s+(?<desc>.+?)(?=\s*(?:,?\s*(?:số\s*tiền|giá|hết|khoảng|tốn|vào\s*(?:ví|quỹ|wallet)|từ\s*(?:ví|quỹ|wallet)|trong\s*(?:ví|quỹ|wallet)|cho\s*(?:ví|quỹ|wallet)|loại(?:\s*giao\s*dịch)?\s*(?:là|:))|$))",
+            RegexOptions.IgnoreCase);
+        if (explicitDesc.Success && string.IsNullOrWhiteSpace(draft.TransactionDescription))
+        {
+            var rawExplicit = explicitDesc.Groups["desc"].Value.Trim();
+            var trailingAmt = TransactionAmountRegex.Match(rawExplicit);
+            if (trailingAmt.Success && trailingAmt.Index > 0 && string.IsNullOrWhiteSpace(rawExplicit[(trailingAmt.Index + trailingAmt.Length)..]))
+                rawExplicit = rawExplicit[..trailingAmt.Index];
+
+            var cleanedExplicit = StripLeadingFieldFiller(CleanPhrase(rawExplicit));
+            if (!string.IsNullOrWhiteSpace(cleanedExplicit))
+                draft.TransactionDescription = cleanedExplicit;
+        }
+
         var amtMatch = TransactionAmountRegex.Match(txClause);
         if (amtMatch.Success)
         {
@@ -836,7 +853,7 @@ public static class VoiceDraftFallbackParser
                     beforeAmt = Regex.Replace(beforeAmt, @"\b(?:vào|từ|trong|cho)\s+(?:ví|quỹ|wallet)\s+.+$", string.Empty, RegexOptions.IgnoreCase).Trim();
                     beforeAmt = Regex.Replace(
                         beforeAmt,
-                        @"^(?:(?:tạo|thêm|ghi)\s+)?(?:giao\s*dịch|khoản\s*(?:chi|thu)|chi\s*tiêu|chi\s*phí|thu\s*nhập)?\s*(?:loại\s*)?(?:chi|thu)?\s*",
+                        @"^(?:(?:tạo|thêm|ghi|báo)\s+)?(?:giao\s*dịch|khoản\s*(?:chi|thu)|chi\s*tiêu|chi\s*phí|thu\s*nhập)?\s*(?:(?:loại(?:\s*giao\s*dịch)?\s*(?:là|:)?\s*)?(?:chi\s*phí|chi\s*tiêu|khoản\s*chi|thu\s*nhập|khoản\s*thu|chi|thu)\b\s*)*",
                         string.Empty,
                         RegexOptions.IgnoreCase).Trim();
                     beforeAmt = Regex.Replace(
@@ -850,13 +867,6 @@ public static class VoiceDraftFallbackParser
                 }
             }
         }
-
-        var explicitDesc = Regex.Match(
-            txClause,
-            @"(?:nội\s*dung|mô\s*tả|ghi\s*chú)(?:\s*là|:)?\s+(?<desc>.+?)(?=\s*(?:,?\s*(?:số\s*tiền|giá|vào\s*ví|từ\s*ví|cho\s*ví|$)))",
-            RegexOptions.IgnoreCase);
-        if (explicitDesc.Success && string.IsNullOrWhiteSpace(draft.TransactionDescription))
-            draft.TransactionDescription = StripLeadingFieldFiller(CleanPhrase(explicitDesc.Groups["desc"].Value));
 
         ResolveTargetFromContext("wallet", draft, request.CurrentPath, request.Wallets, warnings, requireManage: false);
 
@@ -1664,6 +1674,19 @@ public static class VoiceDraftFallbackParser
         VoiceDraftRequest request,
         List<string> warnings)
     {
+        var lower = text.ToLowerInvariant();
+        if (string.IsNullOrWhiteSpace(draft.ReportDomain))
+        {
+            if (Regex.IsMatch(lower, @"\b(ghi\s*chú|note)\b"))
+                draft.ReportDomain = "notes";
+            else if (Regex.IsMatch(lower, @"\b(công\s*việc|todo|việc\s*cần\s*làm)\b"))
+                draft.ReportDomain = "todos";
+            else if (Regex.IsMatch(lower, @"\b(giao\s*dịch|thu\s*chi)\b"))
+                draft.ReportDomain = "transactions";
+            else if (Regex.IsMatch(lower, @"\b(ví|quỹ|wallet|ngân\s*sách)\b"))
+                draft.ReportDomain = "wallets";
+        }
+
         var extractedDates = ExtractIsoDatesInOrder(text);
         if (string.IsNullOrWhiteSpace(draft.ReportFromDate) && extractedDates.Count >= 1)
             draft.ReportFromDate = extractedDates[0];
@@ -1677,11 +1700,43 @@ public static class VoiceDraftFallbackParser
             warnings.Add("Ngày kết thúc đang sớm hơn ngày bắt đầu, bạn có thể kiểm tra lại trên biểu đồ.");
         }
 
-        if (string.IsNullOrWhiteSpace(draft.TargetName))
+        if (string.IsNullOrWhiteSpace(draft.ReportPeriod))
+        {
+            if (!string.IsNullOrWhiteSpace(draft.ReportFromDate) && !string.IsNullOrWhiteSpace(draft.ReportToDate))
+            {
+                draft.ReportPeriod = "custom";
+            }
+            else if (Regex.IsMatch(lower, @"\b(tuần|7\s*ngày)\b"))
+            {
+                draft.ReportPeriod = "week";
+            }
+            else
+            {
+                var explicitYearMatch = Regex.Match(lower, @"\bnăm\s+(?<y>20\d{2})\b");
+                if (explicitYearMatch.Success)
+                {
+                    var y = explicitYearMatch.Groups["y"].Value;
+                    draft.ReportFromDate ??= $"{y}-01-01";
+                    draft.ReportToDate ??= $"{y}-12-31";
+                    draft.ReportPeriod = "custom";
+                }
+                else if (Regex.IsMatch(lower, @"\bnăm\b"))
+                {
+                    draft.ReportPeriod = "year";
+                }
+                else if (Regex.IsMatch(lower, @"\btháng\b"))
+                {
+                    draft.ReportPeriod = "month";
+                }
+            }
+        }
+
+        var isNonWalletReport = draft.ReportDomain is "notes" or "todos";
+        if (!isNonWalletReport && string.IsNullOrWhiteSpace(draft.TargetName))
         {
             var walletMatch = Regex.Match(
                 text,
-                @"\b(?:của|trong|ở)\s+(?:ví|quỹ|wallet)\s+(?<target>.+?)(?=\s*(?:từ|đến|tới|theo|tháng|$))",
+                @"\b(?:của|trong|ở|cho)\s+(?:ví|quỹ|wallet)\s+(?<target>.+?)(?=\s*(?:từ|đến|tới|theo|tháng|tuần|năm|$))",
                 RegexOptions.IgnoreCase);
             if (walletMatch.Success)
             {
@@ -1694,18 +1749,31 @@ public static class VoiceDraftFallbackParser
             }
         }
 
-        ResolveTargetFromContext("wallet", draft, request.CurrentPath, request.Wallets, warnings, requireManage: false, preferBestMatch: true);
-
-        if (!draft.TargetId.HasValue && string.IsNullOrWhiteSpace(draft.TargetName) && request.Wallets?.Count == 1)
+        if (!isNonWalletReport)
         {
-            draft.TargetId = request.Wallets[0].Id;
-            draft.TargetName = request.Wallets[0].Name;
+            ResolveTargetFromContext("wallet", draft, request.CurrentPath, request.Wallets, warnings, requireManage: false, preferBestMatch: true);
+
+            if (!draft.TargetId.HasValue && string.IsNullOrWhiteSpace(draft.TargetName) && request.Wallets?.Count == 1)
+            {
+                draft.TargetId = request.Wallets[0].Id;
+                draft.TargetName = request.Wallets[0].Name;
+            }
         }
+
+        if (!draft.TargetId.HasValue)
+            draft.TargetType = null;
     }
 
     private static List<string> ExtractIsoDatesInOrder(string text)
     {
         var matches = new List<(int Index, string Iso)>();
+        var isoRegex = new Regex(@"\b(?<y>\d{4})-(?<m>\d{1,2})-(?<d>\d{1,2})\b");
+        foreach (Match m in isoRegex.Matches(text))
+        {
+            if (TryFormatIsoDate(m.Groups["y"].Value, m.Groups["m"].Value, m.Groups["d"].Value, out var iso))
+                matches.Add((m.Index, iso));
+        }
+
         var spokenRegex = new Regex(
             @"(?:ngày\s*)?(?<d>\d{1,2})\s+tháng\s+(?<m>\d{1,2})\s+năm\s+(?<y>\d{4})",
             RegexOptions.IgnoreCase);
@@ -1945,14 +2013,37 @@ public static class VoiceDraftFallbackParser
             : string.IsNullOrWhiteSpace(draft.TargetName ?? draft.SearchQuery)
                 ? "Không tìm thấy ghi chú để ghim."
                 : $"Không tìm thấy ghi chú \"{draft.TargetName ?? draft.SearchQuery}\".",
-        "view_wallet_report" => draft.TargetId.HasValue
-            ? $"Mở báo cáo thu chi theo tháng của ví \"{draft.TargetName}\""
-            : string.IsNullOrWhiteSpace(draft.TargetName)
-                ? "Chọn ví để xem báo cáo thu chi theo tháng"
-                : $"Không tìm thấy ví \"{draft.TargetName}\".",
+        "view_wallet_report" => BuildReportSummary(draft),
         "unsupported" => UnsupportedActionMessage,
         _ => "Chưa xác định được thao tác từ giọng nói"
     };
+
+    private static string BuildReportSummary(VoiceDraftPayload draft)
+    {
+        var domainLabel = draft.ReportDomain switch
+        {
+            "notes" => "Ghi chú",
+            "todos" => "Công việc",
+            "wallets" => "Ví",
+            "transactions" => "Giao dịch",
+            _ => "tổng quan"
+        };
+        var periodLabel = draft.ReportPeriod switch
+        {
+            "week" => " theo tuần",
+            "month" => " theo tháng",
+            "year" => " theo năm",
+            "custom" => !string.IsNullOrWhiteSpace(draft.ReportFromDate) && !string.IsNullOrWhiteSpace(draft.ReportToDate)
+                ? $" ({draft.ReportFromDate} → {draft.ReportToDate})"
+                : "",
+            _ => ""
+        };
+        var walletSuffix = !string.IsNullOrWhiteSpace(draft.TargetName) && draft.TargetId.HasValue
+            ? $" cho \"{draft.TargetName}\""
+            : "";
+
+        return $"Mở báo cáo {domainLabel}{periodLabel}{walletSuffix}".Trim();
+    }
 
     private static void ExtractNoteColorAndRecurring(ref string body, VoiceDraftPayload draft)
     {
@@ -2042,7 +2133,7 @@ public static class VoiceDraftFallbackParser
         {
             var next = Regex.Replace(
                 current,
-                @"^(?:(?:với|có)\s+)?(?:(?:nội\s*dung|mô\s*tả|ghi\s*chú|tiêu\s*đề|tên(?:\s*(?:giao\s*dịch|ghi\s*chú|công\s*việc|ví))?|chi\s*tiết)\s*(?:là|:)?|(?:là|về|rằng|:))\s+",
+                @"^(?:(?:loại(?:\s*giao\s*dịch)?\s*(?:là|:)?\s*)?(?:chi\s*phí|chi\s*tiêu|thu\s*nhập|khoản\s*chi|khoản\s*thu)(?=\s+(?:(?:với|có)\s+)?(?:nội\s*dung|mô\s*tả|ghi\s*chú|tên))|(?:(?:với|có)\s+)?(?:(?:nội\s*dung|mô\s*tả|ghi\s*chú|tiêu\s*đề|tên(?:\s*(?:giao\s*dịch|ghi\s*chú|công\s*việc|ví))?|chi\s*tiết)\s*(?:là|:)?|(?:là|về|rằng|:)))\s+",
                 string.Empty,
                 RegexOptions.IgnoreCase).Trim();
             if (string.Equals(next, current, StringComparison.Ordinal))

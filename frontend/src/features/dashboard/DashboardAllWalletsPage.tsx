@@ -8,6 +8,7 @@ import { date, money } from "../../lib/format";
 import { AssetIcon, Card, Empty, ErrorBox, Loading, PageHeader, Select, SlidingNumber } from "../../components/ui";
 import type { AiDraftHandoffState } from "../ai-agent/types";
 import { OverviewReportsSection } from "./OverviewReportsSection";
+import type { ReportDomain, ReportPeriod } from "./reportTypes";
 
 type NotesResult = { items: Note[]; totalItems: number };
 
@@ -19,9 +20,12 @@ export function DashboardAllWalletsPage() {
   const initialTab = searchParams.get("tab") === "reports" ? "reports" : "overview";
   const [activeTab, setActiveTab] = useState<"overview" | "reports">(initialTab);
   const [aiReportSeed, setAiReportSeed] = useState<{
+    domain?: ReportDomain;
+    period?: ReportPeriod;
     fromDate?: string;
     toDate?: string;
     walletId?: string;
+    nonce: number;
   } | null>(null);
 
   useEffect(() => {
@@ -33,9 +37,12 @@ export function DashboardAllWalletsPage() {
     if (!aiDraft || aiDraft.intent !== "view_wallet_report") return;
 
     setAiReportSeed({
+      domain: aiDraft.draft.reportDomain || undefined,
+      period: aiDraft.draft.reportPeriod || undefined,
       fromDate: aiDraft.draft.reportFromDate?.slice(0, 10) || undefined,
       toDate: aiDraft.draft.reportToDate?.slice(0, 10) || undefined,
       walletId: aiDraft.draft.targetId || undefined,
+      nonce: Date.now(),
     });
     setActiveTab("reports");
     navigate("/dashboard?tab=reports", { replace: true, state: null });
@@ -186,9 +193,10 @@ export function DashboardAllWalletsPage() {
 
       {activeTab === "reports" ? (
         <OverviewReportsSection
-          key={`${aiReportSeed?.fromDate ?? ""}-${aiReportSeed?.toDate ?? ""}-${aiReportSeed?.walletId ?? ""}`}
+          key={`${aiReportSeed?.domain ?? ""}-${aiReportSeed?.period ?? ""}-${aiReportSeed?.fromDate ?? ""}-${aiReportSeed?.toDate ?? ""}-${aiReportSeed?.walletId ?? ""}-${aiReportSeed?.nonce ?? 0}`}
           wallets={wallets.data ?? []}
-          initialDomain="transactions"
+          initialDomain={aiReportSeed?.domain ?? "transactions"}
+          initialPeriod={aiReportSeed?.period}
           initialFromDate={aiReportSeed?.fromDate}
           initialToDate={aiReportSeed?.toDate}
           initialWalletId={aiReportSeed?.walletId}

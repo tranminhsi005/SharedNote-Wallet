@@ -286,6 +286,101 @@ public sealed class ShAgentTests
         Assert.Equal(toId, res.Draft.ToWalletId);
     }
 
+    [Theory]
+    [InlineData("tạo giao dịch loại là chi phí nội dung là đổ xăng số tiền là 50.000đ cho Ví 7/12")]
+    [InlineData("tạo giao dịch loại là chi phí đổ xăng số tiền là 50.000đ cho Ví 7/12")]
+    public void Parse_CreateTransactionWithLoaiLaChiPhi_ExtractsCleanDescription(string transcript)
+    {
+        var walletId = Guid.NewGuid();
+        var res = VoiceDraftFallbackParser.Parse(new VoiceDraftRequest
+        {
+            Transcript = transcript,
+            Wallets = [new VoiceDraftTargetItem { Id = walletId, Name = "Ví 7/12", CanManage = true }]
+        });
+
+        Assert.Equal("create_transaction", res.Intent);
+        Assert.Equal(2, res.Draft.TransactionType);
+        Assert.Equal(50_000m, res.Draft.TransactionAmount);
+        Assert.Equal("đổ xăng", res.Draft.TransactionDescription);
+        Assert.Equal(walletId, res.Draft.TargetId);
+    }
+
+    [Fact]
+    public void Parse_CreateNoteContainingBaoCaoWord_StaysCreateNote()
+    {
+        var res = VoiceDraftFallbackParser.Parse(new VoiceDraftRequest
+        {
+            Transcript = "tạo ghi chú tên là kế hoạch tuần với nội dung là hoàn thành báo cáo"
+        });
+
+        Assert.Equal("create_note", res.Intent);
+        Assert.Equal("kế hoạch tuần", res.Draft.NoteTitle);
+        Assert.Equal("hoàn thành báo cáo", res.Draft.NoteContent);
+    }
+
+    [Fact]
+    public void Parse_ViewNotesReportByWeek_SetsNotesDomainAndWeekPeriod()
+    {
+        var res = VoiceDraftFallbackParser.Parse(new VoiceDraftRequest
+        {
+            Transcript = "mở báo cáo ghi chú theo tuần",
+            Wallets = [new VoiceDraftTargetItem { Id = Guid.NewGuid(), Name = "Ví 7/12", CanManage = true }]
+        });
+
+        Assert.Equal("view_wallet_report", res.Intent);
+        Assert.Equal("notes", res.Draft.ReportDomain);
+        Assert.Equal("week", res.Draft.ReportPeriod);
+        Assert.Null(res.Draft.TargetId);
+    }
+
+    [Fact]
+    public void Parse_ViewTodosReportThisYear_SetsTodosDomainAndYearPeriod()
+    {
+        var res = VoiceDraftFallbackParser.Parse(new VoiceDraftRequest
+        {
+            Transcript = "xem báo cáo công việc năm nay"
+        });
+
+        Assert.Equal("view_wallet_report", res.Intent);
+        Assert.Equal("todos", res.Draft.ReportDomain);
+        Assert.Equal("year", res.Draft.ReportPeriod);
+    }
+
+    [Fact]
+    public void Parse_ViewTransactionsReportWithIsoDatesAndWallet_ExtractsCustomRangeAndWallet()
+    {
+        var walletId = Guid.NewGuid();
+        var res = VoiceDraftFallbackParser.Parse(new VoiceDraftRequest
+        {
+            Transcript = "xem báo cáo giao dịch từ 2026-11-01 đến 2026-12-18 của ví Ví 7/12",
+            Wallets = [new VoiceDraftTargetItem { Id = walletId, Name = "Ví 7/12", CanManage = true }]
+        });
+
+        Assert.Equal("view_wallet_report", res.Intent);
+        Assert.Equal("transactions", res.Draft.ReportDomain);
+        Assert.Equal("custom", res.Draft.ReportPeriod);
+        Assert.Equal("2026-11-01", res.Draft.ReportFromDate);
+        Assert.Equal("2026-12-18", res.Draft.ReportToDate);
+        Assert.Equal(walletId, res.Draft.TargetId);
+    }
+
+    [Fact]
+    public async Task ChatAsync_ReportSummaryQuestion_CallsOverviewReportReadTool()
+    {
+        var stubData = new StubShAgentDataService();
+        var service = CreateService(stubData);
+
+        var response = await service.ChatAsync(
+            Guid.NewGuid(),
+            new ShAgentChatRequest { Message = "tóm tắt báo cáo công việc tháng này" });
+
+        Assert.False(response.Refused);
+        Assert.Contains("get_overview_report", response.ToolsUsed);
+        Assert.Equal("get_overview_report", stubData.LastToolName);
+        Assert.Equal("todos", stubData.LastToolArgs?.GetProperty("domain").GetString());
+        Assert.Equal("month", stubData.LastToolArgs?.GetProperty("period").GetString());
+    }
+
     [Fact]
     public async Task ChatAsync_OffTopicHtmlRequest_IsRefusedImmediately()
     {
@@ -333,6 +428,8 @@ public sealed class ShAgentTests
     {
         public int SnapshotCalls { get; private set; }
         public int ReadToolCalls { get; private set; }
+        public string? LastToolName { get; private set; }
+        public JsonElement? LastToolArgs { get; private set; }
         public VoiceDraftRequest ContextToReturn { get; init; } = new();
         public ShAgentTargetValidationResult ValidationToReturn { get; init; } = new() { IsValid = true };
 
@@ -345,6 +442,8 @@ public sealed class ShAgentTests
         public Task<object> ExecuteReadToolAsync(Guid currentUserId, string toolName, JsonElement args, ShAgentPageContext? pageContext, CancellationToken cancellationToken = default)
         {
             ReadToolCalls++;
+            LastToolName = toolName;
+            LastToolArgs = args.Clone();
             return Task.FromResult<object>(new { });
         }
 

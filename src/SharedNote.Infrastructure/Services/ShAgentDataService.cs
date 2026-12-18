@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using SharedNote.Application.DTOs.Ai;
+using SharedNote.Application.DTOs.Reports;
 using SharedNote.Application.Interfaces.Services;
 using SharedNote.Domain.Enums;
 using SharedNote.Infrastructure.Data;
@@ -12,10 +13,12 @@ namespace SharedNote.Infrastructure.Services;
 public sealed class ShAgentDataService : IShAgentDataService
 {
     private readonly AppDbContext _db;
+    private readonly IReportService _reportService;
 
-    public ShAgentDataService(AppDbContext db)
+    public ShAgentDataService(AppDbContext db, IReportService reportService)
     {
         _db = db;
+        _reportService = reportService;
     }
 
     public async Task<object> GetPageSnapshotAsync(
@@ -234,6 +237,7 @@ public sealed class ShAgentDataService : IShAgentDataService
             "list_wallets" => await ListWalletsAsync(currentUserId, args, cancellationToken),
             "list_wallet_transactions" => await ListWalletTransactionsAsync(currentUserId, args, pageContext, cancellationToken),
             "get_wallet_statistics" => await GetWalletStatisticsAsync(currentUserId, args, pageContext, cancellationToken),
+            "get_overview_report" => await GetOverviewReportAsync(currentUserId, args, pageContext, cancellationToken),
             "list_wallet_transfers" => await ListWalletTransfersAsync(currentUserId, args, pageContext, cancellationToken),
             "list_wallet_members" => await ListWalletMembersAsync(currentUserId, args, pageContext, cancellationToken),
             "list_wallet_audit_logs" => await ListWalletAuditLogsAsync(currentUserId, args, pageContext, cancellationToken),
@@ -424,6 +428,22 @@ public sealed class ShAgentDataService : IShAgentDataService
             case "create_transfer":
             case "view_wallet_report":
             {
+                if (intent == "view_wallet_report")
+                {
+                    var reportDomain = draft.ReportDomain?.Trim().ToLowerInvariant();
+                    if (reportDomain is "notes" or "todos" &&
+                        !draft.TargetId.HasValue &&
+                        string.IsNullOrWhiteSpace(draft.TargetName))
+                    {
+                        draft.TargetType = null;
+                        return new ShAgentTargetValidationResult
+                        {
+                            IsValid = true,
+                            TargetLabel = reportDomain == "notes" ? "Báo cáo Ghi chú" : "Báo cáo Công việc"
+                        };
+                    }
+                }
+
                 var fallbackWalletId = intent == "create_transfer"
                     ? (draft.FromWalletId ?? draft.TargetId ?? (pageContext?.ActiveEntityType == "wallet" ? pageContext.ActiveEntityId : null))
                     : (draft.TargetId ?? (pageContext?.ActiveEntityType == "wallet" ? pageContext.ActiveEntityId : null));
@@ -435,7 +455,15 @@ public sealed class ShAgentDataService : IShAgentDataService
                 var wallet = await FindAccessibleWalletAsync(currentUserId, fallbackWalletId, walletNameHint, cancellationToken);
                 if (intent == "view_wallet_report" && wallet is null && !fallbackWalletId.HasValue && string.IsNullOrWhiteSpace(walletNameHint))
                 {
-                    return new ShAgentTargetValidationResult { IsValid = true, TargetLabel = "Báo cáo tổng quan" };
+                    var domainLabel = draft.ReportDomain?.Trim().ToLowerInvariant() switch
+                    {
+                        "notes" => "Báo cáo Ghi chú",
+                        "todos" => "Báo cáo Công việc",
+                        "wallets" => "Báo cáo Ví",
+                        "transactions" => "Báo cáo Giao dịch",
+                        _ => "Báo cáo tổng quan"
+                    };
+                    return new ShAgentTargetValidationResult { IsValid = true, TargetLabel = domainLabel };
                 }
 
                 if (wallet is null)
@@ -1071,6 +1099,127 @@ public sealed class ShAgentDataService : IShAgentDataService
             toDate,
             wallets = perWallet,
             totalsByCurrency
+        };
+    }
+
+    private async Task<object> GetOverviewReportAsync(
+        Guid currentUserId,
+        JsonElement args,
+        ShAgentPageContext? pageContext,
+        CancellationToken ct)
+    {
+        var rawDomain = (GetString(args, "domain") ?? "all").Trim().ToLowerInvariant();
+        var rawPeriod = (GetString(args, "period") ?? string.Empty).Trim().ToLowerInvariant();
+        var fromStr = GetString(args, "fromDate");
+        var toStr = GetString(args, "toDate");
+        var fromDate = ParseDate(fromStr, endOfDay: false);
+        var toDate = ParseDate(toStr, endOfDay: false);
+
+        if (string.IsNullOrWhiteSpace(rawPeriod))
+            rawPeriod = (fromDate.HasValue && toDate.HasValue) ? "custom" : "month";
+
+        var walletId = GetGuid(args, "walletId");
+        var walletName = GetString(args, "walletName");
+        string? selectedWalletName = null;
+
+        if (walletId.HasValue || !string.IsNullOrWhiteSpace(walletName))
+        {
+            var matched = await FindAccessibleWalletAsync(currentUserId, walletId, walletName, ct);
+            if (matched is null)
+                return new { error = "Không tìm thấy ví thuộc quyền truy cập của bạn." };
+            walletId = matched.Id;
+            selectedWalletName = matched.Name;
+        }
+        else if (string.Equals(GetString(args, "scope"), "current_page", StringComparison.OrdinalIgnoreCase) &&
+                 pageContext?.ActiveEntityType == "wallet" &&
+                 pageContext.ActiveEntityId is Guid activeWalletId)
+        {
+            var matched = await FindAccessibleWalletAsync(currentUserId, activeWalletId, null, ct);
+            if (matched is not null)
+            {
+                walletId = matched.Id;
+                selectedWalletName = matched.Name;
+            }
+        }
+
+        var tzOffset = GetInt(args, "tzOffsetMinutes") ?? -420;
+        var report = await _reportService.GetOverviewAsync(
+            currentUserId,
+            new OverviewReportQuery
+            {
+                Period = rawPeriod,
+                FromDate = fromDate,
+                ToDate = toDate,
+                WalletId = walletId,
+                TzOffsetMinutes = tzOffset
+            },
+            ct);
+
+        var includeAll = rawDomain is "" or "all" or "overview";
+        return new
+        {
+            report.Period,
+            report.FromDateUtc,
+            report.ToDateUtc,
+            report.BucketUnit,
+            selectedWallet = selectedWalletName ?? "Tất cả ví",
+            notes = includeAll || rawDomain == "notes"
+                ? new
+                {
+                    report.Notes.TotalInPeriod,
+                    report.Notes.PinnedCount,
+                    report.Notes.SharedWithMeCount,
+                    report.Notes.ExpiredCount,
+                    report.Notes.ActiveCount,
+                    report.Notes.PieSlices,
+                    report.Notes.BarSeries,
+                    items = report.Notes.Items.Take(15).ToList()
+                }
+                : null,
+            todos = includeAll || rawDomain == "todos"
+                ? new
+                {
+                    report.Todos.TotalInPeriod,
+                    report.Todos.CompletedCount,
+                    report.Todos.PendingCount,
+                    report.Todos.OverdueCount,
+                    report.Todos.UrgentCount,
+                    report.Todos.CompletionRate,
+                    report.Todos.PieSlices,
+                    report.Todos.PrioritySlices,
+                    report.Todos.BarSeries,
+                    items = report.Todos.Items.Take(15).ToList()
+                }
+                : null,
+            wallets = includeAll || rawDomain == "wallets"
+                ? new
+                {
+                    report.Wallets.TotalWallets,
+                    report.Wallets.PrimaryCurrency,
+                    report.Wallets.TotalBalancePrimaryCurrency,
+                    report.Wallets.OverBudgetOrNegativeCount,
+                    report.Wallets.TotalIncomeInPeriod,
+                    report.Wallets.TotalExpenseInPeriod,
+                    report.Wallets.CurrencyTotals,
+                    report.Wallets.PieSlices,
+                    report.Wallets.BarSeries,
+                    items = report.Wallets.Items.Take(15).ToList()
+                }
+                : null,
+            transactions = includeAll || rawDomain == "transactions"
+                ? new
+                {
+                    report.Transactions.TotalCount,
+                    report.Transactions.Currency,
+                    report.Transactions.TotalIncome,
+                    report.Transactions.TotalExpense,
+                    report.Transactions.NetChange,
+                    report.Transactions.AverageExpense,
+                    report.Transactions.PieSlices,
+                    report.Transactions.BarSeries,
+                    items = report.Transactions.Items.Take(15).ToList()
+                }
+                : null
         };
     }
 
