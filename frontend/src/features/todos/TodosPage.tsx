@@ -22,9 +22,12 @@ import {
   ErrorBox,
   Loading,
   PageHeader,
+  Pagination,
 } from "../../components/ui";
 import { VoiceEvidenceBanner, focusFirstMissingField } from "../ai-agent/VoiceEvidenceBanner";
 import type { AiDraftHandoffState, VoiceDraftMissingField } from "../ai-agent/types";
+
+const TODOS_PAGE_SIZE = 8;
 
 const localDateKey = (d: Date) =>
   `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -75,7 +78,7 @@ export function TodosPage() {
   const [aiEvidence, setAiEvidence] = useState<AiDraftHandoffState | null>(null);
   const [aiChecked, setAiChecked] = useState(false);
   const [pendingUpdateDraft, setPendingUpdateDraft] = useState<AiDraftHandoffState | null>(null);
-  const [highlightedTodoId, setHighlightedTodoId] = useState<string | null>(null);
+  const [highlightedTodoIds, setHighlightedTodoIds] = useState<string[]>([]);
   const [toggleHint, setToggleHint] = useState<string | null>(null);
 
   const notes = useQuery<Note[]>({
@@ -118,6 +121,7 @@ export function TodosPage() {
   const [sortDirection, setSortDirection] = useState("asc");
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const [listNoteFilter, setListNoteFilter] = useState<string>("");
+  const [todoPage, setTodoPage] = useState<number>(1);
   const [actionError, setActionError] = useState("");
 
   // Edit modal state
@@ -149,7 +153,7 @@ export function TodosPage() {
     if (aiDraft.intent === "open_todo") {
       setCalendarSearch(aiDraft.draft.searchQuery ?? aiDraft.draft.todoTitle ?? "");
       if (aiDraft.draft.todoId) {
-        setHighlightedTodoId(aiDraft.draft.todoId);
+        setHighlightedTodoIds([aiDraft.draft.todoId]);
       }
       navigate(location.pathname + location.search, { replace: true, state: null });
       return;
@@ -314,6 +318,34 @@ export function TodosPage() {
   // Resolve pending update_todo / toggle_todo AI handoff once allTodos loads
   useEffect(() => {
     if (!pendingUpdateDraft || allTodos.isLoading) return;
+    if (pendingUpdateDraft.intent === "toggle_todo") {
+      void allTodos.refetch();
+      void calendar.refetch();
+      const ids =
+        pendingUpdateDraft.draft.todoIds && pendingUpdateDraft.draft.todoIds.length > 0
+          ? pendingUpdateDraft.draft.todoIds
+          : pendingUpdateDraft.draft.todoId
+            ? [pendingUpdateDraft.draft.todoId]
+            : [];
+      setHighlightedTodoIds(ids);
+      const actionLabel =
+        pendingUpdateDraft.draft.todoCompleteAction === false
+          ? "bỏ đánh dấu hoàn thành"
+          : "đánh dấu hoàn thành";
+      setToggleHint(
+        ids.length > 1
+          ? `SH đã ${actionLabel} cho ${ids.length} công việc của bạn.`
+          : `SH đã ${actionLabel} công việc cho bạn.`,
+      );
+      if (ids.length > 0) {
+        window.setTimeout(() => {
+          document.getElementById(`todo-row-${ids[0]}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
+        }, 160);
+      }
+      setPendingUpdateDraft(null);
+      return;
+    }
+
     const list = allTodos.data ?? [];
     const targetId = pendingUpdateDraft.draft.todoId;
     const queryTitle = (pendingUpdateDraft.draft.todoTitle ?? pendingUpdateDraft.draft.searchQuery ?? "").trim().toLowerCase();
@@ -322,32 +354,22 @@ export function TodosPage() {
       (queryTitle ? list.find((t) => t.title.toLowerCase().includes(queryTitle)) : undefined);
 
     if (matched) {
-      if (pendingUpdateDraft.intent === "toggle_todo") {
-        setHighlightedTodoId(matched.id);
-        setToggleHint(
-          `SH đã định vị công việc "${matched.title}". Bạn hãy bấm nút dấu tích bên cạnh công việc để xác nhận thay đổi trạng thái.`,
-        );
-        window.setTimeout(() => {
-          document.getElementById(`todo-row-${matched.id}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
-        }, 150);
-      } else {
-        setEditTodo(matched);
-        setEditForm({
-          title: pendingUpdateDraft.draft.todoTitle?.trim() ? pendingUpdateDraft.draft.todoTitle : matched.title,
-          priority: pendingUpdateDraft.draft.todoPriority
-            ? String(pendingUpdateDraft.draft.todoPriority)
-            : String(matched.priority),
-          dueDate: pendingUpdateDraft.draft.todoDueDate
-            ? toLocalDateTimeInput(pendingUpdateDraft.draft.todoDueDate)
-            : toLocalDateTimeInput(matched.dueDate),
-        });
-        setEditError("");
-        setEditEvidence(pendingUpdateDraft);
-        setEditChecked(false);
-      }
+      setEditTodo(matched);
+      setEditForm({
+        title: pendingUpdateDraft.draft.todoTitle?.trim() ? pendingUpdateDraft.draft.todoTitle : matched.title,
+        priority: pendingUpdateDraft.draft.todoPriority
+          ? String(pendingUpdateDraft.draft.todoPriority)
+          : String(matched.priority),
+        dueDate: pendingUpdateDraft.draft.todoDueDate
+          ? toLocalDateTimeInput(pendingUpdateDraft.draft.todoDueDate)
+          : toLocalDateTimeInput(matched.dueDate),
+      });
+      setEditError("");
+      setEditEvidence(pendingUpdateDraft);
+      setEditChecked(false);
     }
     setPendingUpdateDraft(null);
-  }, [allTodos.data, allTodos.isLoading, pendingUpdateDraft]);
+  }, [allTodos, calendar, pendingUpdateDraft]);
 
   const calendarDays = useMemo(() => {
     const firstDay = monthStart.getDay();
@@ -513,6 +535,30 @@ export function TodosPage() {
     if (!listNoteFilter) return items;
     return items.filter((t) => t.noteId === listNoteFilter);
   }, [allTodos.data, listNoteFilter]);
+
+  useEffect(() => {
+    setTodoPage(1);
+  }, [calendarPriority, calendarSearch, listNoteFilter, sortBy, sortDirection, status]);
+
+  const totalTodoPages = Math.max(1, Math.ceil(displayedTodos.length / TODOS_PAGE_SIZE));
+  const safeTodoPage = Math.min(todoPage, totalTodoPages);
+
+  useEffect(() => {
+    if (highlightedTodoIds.length === 0 || displayedTodos.length === 0) return;
+    const idx = displayedTodos.findIndex((t) => highlightedTodoIds.includes(t.id));
+    if (idx >= 0) {
+      setTodoPage(Math.floor(idx / TODOS_PAGE_SIZE) + 1);
+    }
+  }, [displayedTodos, highlightedTodoIds]);
+
+  const pagedTodos = useMemo(
+    () =>
+      displayedTodos.slice(
+        (safeTodoPage - 1) * TODOS_PAGE_SIZE,
+        safeTodoPage * TODOS_PAGE_SIZE,
+      ),
+    [displayedTodos, safeTodoPage],
+  );
 
   const canEditTodo = (t: Todo) => {
     const n = noteById.get(t.noteId);
@@ -1101,7 +1147,7 @@ export function TodosPage() {
                 className="ai-check-dismiss"
                 onClick={() => {
                   setToggleHint(null);
-                  setHighlightedTodoId(null);
+                  setHighlightedTodoIds([]);
                 }}
                 aria-label="Ẩn gợi ý"
               >
@@ -1122,81 +1168,88 @@ export function TodosPage() {
         ) : allTodos.isError ? (
           <ErrorBox onRetry={() => allTodos.refetch()} />
         ) : displayedTodos.length > 0 ? (
-          <div className="list">
-            {displayedTodos.map((t) => {
-              const editable = canEditTodo(t);
-              const noteLabel = t.noteTitle || noteById.get(t.noteId)?.title || "Ghi chú";
-              return (
-                <div
-                  id={`todo-row-${t.id}`}
-                  className={`list-row ${highlightedTodoId === t.id ? "ai-found-highlight" : ""}`}
-                  key={t.id}
-                >
-                  <button
-                    type="button"
-                    className={`icon-btn ${t.isCompleted ? "badge-accent" : ""}`}
-                    disabled={!editable || toggleMutation.isPending}
-                    onClick={() => toggleMutation.mutate(t)}
-                    title={t.isCompleted ? "Đánh dấu chưa xong" : "Đánh dấu hoàn thành"}
-                    aria-label="Đánh dấu hoàn thành"
-                  >
-                    <Check size={16} />
-                  </button>
+          <>
+            <div className="list">
+              {pagedTodos.map((t) => {
+                const editable = canEditTodo(t);
+                const noteLabel = t.noteTitle || noteById.get(t.noteId)?.title || "Ghi chú";
+                return (
                   <div
-                    className={`grow ${t.isCompleted ? "muted" : ""}`}
-                    style={{ opacity: t.isCompleted ? 0.65 : 1 }}
+                    id={`todo-row-${t.id}`}
+                    className={`list-row ${highlightedTodoIds.includes(t.id) ? "ai-found-highlight" : ""}`}
+                    key={t.id}
                   >
-                    <strong
-                      style={{
-                        display: "block",
-                        textDecoration: t.isCompleted ? "line-through" : "none",
-                      }}
+                    <button
+                      type="button"
+                      className={`icon-btn ${t.isCompleted ? "badge-accent" : ""}`}
+                      disabled={!editable || toggleMutation.isPending}
+                      onClick={() => toggleMutation.mutate(t)}
+                      title={t.isCompleted ? "Đánh dấu chưa xong" : "Đánh dấu hoàn thành"}
+                      aria-label="Đánh dấu hoàn thành"
                     >
-                      {t.title}
-                    </strong>
-                    <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", marginTop: 4 }}>
-                      <Link to={`/notes/${t.noteId}`} className="todo-note-chip">
-                        <FileText size={11} /> {noteLabel}
-                      </Link>
-                      <small className="muted">
-                        {priorityLabel(t.priority)}
-                        {t.dueDate ? ` · Hạn ${formatDateTime(t.dueDate)}` : " · Chưa đặt hạn"}
-                      </small>
+                      <Check size={16} />
+                    </button>
+                    <div
+                      className={`grow ${t.isCompleted ? "muted" : ""}`}
+                      style={{ opacity: t.isCompleted ? 0.65 : 1 }}
+                    >
+                      <strong
+                        style={{
+                          display: "block",
+                          textDecoration: t.isCompleted ? "line-through" : "none",
+                        }}
+                      >
+                        {t.title}
+                      </strong>
+                      <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", marginTop: 4 }}>
+                        <Link to={`/notes/${t.noteId}`} className="todo-note-chip">
+                          <FileText size={11} /> {noteLabel}
+                        </Link>
+                        <small className="muted">
+                          {priorityLabel(t.priority)}
+                          {t.dueDate ? ` · Hạn ${formatDateTime(t.dueDate)}` : " · Chưa đặt hạn"}
+                        </small>
+                      </div>
                     </div>
+                    {t.isOverdue && !t.isCompleted && (
+                      <span className="badge badge-danger">Quá hạn</span>
+                    )}
+                    <span className={`badge ${!t.isCompleted && t.priority >= 3 ? "badge-danger" : ""}`}>
+                      P{t.priority}
+                    </span>
+                    {editable && (
+                      <button
+                        type="button"
+                        className="icon-btn"
+                        onClick={() => openEditDialog(t)}
+                        title="Chỉnh sửa công việc"
+                        aria-label="Chỉnh sửa công việc"
+                      >
+                        <Pencil size={14} />
+                      </button>
+                    )}
+                    {editable && (
+                      <button
+                        type="button"
+                        className="icon-btn"
+                        disabled={deleteMutation.isPending}
+                        onClick={() => handleDeleteTodo(t)}
+                        title="Xóa công việc"
+                        aria-label="Xóa công việc"
+                      >
+                        <Trash2 size={15} />
+                      </button>
+                    )}
                   </div>
-                  {t.isOverdue && !t.isCompleted && (
-                    <span className="badge badge-danger">Quá hạn</span>
-                  )}
-                  <span className={`badge ${!t.isCompleted && t.priority >= 3 ? "badge-danger" : ""}`}>
-                    P{t.priority}
-                  </span>
-                  {editable && (
-                    <button
-                      type="button"
-                      className="icon-btn"
-                      onClick={() => openEditDialog(t)}
-                      title="Chỉnh sửa công việc"
-                      aria-label="Chỉnh sửa công việc"
-                    >
-                      <Pencil size={14} />
-                    </button>
-                  )}
-                  {editable && (
-                    <button
-                      type="button"
-                      className="icon-btn"
-                      disabled={deleteMutation.isPending}
-                      onClick={() => handleDeleteTodo(t)}
-                      title="Xóa công việc"
-                      aria-label="Xóa công việc"
-                    >
-                      <Trash2 size={15} />
-                    </button>
-                  )}
-                </div>
-              );
-            })}
-          </div>
+                );
+              })}
+            </div>
+            <Pagination
+              page={safeTodoPage}
+              totalPages={totalTodoPages}
+              onChange={setTodoPage}
+            />
+          </>
         ) : (
           <Empty title="Chưa có công việc khớp bộ lọc">
             Thêm công việc mới ở khung phía trên hoặc điều chỉnh bộ lọc tìm kiếm.

@@ -646,6 +646,75 @@ public sealed class ShAgentTests
         Assert.Equal("unknown", VoiceDraftFallbackParser.Parse(new VoiceDraftRequest { Transcript = "Hiện tại tôi có các công việc nào" }).Intent);
     }
 
+    [Fact]
+    public async Task ChatAsync_MarkMultipleTodosDoneWithVoiceSttTypos_CompletesAllTodosDirectly()
+    {
+        var noteId = Guid.NewGuid();
+        var t1 = Guid.NewGuid();
+        var t2 = Guid.NewGuid();
+        var t3 = Guid.NewGuid();
+
+        var transcript = "đánh dấu ghi chú mua sữa xong ghi chú mua bột mì xong khi chú mua dầu ăn xong";
+        var parsed = VoiceDraftFallbackParser.Parse(new VoiceDraftRequest
+        {
+            Transcript = transcript,
+            Todos =
+            [
+                new VoiceDraftTodoItem { Id = t1, NoteId = noteId, Title = "Mua sữa" },
+                new VoiceDraftTodoItem { Id = t2, NoteId = noteId, Title = "Mua bột mì" },
+                new VoiceDraftTodoItem { Id = t3, NoteId = noteId, Title = "mua dầu ăn" }
+            ]
+        });
+
+        Assert.Equal("toggle_todo", parsed.Intent);
+        Assert.True(parsed.Draft.TodoCompleteAction);
+        Assert.NotNull(parsed.Draft.TodoTitles);
+        Assert.Equal(3, parsed.Draft.TodoTitles!.Count);
+        Assert.Equal("mua sữa", parsed.Draft.TodoTitles[0]);
+        Assert.Equal("mua bột mì", parsed.Draft.TodoTitles[1]);
+        Assert.Equal("mua dầu ăn", parsed.Draft.TodoTitles[2]);
+        Assert.NotNull(parsed.Draft.TodoIds);
+        Assert.Equal(3, parsed.Draft.TodoIds!.Count);
+
+        var stubData = new StubShAgentDataService
+        {
+            ContextToReturn = new VoiceDraftRequest
+            {
+                Todos =
+                [
+                    new VoiceDraftTodoItem { Id = t1, NoteId = noteId, Title = "Mua sữa" },
+                    new VoiceDraftTodoItem { Id = t2, NoteId = noteId, Title = "Mua bột mì" },
+                    new VoiceDraftTodoItem { Id = t3, NoteId = noteId, Title = "mua dầu ăn" }
+                ]
+            },
+            CompletionHandler = (ids, titles, isComp) =>
+            {
+                Assert.True(isComp);
+                Assert.Equal(3, ids?.Count);
+                return new ShAgentTodoCompletionResult
+                {
+                    IsCompleted = true,
+                    UpdatedTodos =
+                    [
+                        new ShAgentTodoCompletionItem { Id = t1, NoteId = noteId, NoteTitle = "Đi chợ", Title = "Mua sữa", IsCompleted = true },
+                        new ShAgentTodoCompletionItem { Id = t2, NoteId = noteId, NoteTitle = "Đi chợ", Title = "Mua bột mì", IsCompleted = true },
+                        new ShAgentTodoCompletionItem { Id = t3, NoteId = noteId, NoteTitle = "Đi chợ", Title = "mua dầu ăn", IsCompleted = true }
+                    ]
+                };
+            }
+        };
+
+        var service = CreateService(stubData);
+        var response = await service.ChatAsync(Guid.NewGuid(), new ShAgentChatRequest { Message = transcript });
+
+        Assert.Equal(1, stubData.CompletionCalls);
+        Assert.Equal("toggle_todo", response.Action.Intent);
+        Assert.Equal($"/notes/{noteId}", response.Action.NavigatePath);
+        Assert.Contains("Mua sữa", response.Reply);
+        Assert.Contains("Mua bột mì", response.Reply);
+        Assert.Contains("mua dầu ăn", response.Reply);
+    }
+
     private static GeminiShAgentService CreateService(IShAgentDataService dataService)
     {
         var config = new ConfigurationBuilder()
@@ -678,11 +747,13 @@ public sealed class ShAgentTests
     {
         public int SnapshotCalls { get; private set; }
         public int ReadToolCalls { get; private set; }
+        public int CompletionCalls { get; private set; }
         public string? LastToolName { get; private set; }
         public JsonElement? LastToolArgs { get; private set; }
         public VoiceDraftRequest ContextToReturn { get; init; } = new();
         public ShAgentTargetValidationResult ValidationToReturn { get; init; } = new() { IsValid = true };
         public Func<string, JsonElement, object>? ReadToolHandler { get; init; }
+        public Func<IReadOnlyList<Guid>?, IReadOnlyList<string>?, bool, ShAgentTodoCompletionResult>? CompletionHandler { get; init; }
 
         public Task<object> GetPageSnapshotAsync(Guid currentUserId, ShAgentPageContext? pageContext, CancellationToken cancellationToken = default)
         {
@@ -716,6 +787,22 @@ public sealed class ShAgentTests
         public Task<ShAgentTargetValidationResult> ValidateOwnedOrAccessibleTargetAsync(Guid currentUserId, string intent, VoiceDraftPayload draft, ShAgentPageContext? pageContext, CancellationToken cancellationToken = default)
         {
             return Task.FromResult(ValidationToReturn);
+        }
+
+        public Task<ShAgentTodoCompletionResult> SetTodosCompletionAsync(
+            Guid currentUserId,
+            IReadOnlyList<Guid>? todoIds,
+            IReadOnlyList<string>? todoTitles,
+            Guid? noteIdHint,
+            bool isCompleted,
+            ShAgentPageContext? pageContext,
+            CancellationToken cancellationToken = default)
+        {
+            CompletionCalls++;
+            var res = CompletionHandler is not null
+                ? CompletionHandler(todoIds, todoTitles, isCompleted)
+                : new ShAgentTodoCompletionResult { IsCompleted = isCompleted };
+            return Task.FromResult(res);
         }
     }
 }

@@ -1,5 +1,7 @@
 using System.Globalization;
+using System.Text;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
 using SharedNote.Application.DTOs.Ai;
 using SharedNote.Application.DTOs.Reports;
@@ -560,6 +562,156 @@ public sealed class ShAgentDataService : IShAgentDataService
             default:
                 return new ShAgentTargetValidationResult { IsValid = true };
         }
+    }
+
+    public async Task<ShAgentTodoCompletionResult> SetTodosCompletionAsync(
+        Guid currentUserId,
+        IReadOnlyList<Guid>? todoIds,
+        IReadOnlyList<string>? todoTitles,
+        Guid? noteIdHint,
+        bool isCompleted,
+        ShAgentPageContext? pageContext,
+        CancellationToken cancellationToken = default)
+    {
+        var preferredNoteId = noteIdHint
+            ?? (string.Equals(pageContext?.ActiveEntityType, "note", StringComparison.OrdinalIgnoreCase)
+                ? pageContext?.ActiveEntityId
+                : null);
+
+        var accessibleTodos = await _db.Todos
+            .Include(t => t.Note)
+                .ThenInclude(n => n.Shares)
+            .Where(t => t.Note.DeletedAt == null &&
+                        (t.Note.OwnerId == currentUserId || t.Note.Shares.Any(s => s.UserId == currentUserId)))
+            .OrderByDescending(t => t.UpdatedAt)
+            .ToListAsync(cancellationToken);
+
+        var matchedById = new Dictionary<Guid, SharedNote.Domain.Entities.Todo>();
+        var notFound = new List<string>();
+
+        if (todoIds is { Count: > 0 })
+        {
+            foreach (var id in todoIds.Where(x => x != Guid.Empty).Distinct())
+            {
+                var hit = accessibleTodos.FirstOrDefault(t => t.Id == id);
+                if (hit is not null)
+                    matchedById[hit.Id] = hit;
+                else
+                    notFound.Add(id.ToString());
+            }
+        }
+
+        if (todoTitles is { Count: > 0 })
+        {
+            foreach (var rawQuery in todoTitles)
+            {
+                var cleaned = CleanTodoLookupPhrase(rawQuery);
+                if (string.IsNullOrWhiteSpace(cleaned))
+                    continue;
+
+                var normQuery = FoldVietnamese(cleaned);
+                if (string.IsNullOrWhiteSpace(normQuery))
+                    continue;
+
+                var pool = preferredNoteId.HasValue
+                    ? accessibleTodos.OrderByDescending(t => t.NoteId == preferredNoteId.Value).ToList()
+                    : accessibleTodos;
+
+                var exact = pool.FirstOrDefault(t => string.Equals(FoldVietnamese(t.Title), normQuery, StringComparison.Ordinal));
+                var partial = exact ?? pool.FirstOrDefault(t =>
+                {
+                    var normTitle = FoldVietnamese(t.Title);
+                    return normTitle.Contains(normQuery, StringComparison.Ordinal) ||
+                           (normTitle.Length >= 3 && normQuery.Contains(normTitle, StringComparison.Ordinal));
+                });
+
+                if (partial is not null)
+                    matchedById[partial.Id] = partial;
+                else
+                    notFound.Add(cleaned);
+            }
+        }
+
+        var updated = new List<ShAgentTodoCompletionItem>();
+        var skippedReadOnly = new List<string>();
+        var changed = false;
+
+        foreach (var todo in matchedById.Values)
+        {
+            var canEdit = todo.Note.OwnerId == currentUserId ||
+                          todo.Note.Shares.Any(s => s.UserId == currentUserId && s.Permission == NotePermission.Editor);
+
+            if (!canEdit)
+            {
+                skippedReadOnly.Add(todo.Title);
+                continue;
+            }
+
+            if (isCompleted)
+            {
+                if (!todo.IsCompleted)
+                {
+                    todo.Complete();
+                    changed = true;
+                }
+            }
+            else
+            {
+                if (todo.IsCompleted)
+                {
+                    todo.Uncomplete();
+                    changed = true;
+                }
+            }
+
+            updated.Add(new ShAgentTodoCompletionItem
+            {
+                Id = todo.Id,
+                NoteId = todo.NoteId,
+                NoteTitle = string.IsNullOrWhiteSpace(todo.Note.Title) ? "Ghi chú không tiêu đề" : todo.Note.Title,
+                Title = todo.Title,
+                IsCompleted = todo.IsCompleted
+            });
+        }
+
+        if (changed)
+            await _db.SaveChangesAsync(cancellationToken);
+
+        return new ShAgentTodoCompletionResult
+        {
+            IsCompleted = isCompleted,
+            UpdatedTodos = updated,
+            ReadOnlySkippedTitles = skippedReadOnly,
+            NotFoundQueries = notFound
+        };
+    }
+
+    private static string CleanTodoLookupPhrase(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw)) return string.Empty;
+        var s = raw.Trim().Trim(',', '.', ';', ':', '"', '\'');
+        s = Regex.Replace(s, @"^(?:đánh\s*dấu|tích(?:\s*chọn)?|hoàn\s*thành|bỏ\s*(?:đánh\s*dấu|hoàn\s*thành)|làm\s*xong)\s+", string.Empty, RegexOptions.IgnoreCase).Trim();
+        s = Regex.Replace(s, @"^(?:công\s*việc|việc(?:\s*cần\s*làm)?|nhiệm\s*vụ|todo|ghi\s*chú|khi\s*chú|note)\s+", string.Empty, RegexOptions.IgnoreCase).Trim();
+        s = Regex.Replace(s, @"\s+(?:đã\s*)?(?:hoàn\s*thành|xong(?:\s*rồi)?|chưa\s*(?:xong|hoàn\s*thành))$", string.Empty, RegexOptions.IgnoreCase).Trim();
+        return s.Trim(',', '.', ';', ':', '"', '\'').Trim();
+    }
+
+    private static string FoldVietnamese(string? text)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return string.Empty;
+        var normalized = text.Trim().Normalize(NormalizationForm.FormD);
+        var sb = new StringBuilder(normalized.Length);
+        foreach (var ch in normalized)
+        {
+            var cat = CharUnicodeInfo.GetUnicodeCategory(ch);
+            if (cat == UnicodeCategory.NonSpacingMark) continue;
+            sb.Append(ch switch
+            {
+                'đ' or 'Đ' => 'd',
+                _ => char.ToLowerInvariant(ch)
+            });
+        }
+        return Regex.Replace(sb.ToString().Normalize(NormalizationForm.FormC), @"\s+", " ").Trim();
     }
 
     private async Task<object> GetMyProfileAsync(Guid currentUserId, CancellationToken ct)

@@ -31,6 +31,32 @@ public interface IShAgentDataService
         VoiceDraftPayload draft,
         ShAgentPageContext? pageContext,
         CancellationToken cancellationToken = default);
+
+    Task<ShAgentTodoCompletionResult> SetTodosCompletionAsync(
+        Guid currentUserId,
+        IReadOnlyList<Guid>? todoIds,
+        IReadOnlyList<string>? todoTitles,
+        Guid? noteIdHint,
+        bool isCompleted,
+        ShAgentPageContext? pageContext,
+        CancellationToken cancellationToken = default);
+}
+
+public sealed class ShAgentTodoCompletionItem
+{
+    public Guid Id { get; init; }
+    public Guid NoteId { get; init; }
+    public string NoteTitle { get; init; } = string.Empty;
+    public string Title { get; init; } = string.Empty;
+    public bool IsCompleted { get; init; }
+}
+
+public sealed class ShAgentTodoCompletionResult
+{
+    public bool IsCompleted { get; init; }
+    public List<ShAgentTodoCompletionItem> UpdatedTodos { get; init; } = [];
+    public List<string> ReadOnlySkippedTitles { get; init; } = [];
+    public List<string> NotFoundQueries { get; init; } = [];
 }
 
 public sealed class ShAgentTargetValidationResult

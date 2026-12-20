@@ -113,6 +113,8 @@ public sealed class VoiceDraftPayload
     public Guid? CommentId { get; set; }
     public Guid? NotificationId { get; set; }
     public bool? TodoCompleteAction { get; set; }
+    public List<Guid>? TodoIds { get; set; }
+    public List<string>? TodoTitles { get; set; }
 }
 
 public class VoiceDraftTodoDraftItem

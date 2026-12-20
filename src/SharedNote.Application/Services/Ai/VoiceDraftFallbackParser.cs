@@ -106,6 +106,10 @@ public static class VoiceDraftFallbackParser
         @"\b(bỏ\s*ghim|hủy\s*ghim|huỷ\s*ghim|gỡ\s*ghim|unpin|ghim|pin)\s+(?:lại\s+)?(?:(?:cái|một|1)\s+)?(?:ghi\s*chú|note)\b",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
+    private static readonly Regex ToggleTodoLeadRegex = new(
+        @"^(?:bỏ\s*(?:đánh\s*dấu|hoàn\s*thành|tích)|đánh\s*dấu|tích(?:\s*chọn)?|hoàn\s*thành\s+(?:các\s+)?(?:công\s*việc|việc|todo|nhiệm\s*vụ))\b",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
     private static readonly Regex WalletReportRegex = new(
         @"\b(báo\s*cáo\s*(?:tổng\s*quan|thu\s*chi|theo\s*tháng|theo\s*tuần|theo\s*năm|giao\s*dịch|ví|ghi\s*chú|note|công\s*việc|todo)|thống\s*kê\s*(?:tổng\s*quan|thu\s*chi|giao\s*dịch|ví|ghi\s*chú|công\s*việc|todo)|xuất\s*(?:file\s*)?(?:csv|biểu\s*đồ)(?:\s*báo\s*cáo)?)\b|(?:^|[\s,.;:!?])(?:xem|mở|vào|đi\s*tới|chuyển\s*(?:sang|tới|đến)|hiển\s*thị|lọc|tổng\s*hợp|tóm\s*tắt|tạo|lập)\s+(?:(?:phần|mục|trang)\s+)?báo\s*cáo\b",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
@@ -208,6 +212,9 @@ public static class VoiceDraftFallbackParser
                 draft.TargetType = "note";
                 ExtractPinNote(transcript, draft, request, warnings);
                 break;
+            case "toggle_todo":
+                ExtractToggleTodo(transcript, draft, request);
+                break;
             case "view_wallet_report":
                 draft.TargetType = "wallet";
                 ExtractWalletReport(transcript, draft, request, warnings);
@@ -283,6 +290,8 @@ public static class VoiceDraftFallbackParser
             return "restore_note";
 
         var stripped = LeadingPolitePrefixRegex.Replace(transcript.Trim(), string.Empty).Trim();
+        if (!QuestionSentenceRegex.IsMatch(transcript) && ToggleTodoLeadRegex.IsMatch(stripped))
+            return "toggle_todo";
         var isUpdate = UpdateVerbRegex.IsMatch(transcript) ||
                        Regex.IsMatch(
                            transcript,
@@ -1674,6 +1683,90 @@ public static class VoiceDraftFallbackParser
 
         ResolveTargetFromContext("note", draft, request.CurrentPath, request.Notes, warnings, requireManage: false, preferBestMatch: true);
         draft.NavigatePath = draft.TargetId.HasValue ? "/notes" : null;
+    }
+
+    public static void ExtractToggleTodo(
+        string text,
+        VoiceDraftPayload draft,
+        VoiceDraftRequest request)
+    {
+        var isUncomplete = Regex.IsMatch(
+            text,
+            @"\b(bỏ\s*đánh\s*dấu|bỏ\s*hoàn\s*thành|bỏ\s*tích|chưa\s*xong|chưa\s*hoàn\s*thành)\b",
+            RegexOptions.IgnoreCase);
+        draft.TodoCompleteAction ??= !isUncomplete;
+
+        var body = LeadingPolitePrefixRegex.Replace(text.Trim(), string.Empty).Trim();
+        body = Regex.Replace(
+            body,
+            @"^(?:bỏ\s*(?:đánh\s*dấu|hoàn\s*thành|tích)|đánh\s*dấu|tích(?:\s*chọn)?|hoàn\s*thành)(?:\s+(?:là\s+)?(?:đã\s*)?(?:hoàn\s*thành|xong|chưa\s*xong|chưa\s*hoàn\s*thành))?(?:\s+cho)?\s+",
+            string.Empty,
+            RegexOptions.IgnoreCase).Trim();
+
+        // Remove trailing note specifier if user added "trong ghi chú X"
+        var inNoteMatch = Regex.Match(
+            body,
+            @"\s+(?:trong|ở|của)\s+(?:ghi\s*chú|note)\s+(?<note>.+?)(?=\s+(?:là\s+)?(?:đã\s*)?(?:xong|hoàn\s*thành|chưa\s*xong)?$|$)",
+            RegexOptions.IgnoreCase);
+        if (inNoteMatch.Success && string.IsNullOrWhiteSpace(draft.TargetName))
+        {
+            draft.TargetName = CleanPhrase(inNoteMatch.Groups["note"].Value);
+            body = body[..inNoteMatch.Index].Trim();
+        }
+
+        var rawParts = Regex.Split(
+            body,
+            @"\b(?:đã\s*)?(?:xong(?:\s*rồi)?|hoàn\s*thành)\s*(?:[,;]+|\s+(?:và|rồi)\s+|\s+(?=(?:các\s+)?(?:công\s*việc|việc|todo|nhiệm\s*vụ|ghi\s*chú|khi\s*chú|note)\b))|[,;]+|\s+và\s+(?=(?:công\s*việc|việc|todo|ghi\s*chú|khi\s*chú|note|mua|làm|nộp|soạn|đi|gửi|đọc|học)\b)",
+            RegexOptions.IgnoreCase);
+
+        var titles = new List<string>();
+        foreach (var part in rawParts)
+        {
+            var item = part.Trim();
+            if (string.IsNullOrWhiteSpace(item)) continue;
+
+            item = Regex.Replace(
+                item,
+                @"^(?:đánh\s*dấu|tích(?:\s*chọn)?|hoàn\s*thành|bỏ\s*(?:đánh\s*dấu|hoàn\s*thành))?\s*(?:cho\s+)?(?:các\s+)?(?:công\s*việc|việc(?:\s*cần\s*làm)?|nhiệm\s*vụ|todo|ghi\s*chú|khi\s*chú|note)\s*(?:tên(?:\s*là)?|là|:)?\s*",
+                string.Empty,
+                RegexOptions.IgnoreCase).Trim();
+            item = Regex.Replace(
+                item,
+                @"\s+(?:là\s+)?(?:đã\s*)?(?:xong(?:\s*rồi)?|hoàn\s*thành|chưa\s*xong|chưa\s*hoàn\s*thành)$",
+                string.Empty,
+                RegexOptions.IgnoreCase).Trim();
+            item = StripLeadingFieldFiller(CleanPhrase(item));
+
+            if (!string.IsNullOrWhiteSpace(item) && !titles.Contains(item, StringComparer.OrdinalIgnoreCase))
+                titles.Add(item);
+        }
+
+        if (titles.Count > 0)
+        {
+            draft.TodoTitle = titles[0];
+            draft.TodoTitles = titles;
+        }
+
+        if (request.Todos is { Count: > 0 } && titles.Count > 0)
+        {
+            var matchedIds = new List<Guid>();
+            foreach (var t in titles)
+            {
+                var norm = RemoveDiacritics(t);
+                var hit = request.Todos.FirstOrDefault(x => string.Equals(RemoveDiacritics(x.Title), norm, StringComparison.OrdinalIgnoreCase))
+                          ?? request.Todos.FirstOrDefault(x => RemoveDiacritics(x.Title).Contains(norm, StringComparison.OrdinalIgnoreCase));
+                if (hit is not null && !matchedIds.Contains(hit.Id))
+                {
+                    matchedIds.Add(hit.Id);
+                    draft.TargetId ??= hit.NoteId;
+                }
+            }
+            if (matchedIds.Count > 0)
+            {
+                draft.TodoId = matchedIds[0];
+                draft.TodoIds = matchedIds;
+            }
+        }
     }
 
     public static void ExtractWalletReport(

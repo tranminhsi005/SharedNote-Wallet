@@ -11,8 +11,9 @@ import {
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { useLocation, useNavigate } from "react-router-dom";
-import { ArrowUpRight, Database, Mic, Send, Trash2, X } from "lucide-react";
+import { ArrowUpRight, Mic, Send, Trash2, X } from "lucide-react";
 import { api } from "../../lib/apiClient";
 import { extractApiError } from "../../lib/format";
 import type { ApiResponse } from "../../lib/types";
@@ -177,6 +178,7 @@ function buildHandoffFromAction(
 export function ShAgentWidget({ currentUserKey }: Props) {
   const location = useLocation();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
 
   const [open, setOpen] = useState(false);
   const [messages, setMessages] = useState<ShChatMessage[]>(() => loadChatHistory(currentUserKey));
@@ -328,6 +330,15 @@ export function ShAgentWidget({ currentUserKey }: Props) {
 
         setMessages((prev) => [...prev, aiMsg]);
 
+        if (
+          res.action?.intent === "toggle_todo" ||
+          res.toolsUsed?.includes("set_todos_completion")
+        ) {
+          void queryClient.invalidateQueries({ queryKey: ["todos"] });
+          void queryClient.invalidateQueries({ queryKey: ["notes"] });
+          void queryClient.invalidateQueries({ queryKey: ["overview-report"] });
+        }
+
         if (res.action && res.action.type !== "none") {
           executeUiAction(res.action, handoff);
         }
@@ -350,7 +361,7 @@ export function ShAgentWidget({ currentUserKey }: Props) {
         setVoiceOpen(false);
       }
     },
-    [executeUiAction, messages, pageContext, sending],
+    [executeUiAction, messages, pageContext, queryClient, sending],
   );
 
   const handleVoiceComplete = useCallback(
@@ -686,11 +697,13 @@ export function ShAgentWidget({ currentUserKey }: Props) {
                 {m.role === "ai" && m.action && m.action.type !== "none" && isSafeInternalRoute(m.action.navigatePath) && (
                   <div className="sh-action-pill">
                     <span>
-                      {m.action.type === "draft"
-                        ? "Đã điền nháp"
-                        : m.action.type === "highlight"
-                          ? "Đã định vị"
-                          : "Đã điều hướng"}
+                      {m.action.intent === "toggle_todo"
+                        ? "Đã đánh dấu"
+                        : m.action.type === "draft"
+                          ? "Đã điền nháp"
+                          : m.action.type === "highlight"
+                            ? "Đã định vị"
+                            : "Đã điều hướng"}
                       : {m.action.targetLabel || resolvePageContext(m.action.navigatePath).pageTitle}
                     </span>
                     <button
@@ -700,13 +713,6 @@ export function ShAgentWidget({ currentUserKey }: Props) {
                     >
                       Mở lại <ArrowUpRight size={13} />
                     </button>
-                  </div>
-                )}
-
-                {m.role === "ai" && m.toolsUsed && m.toolsUsed.length > 0 && (
-                  <div className="sh-grounded-meta">
-                    <Database size={11} />
-                    <span>Đã kiểm tra dữ liệu DB ({m.toolsUsed.length} truy vấn)</span>
                   </div>
                 )}
               </div>

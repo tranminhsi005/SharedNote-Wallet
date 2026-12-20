@@ -115,6 +115,8 @@ export type VoiceDraftPayload = {
   commentId?: string | null;
   notificationId?: string | null;
   todoCompleteAction?: boolean | null;
+  todoIds?: string[] | null;
+  todoTitles?: string[] | null;
 };
 
 export type VoiceDraftTodoDraftItem = {
