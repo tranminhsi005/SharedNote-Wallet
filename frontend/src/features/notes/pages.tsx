@@ -426,12 +426,12 @@ export function NoteDetailPage() {
       else await api.post(`/notes/${noteId}/todos`, payload);
       setTodoDialog({ open: false });
       setTodoEvidence(null);
-      queryClient.invalidateQueries({ queryKey: ['todos', noteId] });
+      queryClient.invalidateQueries({ queryKey: ['todos'] });
     } catch (err: any) {
       setTodoError(extractApiError(err, 'Không thể lưu công việc.'));
     }
   };
-  const toggleTodo = async (todo: Todo) => { await api.patch(`/todos/${todo.id}/${todo.isCompleted ? 'uncomplete' : 'complete'}`); queryClient.invalidateQueries({ queryKey: ['todos', noteId] }); };
+  const toggleTodo = async (todo: Todo) => { await api.patch(`/todos/${todo.id}/${todo.isCompleted ? 'uncomplete' : 'complete'}`); queryClient.invalidateQueries({ queryKey: ['todos'] }); };
   const saveBulkTodos = async () => {
     const validRows = bulkTodoRows.filter(row => row.title.trim() && row.priority);
     if (!bulkTodoRows.length || validRows.length !== bulkTodoRows.length) {
@@ -448,12 +448,11 @@ export function NoteDetailPage() {
         await api.post(`/notes/${noteId}/todos`, {
           title: row.title.trim(),
           priority: Number(row.priority),
-          dueDate: noteQuery.data?.hasRecurringReminder ? null : (row.dueDate || null),
+          dueDate: noteQuery.data?.hasRecurringReminder ? null : (row.dueDate ? new Date(row.dueDate).toISOString() : null),
           position: basePos + i,
         });
       }
-      queryClient.invalidateQueries({ queryKey: ['todos', noteId] });
-      queryClient.invalidateQueries({ queryKey: ['todos', 'calendar'] });
+      queryClient.invalidateQueries({ queryKey: ['todos'] });
       setBulkTodoOpen(false);
       setBulkTodoRows([]);
       setBulkTodoEvidence(null);
@@ -464,7 +463,7 @@ export function NoteDetailPage() {
       setBulkTodoSaving(false);
     }
   };
-  const deleteTodo = async (todo: Todo) => { if (!window.confirm('Xóa công việc này?')) return; await api.delete(`/todos/${todo.id}`); queryClient.invalidateQueries({ queryKey: ['todos', noteId] }); };
+  const deleteTodo = async (todo: Todo) => { if (!window.confirm('Xóa công việc này?')) return; await api.delete(`/todos/${todo.id}`); queryClient.invalidateQueries({ queryKey: ['todos'] }); };
 
   if (noteQuery.isLoading) return <div className="content"><Loading /></div>;
   if (noteQuery.isError || !noteQuery.data) return <div className="content"><ErrorBox onRetry={() => noteQuery.refetch()} /></div>;

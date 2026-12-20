@@ -1,4 +1,4 @@
-﻿using SharedNote.Application.Authorization;
+using SharedNote.Application.Authorization;
 using SharedNote.Application.Common.Exceptions;
 using SharedNote.Application.DTOs.Todos;
 using SharedNote.Application.Interfaces;
@@ -57,9 +57,7 @@ public sealed class TodoService : ITodoService
             throw new ConflictException("Công việc trong ghi chú định kỳ không được có hạn riêng.");
         }
 
-        var dueDate = request.DueDate.HasValue
-            ? DateTime.SpecifyKind(request.DueDate.Value, DateTimeKind.Utc)
-            : (DateTime?)null;
+        var dueDate = NormalizeToUtc(request.DueDate);
         if (dueDate.HasValue && dueDate.Value <= DateTime.UtcNow)
             throw new ConflictException("Hạn công việc phải nằm trong tương lai.");
         if (dueDate.HasValue && note.ExpiresAt.HasValue && dueDate.Value > note.ExpiresAt.Value)
@@ -177,10 +175,10 @@ public sealed class TodoService : ITodoService
             throw new ConflictException("Công việc trong ghi chú định kỳ không được có hạn riêng.");
         }
 
-        var dueDate = request.DueDate.HasValue
-            ? DateTime.SpecifyKind(request.DueDate.Value, DateTimeKind.Utc)
-            : (DateTime?)null;
-        if (dueDate.HasValue && dueDate.Value <= DateTime.UtcNow)
+        var dueDate = NormalizeToUtc(request.DueDate);
+        var dueDateChanged = dueDate.HasValue &&
+                             (!todo.DueDate.HasValue || Math.Abs((dueDate.Value - todo.DueDate.Value).TotalSeconds) > 1);
+        if (dueDateChanged && dueDate!.Value <= DateTime.UtcNow)
             throw new ConflictException("Hạn công việc phải nằm trong tương lai.");
         if (dueDate.HasValue && todo.Note?.ExpiresAt.HasValue == true && dueDate.Value > todo.Note.ExpiresAt.Value)
             throw new ConflictException("Hạn công việc không được vượt quá hạn ghi chú.");
@@ -318,12 +316,12 @@ public sealed class TodoService : ITodoService
             return null;
         }
 
-        if (value.Value.Kind == DateTimeKind.Utc)
+        return value.Value.Kind switch
         {
-            return value.Value;
-        }
-
-        return value.Value.ToUniversalTime();
+            DateTimeKind.Utc => value.Value,
+            DateTimeKind.Local => value.Value.ToUniversalTime(),
+            _ => DateTime.SpecifyKind(value.Value, DateTimeKind.Utc)
+        };
     }
 
     private static TodoResponse MapToResponse(

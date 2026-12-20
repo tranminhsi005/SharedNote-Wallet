@@ -127,6 +127,7 @@ public sealed class NoteService : INoteService
                     IsPinned = item.Note.IsPinned,
                     ExpiresAt = item.ExpiresAt,
                     IsExpired = item.IsExpired,
+                    HasRecurringReminder = item.Note.HasRecurringReminder,
                     Permission = item.Permission,
                     IsOwner = item.Permission is null,
                     CanEdit = item.Permission is null || item.Permission == NotePermission.Editor,

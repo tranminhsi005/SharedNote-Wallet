@@ -1,4 +1,4 @@
-﻿using SharedNote.Domain.Enums;
+using SharedNote.Domain.Enums;
 
 namespace SharedNote.Application.DTOs.Notes;
 
@@ -31,6 +31,8 @@ public sealed class NoteListItemResponse
     public DateTime? ExpiresAt { get; init; }
 
     public bool IsExpired { get; init; }
+
+    public bool HasRecurringReminder { get; init; }
 
     public DateTime? NextTodoDueDate { get; init; }
 }
