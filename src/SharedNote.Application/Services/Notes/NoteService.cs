@@ -1,7 +1,7 @@
-using Microsoft.EntityFrameworkCore;
 using SharedNote.Application.Authorization;
 using SharedNote.Application.Common;
 using SharedNote.Application.Common.Exceptions;
+using SharedNote.Application.Common.Helpers;
 using SharedNote.Application.DTOs.Notes;
 using SharedNote.Application.Interfaces;
 using SharedNote.Application.Interfaces.Repositories;
@@ -40,20 +40,20 @@ public sealed class NoteService : INoteService
         CreateNoteRequest request,
         CancellationToken cancellationToken = default)
     {
-        var userId = GetCurrentUserId();
+        var userId = _currentUserService.GetRequiredUserId();
 
         var title = request.Title.Trim();
 
         var content = request.Content.Trim();
 
-        var color = NormalizeNullable(
+        var color = InputNormalizer.NormalizeNullable(
             request.Color);
 
-        var expiresAt = NormalizeUtc(request.ExpiresAt);
+        var expiresAt = InputNormalizer.NormalizeToUtc(request.ExpiresAt);
         if (expiresAt.HasValue && expiresAt.Value <= DateTime.UtcNow)
             throw new ConflictException("Thời hạn ghi chú phải nằm trong tương lai.");
 
-        var recurrenceAt = NormalizeUtc(request.RecurrenceAt);
+        var recurrenceAt = InputNormalizer.NormalizeToUtc(request.RecurrenceAt);
 
         var note = new Note(
             userId,
@@ -80,8 +80,7 @@ public sealed class NoteService : INoteService
     NoteQuery query,
     CancellationToken cancellationToken = default)
     {
-        var userId =
-            GetCurrentUserId();
+        var userId = _currentUserService.GetRequiredUserId();
 
         var page =
             query.Page < 1
@@ -111,32 +110,25 @@ public sealed class NoteService : INoteService
 
         var result = await _noteRepository.SearchAsync(filter, cancellationToken);
 
-        var items =
-    new List<NoteListItemResponse>();
-
-        foreach (var item in result.Items)
+        var items = result.Items.Select(item => new NoteListItemResponse
         {
-            items.Add(
-                new NoteListItemResponse
-                {
-                    Id = item.Note.Id,
-                    OwnerId = item.Note.OwnerId,
-                    Title = item.Note.Title,
-                    Content = item.Note.Content,
-                    Color = item.Note.Color,
-                    IsPinned = item.Note.IsPinned,
-                    ExpiresAt = item.ExpiresAt,
-                    IsExpired = item.IsExpired,
-                    HasRecurringReminder = item.Note.HasRecurringReminder,
-                    Permission = item.Permission,
-                    IsOwner = item.Permission is null,
-                    CanEdit = item.Permission is null || item.Permission == NotePermission.Editor,
-                    CanManage = item.Permission is null,
-                    CreatedAt = item.Note.CreatedAt,
-                    UpdatedAt = item.Note.UpdatedAt
-                    ,NextTodoDueDate = item.NextTodoDueDate
-                });
-        }
+            Id = item.Note.Id,
+            OwnerId = item.Note.OwnerId,
+            Title = item.Note.Title,
+            Content = item.Note.Content,
+            Color = item.Note.Color,
+            IsPinned = item.Note.IsPinned,
+            ExpiresAt = item.ExpiresAt,
+            IsExpired = item.IsExpired,
+            HasRecurringReminder = item.Note.HasRecurringReminder,
+            Permission = item.Permission,
+            IsOwner = item.Permission is null,
+            CanEdit = item.Permission is null || item.Permission == NotePermission.Editor,
+            CanManage = item.Permission is null,
+            CreatedAt = item.Note.CreatedAt,
+            UpdatedAt = item.Note.UpdatedAt,
+            NextTodoDueDate = item.NextTodoDueDate
+        }).ToList();
 
         var totalPages = (int)Math.Ceiling((double)result.TotalItems / pageSize);
 
@@ -195,16 +187,16 @@ public sealed class NoteService : INoteService
                 "Note was not found.");
         }
 
-        var expiresAt = NormalizeUtc(request.ExpiresAt);
+        var expiresAt = InputNormalizer.NormalizeToUtc(request.ExpiresAt);
         if (expiresAt.HasValue && expiresAt.Value <= DateTime.UtcNow)
             throw new ConflictException("Thời hạn ghi chú phải nằm trong tương lai.");
 
-        var recurrenceAt = NormalizeUtc(request.RecurrenceAt);
+        var recurrenceAt = InputNormalizer.NormalizeToUtc(request.RecurrenceAt);
 
         note.Update(
             request.Title.Trim(),
             request.Content.Trim(),
-            NormalizeNullable(request.Color),
+            InputNormalizer.NormalizeNullable(request.Color),
             expiresAt,
             request.HasRecurringReminder,
             request.RecurrenceUnit,
@@ -245,80 +237,12 @@ public sealed class NoteService : INoteService
 
     public async Task HideSharedAsync(Guid noteId, CancellationToken cancellationToken = default)
     {
-        var userId = GetCurrentUserId();
+        var userId = _currentUserService.GetRequiredUserId();
         var share = await _noteShareRepository.GetAsync(noteId, userId, cancellationToken);
         if (share is null)
             throw new NotFoundException("Ghi chú chia sẻ không tồn tại trong danh sách của bạn.");
         _noteShareRepository.Remove(share);
         await _unitOfWork.SaveChangesAsync(cancellationToken);
-    }
-
-    private Guid GetCurrentUserId()
-    {
-        if (!_currentUserService.IsAuthenticated)
-        {
-            throw new UnauthorizedException(
-                "Authentication is required.");
-        }
-
-        var userId = _currentUserService.UserId;
-
-        if (!userId.HasValue)
-        {
-            throw new UnauthorizedException(
-                "Authentication is invalid.");
-        }
-
-        return userId.Value;
-    }
-
-    private static IQueryable<Note> ApplySorting(
-    IQueryable<Note> notes,
-    string sortBy,
-    string sortDirection)
-    {
-        var descending =
-            sortDirection.Trim().ToLowerInvariant() == "desc";
-
-        return sortBy.Trim().ToLowerInvariant() switch
-        {
-            "createdat" =>
-                descending
-                    ? notes.OrderByDescending(x => x.CreatedAt)
-                    : notes.OrderBy(x => x.CreatedAt),
-
-            "title" =>
-                descending
-                    ? notes.OrderByDescending(x => x.Title)
-                    : notes.OrderBy(x => x.Title),
-
-            "updatedat" =>
-                descending
-                    ? notes.OrderByDescending(x => x.UpdatedAt)
-                    : notes.OrderBy(x => x.UpdatedAt),
-
-            _ =>
-                notes.OrderByDescending(
-                    x => x.UpdatedAt)
-        };
-    }
-
-    private static string? NormalizeNullable(
-        string? value)
-    {
-        return string.IsNullOrWhiteSpace(value)
-            ? null
-            : value.Trim();
-    }
-
-    private static DateTime? NormalizeUtc(DateTime? value)
-    {
-        if (!value.HasValue)
-            return null;
-
-        return value.Value.Kind == DateTimeKind.Local
-            ? value.Value.ToUniversalTime()
-            : DateTime.SpecifyKind(value.Value, DateTimeKind.Utc);
     }
 
     private static NoteResponse MapToResponse(
@@ -363,7 +287,7 @@ public sealed class NoteService : INoteService
     Guid noteId,
     CancellationToken cancellationToken)
     {
-        var userId = GetCurrentUserId();
+        var userId = _currentUserService.GetRequiredUserId();
 
         var note =
             await _noteRepository.GetByIdAsync(
@@ -407,36 +331,25 @@ public sealed class NoteService : INoteService
     public async Task<List<TrashNoteResponse>> GetTrashAsync(
     CancellationToken cancellationToken = default)
     {
-        var userId = GetCurrentUserId();
+        var userId = _currentUserService.GetRequiredUserId();
 
         var notes =
             await _noteRepository.GetTrashAsync(
                 userId,
                 cancellationToken);
 
-        var result =
-            new List<TrashNoteResponse>();
-
-        foreach (var note in notes)
-        {
-            if (!note.DeletedAt.HasValue)
+        return notes
+            .Where(note => note.DeletedAt.HasValue)
+            .Select(note => new TrashNoteResponse
             {
-                continue;
-            }
-
-            result.Add(
-                new TrashNoteResponse
-                {
-                    Id = note.Id,
-                    Title = note.Title,
-                    Color = note.Color,
-                    CreatedAt = note.CreatedAt,
-                    UpdatedAt = note.UpdatedAt,
-                    DeletedAt = note.DeletedAt.Value
-                });
-        }
-
-        return result;
+                Id = note.Id,
+                Title = note.Title,
+                Color = note.Color,
+                CreatedAt = note.CreatedAt,
+                UpdatedAt = note.UpdatedAt,
+                DeletedAt = note.DeletedAt!.Value
+            })
+            .ToList();
     }
     public async Task RestoreAsync(
     Guid noteId,
@@ -487,12 +400,6 @@ public sealed class NoteService : INoteService
                 noteId,
                 cancellationToken);
 
-        if (note.DeletedAt.HasValue)
-        {
-            throw new ConflictException(
-                "Deleted note cannot be unpinned.");
-        }
-
         note.Unpin();
 
         await _unitOfWork.SaveChangesAsync(
@@ -506,12 +413,6 @@ public sealed class NoteService : INoteService
             await GetAccessibleNoteAsync(
                 noteId,
                 cancellationToken);
-
-        if (note.DeletedAt.HasValue)
-        {
-            throw new ConflictException(
-                "Deleted note cannot be pinned.");
-        }
 
         note.Pin();
 

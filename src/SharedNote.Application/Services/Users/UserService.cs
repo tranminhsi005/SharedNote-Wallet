@@ -1,4 +1,5 @@
-﻿using SharedNote.Application.Common.Exceptions;
+using SharedNote.Application.Common.Exceptions;
+using SharedNote.Application.Common.Helpers;
 using SharedNote.Application.DTOs.Users;
 using SharedNote.Application.Interfaces;
 using SharedNote.Application.Interfaces.Auth;
@@ -42,10 +43,10 @@ public sealed class UserService : IUserService
             cancellationToken);
 
         user.UpdateProfile(
-            NormalizeNullable(request.FullName),
-            NormalizeNullable(request.AvatarUrl),
+            InputNormalizer.NormalizeNullable(request.FullName),
+            InputNormalizer.NormalizeNullable(request.AvatarUrl),
             request.DateOfBirth,
-            NormalizeNullable(request.Address));
+            InputNormalizer.NormalizeNullable(request.Address));
 
         await _unitOfWork.SaveChangesAsync(
             cancellationToken);
@@ -82,23 +83,11 @@ public sealed class UserService : IUserService
         GetCurrentUserAsync(
             CancellationToken cancellationToken)
     {
-        if (!_currentUserService.IsAuthenticated)
-        {
-            throw new UnauthorizedException(
-                "Authentication is required.");
-        }
-
-        var userId = _currentUserService.UserId;
-
-        if (!userId.HasValue)
-        {
-            throw new UnauthorizedException(
-                "Authentication is invalid.");
-        }
+        var userId = _currentUserService.GetRequiredUserId();
 
         var user =
             await _userRepository.GetByIdAsync(
-                userId.Value,
+                userId,
                 cancellationToken);
 
         if (user is null)
@@ -160,16 +149,5 @@ public sealed class UserService : IUserService
         return age < 0
             ? null
             : age;
-    }
-
-    private static string? NormalizeNullable(
-        string? value)
-    {
-        if (string.IsNullOrWhiteSpace(value))
-        {
-            return null;
-        }
-
-        return value.Trim();
     }
 }

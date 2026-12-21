@@ -1,4 +1,5 @@
-﻿using SharedNote.Application.Common.Exceptions;
+using SharedNote.Application.Common.Exceptions;
+using SharedNote.Application.Common.Helpers;
 using SharedNote.Application.Interfaces;
 using SharedNote.Application.Interfaces.Repositories;
 using SharedNote.Domain.Enums;
@@ -26,7 +27,7 @@ public sealed class WalletAccessService
         Guid walletId,
         CancellationToken cancellationToken = default)
     {
-        var userId = GetCurrentUserId();
+        var userId = _currentUserService.GetRequiredUserId();
 
         var wallet =
             await _walletRepository.GetByIdAsync(
@@ -101,25 +102,5 @@ public sealed class WalletAccessService
             throw new ForbiddenException(
                 "You do not have permission to manage this wallet.");
         }
-    }
-
-    private Guid GetCurrentUserId()
-    {
-        if (!_currentUserService.IsAuthenticated)
-        {
-            throw new UnauthorizedException(
-                "Authentication is required.");
-        }
-
-        var userId =
-            _currentUserService.UserId;
-
-        if (!userId.HasValue)
-        {
-            throw new UnauthorizedException(
-                "Authentication is invalid.");
-        }
-
-        return userId.Value;
     }
 }

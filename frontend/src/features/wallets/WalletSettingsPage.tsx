@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { api } from "../../lib/apiClient";
 import type { AuditLog, Transfer, Wallet, WalletMember } from "../../lib/types";
-import { date, extractApiError, money } from "../../lib/format";
+import { date, extractApiError, money, unwrapList } from "../../lib/format";
 import {
   AssetIcon,
   Button,
@@ -17,32 +17,31 @@ import {
 import { VoiceEvidenceBanner, focusFirstMissingField } from "../ai-agent/VoiceEvidenceBanner";
 import type { AiDraftHandoffState, VoiceDraftMissingField } from "../ai-agent/types";
 
-const unwrap = (response: any) =>
-  Array.isArray(response.data)
-    ? response.data
-    : (response.data?.data ?? response.data?.items ?? []);
-const roleName = (role: number) =>
-  role === 1 ? "Owner" : role === 2 ? "Editor" : "Viewer";
-const actionName = (action: string) =>
-  ({
-    CREATE_WALLET: "Tạo ví",
-    UPDATE_WALLET: "Cập nhật ví",
-    DELETE_WALLET: "Xóa ví",
-    ADD_MEMBER: "Thêm thành viên",
-    REMOVE_MEMBER: "Xóa thành viên",
-    CHANGE_MEMBER_ROLE: "Đổi quyền thành viên",
-    CREATE_TRANSACTION: "Tạo giao dịch",
-    UPDATE_TRANSACTION: "Cập nhật giao dịch",
-    DELETE_TRANSACTION: "Xóa giao dịch",
-    CREATE_TRANSFER: "Chuyển tiền",
-  })[action] || action;
-const entityName = (entity: string) =>
-  ({
-    Wallet: "Ví",
-    WalletMember: "Thành viên",
-    WalletTransaction: "Giao dịch",
-    WalletTransfer: "Chuyển tiền",
-  })[entity] || entity;
+const ROLE_LABELS: Record<number, string> = { 1: "Owner", 2: "Editor", 3: "Viewer" };
+
+const ACTION_LABELS: Record<string, string> = {
+  CREATE_WALLET: "Tạo ví",
+  UPDATE_WALLET: "Cập nhật ví",
+  DELETE_WALLET: "Xóa ví",
+  ADD_MEMBER: "Thêm thành viên",
+  REMOVE_MEMBER: "Xóa thành viên",
+  CHANGE_MEMBER_ROLE: "Đổi quyền thành viên",
+  CREATE_TRANSACTION: "Tạo giao dịch",
+  UPDATE_TRANSACTION: "Cập nhật giao dịch",
+  DELETE_TRANSACTION: "Xóa giao dịch",
+  CREATE_TRANSFER: "Chuyển tiền",
+};
+
+const ENTITY_LABELS: Record<string, string> = {
+  Wallet: "Ví",
+  WalletMember: "Thành viên",
+  WalletTransaction: "Giao dịch",
+  WalletTransfer: "Chuyển tiền",
+};
+
+const roleName = (role: number) => ROLE_LABELS[role] || "Viewer";
+const actionName = (action: string) => ACTION_LABELS[action] || action;
+const entityName = (entity: string) => ENTITY_LABELS[entity] || entity;
 
 export function WalletSettingsPage() {
   const { walletId } = useParams();
@@ -102,22 +101,23 @@ export function WalletSettingsPage() {
   });
   const members = useQuery({
     queryKey: ["members", walletId],
-    queryFn: async () => unwrap(await api.get(`/wallets/${walletId}/members`)),
+    queryFn: async () => unwrapList<WalletMember>((await api.get(`/wallets/${walletId}/members`)).data),
     enabled: tab === "members",
   });
   const transfers = useQuery({
     queryKey: ["transfers", walletId],
-    queryFn: async () =>
-      unwrap(await api.get(`/wallets/${walletId}/transfers`)),
+    queryFn: async () => unwrapList<Transfer>((await api.get(`/wallets/${walletId}/transfers`)).data),
     enabled: tab === "transfers",
   });
   const audit = useQuery({
     queryKey: ["audit", walletId],
     queryFn: async () =>
-      unwrap(
-        await api.get(`/wallets/${walletId}/audit-logs`, {
-          params: { page: 1, pageSize: 100 },
-        }),
+      unwrapList<AuditLog>(
+        (
+          await api.get(`/wallets/${walletId}/audit-logs`, {
+            params: { page: 1, pageSize: 100 },
+          })
+        ).data,
       ),
     enabled: tab === "audit",
   });

@@ -175,6 +175,106 @@ function buildHandoffFromAction(
   };
 }
 
+function resolveMascotMood(
+  listening: boolean,
+  busy: boolean,
+  lastAiMsg?: ShChatMessage,
+): DinoMood {
+  if (listening) return "listen";
+  if (busy) return "think";
+  if (lastAiMsg?.refused) return "refuse";
+  if (lastAiMsg?.action && lastAiMsg.action.type !== "none") return "happy";
+  return "idle";
+}
+
+function computePanelStyle(
+  viewport: { width: number; height: number },
+  clampedPos: LauncherPos,
+  launcherSize: number,
+): CSSProperties {
+  if (viewport.width <= 640) return {};
+
+  const panelWidth = Math.min(440, Math.max(300, viewport.width - DRAG_MARGIN * 2));
+  const panelHeight = Math.min(640, Math.max(400, viewport.height - 110));
+  const panelLeft = Math.max(
+    DRAG_MARGIN,
+    Math.min(viewport.width - panelWidth - DRAG_MARGIN, clampedPos.x + launcherSize - panelWidth),
+  );
+  const openBelow =
+    clampedPos.y < panelHeight + 24 && viewport.height - clampedPos.y - launcherSize > 260;
+
+  return {
+    left: panelLeft,
+    width: panelWidth,
+    height: panelHeight,
+    ...(openBelow
+      ? { top: clampedPos.y + launcherSize + 12, bottom: "auto" }
+      : { bottom: viewport.height - clampedPos.y + 12, top: "auto" }),
+  };
+}
+
+function getActionBadgePrefix(action: ShAgentUiAction): string {
+  if (action.intent === "toggle_todo") return "Đã đánh dấu";
+  if (action.type === "draft") return "Đã điền nháp";
+  if (action.type === "highlight") return "Đã định vị";
+  return "Đã điều hướng";
+}
+
+function ShChatMessageItem({
+  message,
+  sending,
+  onSelectChoice,
+  onExecuteAction,
+}: {
+  message: ShChatMessage;
+  sending: boolean;
+  onSelectChoice: (replyText: string) => void;
+  onExecuteAction: (action: ShAgentUiAction, handoff: AiDraftHandoffState | null) => void;
+}) {
+  return (
+    <div
+      className={`sh-m ${message.role === "user" ? "sh-me" : "sh-ai"} ${message.refused ? "is-refused" : ""}`}
+    >
+      <FormattedMessageBody text={message.text} />
+
+      {message.role === "ai" && message.choices && message.choices.length > 0 && (
+        <div className="sh-choice-list" role="group" aria-label="Chọn đối tượng">
+          {message.choices.map((choice) => (
+            <button
+              key={choice.id}
+              type="button"
+              className="sh-choice-btn"
+              disabled={sending}
+              onClick={() => onSelectChoice(choice.replyText)}
+            >
+              {choice.label}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {message.role === "ai" &&
+        message.action &&
+        message.action.type !== "none" &&
+        isSafeInternalRoute(message.action.navigatePath) && (
+          <div className="sh-action-pill">
+            <span>
+              {getActionBadgePrefix(message.action)}:{" "}
+              {message.action.targetLabel || resolvePageContext(message.action.navigatePath).pageTitle}
+            </span>
+            <button
+              type="button"
+              className="sh-action-btn"
+              onClick={() => onExecuteAction(message.action!, message.handoff ?? null)}
+            >
+              Mở lại <ArrowUpRight size={13} />
+            </button>
+          </div>
+        )}
+    </div>
+  );
+}
+
 export function ShAgentWidget({ currentUserKey }: Props) {
   const location = useLocation();
   const navigate = useNavigate();
@@ -401,6 +501,14 @@ export function ShAgentWidget({ currentUserKey }: Props) {
     }
   }, [liveSpokenText, voiceOpen]);
 
+  const startListeningSession = () => {
+    submitPendingVoiceRef.current = false;
+    voice.reset();
+    setVoicePhase("listen");
+    setVoiceStatusText("Đang nghe…");
+    voice.start();
+  };
+
   const openVoiceOverlay = () => {
     if (sending) return;
     setOpen(true);
@@ -414,9 +522,7 @@ export function ShAgentWidget({ currentUserKey }: Props) {
       return;
     }
 
-    setVoicePhase("listen");
-    setVoiceStatusText("Đang nghe…");
-    voice.start();
+    startListeningSession();
   };
 
   const closeVoiceOverlay = () => {
@@ -441,11 +547,7 @@ export function ShAgentWidget({ currentUserKey }: Props) {
       return;
     }
 
-    submitPendingVoiceRef.current = false;
-    voice.reset();
-    setVoicePhase("listen");
-    setVoiceStatusText("Đang nghe…");
-    voice.start();
+    startListeningSession();
   };
 
   const handleAnalyzeVoice = () => {
@@ -564,15 +666,7 @@ export function ShAgentWidget({ currentUserKey }: Props) {
   };
 
   const lastAiMsg = [...messages].reverse().find((m) => m.role === "ai");
-  const mascotMood: DinoMood = voice.listening
-    ? "listen"
-    : sending || voicePhase === "think"
-      ? "think"
-      : lastAiMsg?.refused
-        ? "refuse"
-        : lastAiMsg?.action && lastAiMsg.action.type !== "none"
-          ? "happy"
-          : "idle";
+  const mascotMood = resolveMascotMood(voice.listening, sending || voicePhase === "think", lastAiMsg);
 
   const orbState: LiquidOrbState = voice.listening
     ? "listen"
@@ -580,25 +674,7 @@ export function ShAgentWidget({ currentUserKey }: Props) {
       ? "think"
       : "idle";
 
-  const panelWidth = Math.min(440, Math.max(300, viewport.width - DRAG_MARGIN * 2));
-  const panelHeight = Math.min(640, Math.max(400, viewport.height - 110));
-  const panelLeft = Math.max(
-    DRAG_MARGIN,
-    Math.min(viewport.width - panelWidth - DRAG_MARGIN, clampedPos.x + launcherSize - panelWidth),
-  );
-  const openBelow = clampedPos.y < panelHeight + 24 && viewport.height - clampedPos.y - launcherSize > 260;
-
-  const panelStyle: CSSProperties =
-    viewport.width <= 640
-      ? {}
-      : {
-          left: panelLeft,
-          width: panelWidth,
-          height: panelHeight,
-          ...(openBelow
-            ? { top: clampedPos.y + launcherSize + 12, bottom: "auto" }
-            : { bottom: viewport.height - clampedPos.y + 12, top: "auto" }),
-        };
+  const panelStyle = computePanelStyle(viewport, clampedPos, launcherSize);
 
   return (
     <>
@@ -672,50 +748,13 @@ export function ShAgentWidget({ currentUserKey }: Props) {
 
           <div id="sh-log" ref={logRef} className="sh-log" aria-live="polite">
             {messages.map((m) => (
-              <div
+              <ShChatMessageItem
                 key={m.id}
-                className={`sh-m ${m.role === "user" ? "sh-me" : "sh-ai"} ${m.refused ? "is-refused" : ""}`}
-              >
-                <FormattedMessageBody text={m.text} />
-
-                {m.role === "ai" && m.choices && m.choices.length > 0 && (
-                  <div className="sh-choice-list" role="group" aria-label="Chọn đối tượng">
-                    {m.choices.map((choice) => (
-                      <button
-                        key={choice.id}
-                        type="button"
-                        className="sh-choice-btn"
-                        disabled={sending}
-                        onClick={() => void sendToSh(choice.replyText, "text")}
-                      >
-                        {choice.label}
-                      </button>
-                    ))}
-                  </div>
-                )}
-
-                {m.role === "ai" && m.action && m.action.type !== "none" && isSafeInternalRoute(m.action.navigatePath) && (
-                  <div className="sh-action-pill">
-                    <span>
-                      {m.action.intent === "toggle_todo"
-                        ? "Đã đánh dấu"
-                        : m.action.type === "draft"
-                          ? "Đã điền nháp"
-                          : m.action.type === "highlight"
-                            ? "Đã định vị"
-                            : "Đã điều hướng"}
-                      : {m.action.targetLabel || resolvePageContext(m.action.navigatePath).pageTitle}
-                    </span>
-                    <button
-                      type="button"
-                      className="sh-action-btn"
-                      onClick={() => executeUiAction(m.action!, m.handoff ?? null)}
-                    >
-                      Mở lại <ArrowUpRight size={13} />
-                    </button>
-                  </div>
-                )}
-              </div>
+                message={m}
+                sending={sending}
+                onSelectChoice={(replyText) => void sendToSh(replyText, "text")}
+                onExecuteAction={executeUiAction}
+              />
             ))}
 
             {sending && (

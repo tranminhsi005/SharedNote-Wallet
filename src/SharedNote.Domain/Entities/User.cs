@@ -1,4 +1,3 @@
-﻿using System.Xml.Linq;
 namespace SharedNote.Domain.Entities;
 
 public class User
@@ -25,19 +24,19 @@ public class User
 
     public bool IsActive { get; private set; }
 
-    public ICollection<RefreshToken> RefreshTokens { get; private set; }
+    public ICollection<RefreshToken> RefreshTokens { get; private set; } = new List<RefreshToken>();
 
-    public ICollection<Note> Notes { get; private set; }
+    public ICollection<Note> Notes { get; private set; } = new List<Note>();
 
-    public ICollection<NoteShare> NoteShares { get; private set; }
+    public ICollection<NoteShare> NoteShares { get; private set; } = new List<NoteShare>();
 
-    public ICollection<Comment> Comments { get; private set; }
+    public ICollection<Comment> Comments { get; private set; } = new List<Comment>();
 
-    public ICollection<Notification> Notifications { get; private set; }
+    public ICollection<Notification> Notifications { get; private set; } = new List<Notification>();
 
-    public ICollection<AuditLog> AuditLogs { get; private set; }
+    public ICollection<AuditLog> AuditLogs { get; private set; } = new List<AuditLog>();
 
-    public ICollection<NoteVersion> NoteVersions { get; private set; }
+    public ICollection<NoteVersion> NoteVersions { get; private set; } = new List<NoteVersion>();
 
     public ICollection<Wallet> Wallets { get; private set; } = new List<Wallet>();
 
@@ -47,13 +46,6 @@ public class User
 
     private User()
     {
-        RefreshTokens = new List<RefreshToken>();
-        Notes = new List<Note>();
-        NoteShares = new List<NoteShare>();
-        Comments = new List<Comment>();
-        Notifications = new List<Notification>();
-        AuditLogs = new List<AuditLog>();
-        NoteVersions = new List<NoteVersion>();
     }
 
     public User(
@@ -71,14 +63,6 @@ public class User
         UpdatedAt = DateTime.UtcNow;
 
         IsActive = true;
-
-        RefreshTokens = new List<RefreshToken>();
-        Notes = new List<Note>();
-        NoteShares = new List<NoteShare>();
-        Comments = new List<Comment>();
-        Notifications = new List<Notification>();
-        AuditLogs = new List<AuditLog>();
-        NoteVersions = new List<NoteVersion>();
     }
 
     public void UpdateProfile(

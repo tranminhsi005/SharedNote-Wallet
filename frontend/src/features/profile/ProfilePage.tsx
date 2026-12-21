@@ -44,13 +44,15 @@ export function ProfilePage() {
     navigate(location.pathname + location.search, { replace: true, state: null });
   }, [location.pathname, location.search, location.state, navigate]);
 
+  const normalizeDob = (value?: string | null) => (value ? value.slice(0, 10) : "");
+
   useEffect(() => {
     if (!q.data || lastSyncedUserRef.current === q.data) return;
     lastSyncedUserRef.current = q.data;
     setForm({
       fullName: q.data.fullName || "",
       address: q.data.address || "",
-      dateOfBirth: q.data.dateOfBirth ? q.data.dateOfBirth.slice(0, 10) : "",
+      dateOfBirth: normalizeDob(q.data.dateOfBirth),
       avatarUrl: q.data.avatarUrl || "",
     });
   }, [q.data]);
@@ -59,12 +61,11 @@ export function ProfilePage() {
     if (!q.data || !pendingDraft || pendingDraft.intent !== "update_profile") return;
     setForm((prev) => {
       const hasSyncedUser = lastSyncedUserRef.current === q.data;
+      const baseDob = normalizeDob(q.data.dateOfBirth);
       const base = {
         fullName: hasSyncedUser ? (prev.fullName || q.data.fullName || "") : (q.data.fullName || ""),
         address: hasSyncedUser ? (prev.address || q.data.address || "") : (q.data.address || ""),
-        dateOfBirth: hasSyncedUser
-          ? (prev.dateOfBirth || (q.data.dateOfBirth ? q.data.dateOfBirth.slice(0, 10) : ""))
-          : (q.data.dateOfBirth ? q.data.dateOfBirth.slice(0, 10) : ""),
+        dateOfBirth: hasSyncedUser ? (prev.dateOfBirth || baseDob) : baseDob,
         avatarUrl: hasSyncedUser ? (prev.avatarUrl || q.data.avatarUrl || "") : (q.data.avatarUrl || ""),
       };
       return {
@@ -76,7 +77,7 @@ export function ProfilePage() {
           ? pendingDraft.draft.profileAddress
           : base.address,
         dateOfBirth: pendingDraft.draft.profileDateOfBirth?.trim()
-          ? pendingDraft.draft.profileDateOfBirth.slice(0, 10)
+          ? normalizeDob(pendingDraft.draft.profileDateOfBirth)
           : base.dateOfBirth,
       };
     });
@@ -87,9 +88,7 @@ export function ProfilePage() {
 
   const initialFullName = q.data?.fullName || "";
   const initialAddress = q.data?.address || "";
-  const initialDob = q.data?.dateOfBirth
-    ? q.data.dateOfBirth.slice(0, 10)
-    : "";
+  const initialDob = normalizeDob(q.data?.dateOfBirth);
   const initialAvatar = q.data?.avatarUrl || "";
 
   const isDirty =
@@ -127,6 +126,17 @@ export function ProfilePage() {
         <ErrorBox onRetry={() => q.refetch()} />
       </div>
     );
+
+  const liveMissing: VoiceDraftMissingField[] = [];
+  if (!form.fullName.trim()) {
+    liveMissing.push({ field: "profileFullName", label: "Họ và tên", required: false, suggestion: "Nhập họ và tên hiển thị" });
+  }
+  if (!form.address.trim()) {
+    liveMissing.push({ field: "profileAddress", label: "Địa chỉ", required: false, suggestion: "Nhập địa chỉ nếu muốn cập nhật" });
+  }
+  if (!form.dateOfBirth.trim()) {
+    liveMissing.push({ field: "profileDateOfBirth", label: "Ngày sinh", required: false, suggestion: "Chọn ngày sinh nếu muốn cập nhật" });
+  }
 
   const displayFullName = form.fullName || q.data.fullName || q.data.username;
 
@@ -167,17 +177,7 @@ export function ProfilePage() {
         >
           <VoiceEvidenceBanner
             handoff={aiEvidence}
-            liveMissing={[
-              ...(!form.fullName.trim()
-                ? [{ field: "profileFullName", label: "Họ và tên", required: false, suggestion: "Nhập họ và tên hiển thị" }]
-                : []),
-              ...(!form.address.trim()
-                ? [{ field: "profileAddress", label: "Địa chỉ", required: false, suggestion: "Nhập địa chỉ nếu muốn cập nhật" }]
-                : []),
-              ...(!form.dateOfBirth.trim()
-                ? [{ field: "profileDateOfBirth", label: "Ngày sinh", required: false, suggestion: "Chọn ngày sinh nếu muốn cập nhật" }]
-                : []),
-            ] as VoiceDraftMissingField[]}
+            liveMissing={liveMissing}
             checked={aiChecked}
             onCheckMissing={() => {
               setAiChecked(true);

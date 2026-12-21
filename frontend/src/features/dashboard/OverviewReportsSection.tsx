@@ -13,7 +13,7 @@ import {
   Wallet as WalletIcon,
 } from "lucide-react";
 import { api } from "../../lib/apiClient";
-import { date, money } from "../../lib/format";
+import { date, money, priorityLabel } from "../../lib/format";
 import type { ApiResponse, Wallet } from "../../lib/types";
 import { Button, Card, Empty, ErrorBox, Loading, Select, SlidingNumber } from "../../components/ui";
 import { ReportBarChart, ReportDonutChart, TONE_COLOR, type BarSeriesDef } from "./ReportCharts";
@@ -99,8 +99,196 @@ const PERIOD_OPTIONS: Array<{ id: ReportPeriod; label: string }> = [
   { id: "custom", label: "Tùy chọn" },
 ];
 
-const priorityLabel = (p: number) =>
-  p === 4 ? "Khẩn cấp" : p === 3 ? "Cao" : p === 2 ? "Trung bình" : "Thấp";
+function buildReportExportSpec(
+  report: OverviewReportResponse,
+  domain: ReportDomain,
+  period: ReportPeriod,
+  range: { from: string; to: string; label: string },
+  selectedWalletName: string,
+): ReportExportSpec {
+  const periodLabel = PERIOD_OPTIONS.find((p) => p.id === period)?.label ?? "Theo tháng";
+  const fileTag = `${domain}-${range.from}-den-${range.to}`;
+
+  if (domain === "transactions") {
+    const s = report.transactions;
+    const cur = s.currency || "VND";
+    const fmt = (v: number) => money(v, cur);
+    const series: BarSeriesDef[] = [
+      { key: "primary", label: "Thu nhập", color: TONE_COLOR.accent },
+      { key: "secondary", label: "Chi phí", color: TONE_COLOR.danger },
+    ];
+    return {
+      fileBaseName: `bao-cao-${fileTag}`,
+      title: "Báo cáo Giao dịch",
+      periodLabel,
+      rangeLabel: range.label,
+      walletLabel: selectedWalletName,
+      kpis: [
+        { label: "Tổng thu", value: `+${fmt(s.totalIncome)}`, tone: "accent" },
+        { label: "Tổng chi", value: `-${fmt(s.totalExpense)}`, tone: "danger" },
+        {
+          label: "Chênh lệch ròng",
+          value: `${s.netChange >= 0 ? "+" : "-"}${fmt(Math.abs(s.netChange))}`,
+          tone: s.netChange >= 0 ? "accent" : "danger",
+        },
+        { label: "Số giao dịch", value: String(s.totalCount), tone: "default" },
+      ],
+      barTitle: "Biểu đồ cột Thu / Chi theo kỳ",
+      buckets: s.barSeries,
+      series,
+      pieTitle: "Tỷ trọng Thu nhập & Chi phí",
+      slices: s.pieSlices,
+      centerLabel: "Tổng giao dịch",
+      centerValue: String(s.totalCount),
+      formatValue: fmt,
+      detailHeaders: ["Ngày giao dịch", "Ví", "Loại", "Số tiền", "Tiền tệ", "Mô tả"],
+      detailRows: s.items.map((tx) => [
+        new Date(tx.transactionDate).toLocaleString("vi-VN"),
+        tx.walletName,
+        tx.type === 1 ? "Thu nhập" : "Chi phí",
+        tx.type === 1 ? tx.amount : -tx.amount,
+        tx.currency,
+        tx.description,
+      ]),
+    };
+  }
+
+  if (domain === "wallets") {
+    const s = report.wallets;
+    const cur = s.primaryCurrency || "VND";
+    const fmt = (v: number) => money(v, cur);
+    const series: BarSeriesDef[] = [
+      { key: "primary", label: "Số dư hiện tại", color: TONE_COLOR.white },
+      { key: "tertiary", label: "Thu trong kỳ", color: TONE_COLOR.accent },
+      { key: "secondary", label: "Chi trong kỳ", color: TONE_COLOR.danger },
+    ];
+    return {
+      fileBaseName: `bao-cao-${fileTag}`,
+      title: "Báo cáo Ví & Ngân sách",
+      periodLabel,
+      rangeLabel: range.label,
+      walletLabel: selectedWalletName,
+      kpis: [
+        { label: "Tổng số ví", value: String(s.totalWallets), tone: "default" },
+        {
+          label: `Tổng số dư (${cur})`,
+          value: fmt(s.totalBalancePrimaryCurrency),
+          tone: s.totalBalancePrimaryCurrency < 0 ? "danger" : "accent",
+        },
+        { label: "Tổng chi kỳ này", value: `-${fmt(s.totalExpenseInPeriod)}`, tone: "danger" },
+        {
+          label: "Ví âm / Vượt ngân sách",
+          value: String(s.overBudgetOrNegativeCount),
+          tone: s.overBudgetOrNegativeCount > 0 ? "danger" : "default",
+        },
+      ],
+      barTitle: "Biểu đồ cột Số dư & Thu/Chi theo ví",
+      buckets: s.barSeries,
+      series,
+      pieTitle: "Phân bổ số dư các ví",
+      slices: s.pieSlices,
+      centerLabel: `Tổng (${cur})`,
+      centerValue: fmt(s.totalBalancePrimaryCurrency),
+      formatValue: fmt,
+      detailHeaders: [
+        "Tên ví",
+        "Loại ví",
+        "Tiền tệ",
+        "Số dư hiện tại",
+        "Thu trong kỳ",
+        "Chi trong kỳ",
+        "Ngân sách tháng",
+        "Số giao dịch",
+        "Cảnh báo",
+      ],
+      detailRows: s.items.map((w) => [
+        w.name,
+        w.type,
+        w.currency,
+        w.currentBalance,
+        w.incomeInPeriod,
+        w.expenseInPeriod,
+        w.monthlyBudget ?? "",
+        w.transactionCount,
+        w.isNegative ? "Số dư âm" : w.isOverBudget ? "Vượt ngân sách" : "Bình thường",
+      ]),
+    };
+  }
+
+  if (domain === "todos") {
+    const s = report.todos;
+    const fmt = (v: number) => `${v} việc`;
+    const series: BarSeriesDef[] = [
+      { key: "primary", label: "Hoàn thành", color: TONE_COLOR.accent },
+      { key: "secondary", label: "Đang làm", color: TONE_COLOR.white },
+      { key: "tertiary", label: "Quá hạn", color: TONE_COLOR.danger },
+    ];
+    return {
+      fileBaseName: `bao-cao-${fileTag}`,
+      title: "Báo cáo Công việc (Todo)",
+      periodLabel,
+      rangeLabel: range.label,
+      kpis: [
+        { label: "Tổng công việc", value: String(s.totalInPeriod), tone: "default" },
+        { label: "Đã hoàn thành", value: `${s.completedCount} (${s.completionRate}%)`, tone: "accent" },
+        { label: "Quá hạn", value: String(s.overdueCount), tone: s.overdueCount > 0 ? "danger" : "default" },
+        { label: "Mức khẩn cấp", value: String(s.urgentCount), tone: s.urgentCount > 0 ? "danger" : "default" },
+      ],
+      barTitle: "Biểu đồ cột Tiến độ công việc",
+      buckets: s.barSeries,
+      series,
+      pieTitle: "Tỷ lệ trạng thái công việc",
+      slices: s.pieSlices,
+      centerLabel: "Hoàn thành",
+      centerValue: `${s.completionRate}%`,
+      formatValue: fmt,
+      detailHeaders: ["Công việc", "Ghi chú", "Ưu tiên", "Trạng thái", "Hạn hoàn thành"],
+      detailRows: s.items.map((t) => [
+        t.title,
+        t.noteTitle,
+        priorityLabel(t.priority),
+        t.isCompleted ? "Hoàn thành" : t.isOverdue ? "Quá hạn" : "Đang làm",
+        t.dueDate ? new Date(t.dueDate).toLocaleString("vi-VN") : "Không đặt hạn",
+      ]),
+    };
+  }
+
+  const s = report.notes;
+  const fmt = (v: number) => `${v} ghi chú`;
+  const series: BarSeriesDef[] = [
+    { key: "primary", label: "Hoạt động", color: TONE_COLOR.accent },
+    { key: "secondary", label: "Hết hạn", color: TONE_COLOR.danger },
+  ];
+  return {
+    fileBaseName: `bao-cao-${fileTag}`,
+    title: "Báo cáo Ghi chú",
+    periodLabel,
+    rangeLabel: range.label,
+    kpis: [
+      { label: "Ghi chú trong kỳ", value: String(s.totalInPeriod), tone: "default" },
+      { label: "Đang hoạt động", value: String(s.activeCount), tone: "accent" },
+      { label: "Đã ghim", value: String(s.pinnedCount), tone: "default" },
+      { label: "Đã hết hạn", value: String(s.expiredCount), tone: s.expiredCount > 0 ? "danger" : "default" },
+    ],
+    barTitle: "Biểu đồ cột Ghi chú theo kỳ",
+    buckets: s.barSeries,
+    series,
+    pieTitle: "Cơ cấu trạng thái ghi chú",
+    slices: s.pieSlices,
+    centerLabel: "Tổng ghi chú",
+    centerValue: String(s.totalInPeriod),
+    formatValue: fmt,
+    detailHeaders: ["Tiêu đề", "Ghim", "Chia sẻ", "Trạng thái", "Số việc", "Cập nhật gần nhất"],
+    detailRows: s.items.map((n) => [
+      n.title,
+      n.isPinned ? "Có" : "Không",
+      n.isShared ? "Được chia sẻ" : "Chính chủ",
+      n.isExpired ? "Đã hết hạn" : "Hoạt động",
+      n.todoCount,
+      new Date(n.updatedAt).toLocaleString("vi-VN"),
+    ]),
+  };
+}
 
 export function OverviewReportsSection({
   wallets,
@@ -167,191 +355,10 @@ export function OverviewReportsSection({
 
   const report = reportQuery.data;
 
-  const exportSpec = useMemo<ReportExportSpec | null>(() => {
-    if (!report) return null;
-    const periodLabel = PERIOD_OPTIONS.find((p) => p.id === period)?.label ?? "Theo tháng";
-    const fileTag = `${domain}-${range.from}-den-${range.to}`;
-
-    if (domain === "transactions") {
-      const s = report.transactions;
-      const cur = s.currency || "VND";
-      const fmt = (v: number) => money(v, cur);
-      const series: BarSeriesDef[] = [
-        { key: "primary", label: "Thu nhập", color: TONE_COLOR.accent },
-        { key: "secondary", label: "Chi phí", color: TONE_COLOR.danger },
-      ];
-      return {
-        fileBaseName: `bao-cao-${fileTag}`,
-        title: "Báo cáo Giao dịch",
-        periodLabel,
-        rangeLabel: range.label,
-        walletLabel: selectedWalletName,
-        kpis: [
-          { label: "Tổng thu", value: `+${fmt(s.totalIncome)}`, tone: "accent" },
-          { label: "Tổng chi", value: `-${fmt(s.totalExpense)}`, tone: "danger" },
-          {
-            label: "Chênh lệch ròng",
-            value: `${s.netChange >= 0 ? "+" : "-"}${fmt(Math.abs(s.netChange))}`,
-            tone: s.netChange >= 0 ? "accent" : "danger",
-          },
-          { label: "Số giao dịch", value: String(s.totalCount), tone: "default" },
-        ],
-        barTitle: "Biểu đồ cột Thu / Chi theo kỳ",
-        buckets: s.barSeries,
-        series,
-        pieTitle: "Tỷ trọng Thu nhập & Chi phí",
-        slices: s.pieSlices,
-        centerLabel: "Tổng giao dịch",
-        centerValue: String(s.totalCount),
-        formatValue: fmt,
-        detailHeaders: ["Ngày giao dịch", "Ví", "Loại", "Số tiền", "Tiền tệ", "Mô tả"],
-        detailRows: s.items.map((tx) => [
-          new Date(tx.transactionDate).toLocaleString("vi-VN"),
-          tx.walletName,
-          tx.type === 1 ? "Thu nhập" : "Chi phí",
-          tx.type === 1 ? tx.amount : -tx.amount,
-          tx.currency,
-          tx.description,
-        ]),
-      };
-    }
-
-    if (domain === "wallets") {
-      const s = report.wallets;
-      const cur = s.primaryCurrency || "VND";
-      const fmt = (v: number) => money(v, cur);
-      const series: BarSeriesDef[] = [
-        { key: "primary", label: "Số dư hiện tại", color: TONE_COLOR.white },
-        { key: "tertiary", label: "Thu trong kỳ", color: TONE_COLOR.accent },
-        { key: "secondary", label: "Chi trong kỳ", color: TONE_COLOR.danger },
-      ];
-      return {
-        fileBaseName: `bao-cao-${fileTag}`,
-        title: "Báo cáo Ví & Ngân sách",
-        periodLabel,
-        rangeLabel: range.label,
-        walletLabel: selectedWalletName,
-        kpis: [
-          { label: "Tổng số ví", value: String(s.totalWallets), tone: "default" },
-          {
-            label: `Tổng số dư (${cur})`,
-            value: fmt(s.totalBalancePrimaryCurrency),
-            tone: s.totalBalancePrimaryCurrency < 0 ? "danger" : "accent",
-          },
-          { label: "Tổng chi kỳ này", value: `-${fmt(s.totalExpenseInPeriod)}`, tone: "danger" },
-          {
-            label: "Ví âm / Vượt ngân sách",
-            value: String(s.overBudgetOrNegativeCount),
-            tone: s.overBudgetOrNegativeCount > 0 ? "danger" : "default",
-          },
-        ],
-        barTitle: "Biểu đồ cột Số dư & Thu/Chi theo ví",
-        buckets: s.barSeries,
-        series,
-        pieTitle: "Phân bổ số dư các ví",
-        slices: s.pieSlices,
-        centerLabel: `Tổng (${cur})`,
-        centerValue: fmt(s.totalBalancePrimaryCurrency),
-        formatValue: fmt,
-        detailHeaders: [
-          "Tên ví",
-          "Loại ví",
-          "Tiền tệ",
-          "Số dư hiện tại",
-          "Thu trong kỳ",
-          "Chi trong kỳ",
-          "Ngân sách tháng",
-          "Số giao dịch",
-          "Cảnh báo",
-        ],
-        detailRows: s.items.map((w) => [
-          w.name,
-          w.type,
-          w.currency,
-          w.currentBalance,
-          w.incomeInPeriod,
-          w.expenseInPeriod,
-          w.monthlyBudget ?? "",
-          w.transactionCount,
-          w.isNegative ? "Số dư âm" : w.isOverBudget ? "Vượt ngân sách" : "Bình thường",
-        ]),
-      };
-    }
-
-    if (domain === "todos") {
-      const s = report.todos;
-      const fmt = (v: number) => `${v} việc`;
-      const series: BarSeriesDef[] = [
-        { key: "primary", label: "Hoàn thành", color: TONE_COLOR.accent },
-        { key: "secondary", label: "Đang làm", color: TONE_COLOR.white },
-        { key: "tertiary", label: "Quá hạn", color: TONE_COLOR.danger },
-      ];
-      return {
-        fileBaseName: `bao-cao-${fileTag}`,
-        title: "Báo cáo Công việc (Todo)",
-        periodLabel,
-        rangeLabel: range.label,
-        kpis: [
-          { label: "Tổng công việc", value: String(s.totalInPeriod), tone: "default" },
-          { label: "Đã hoàn thành", value: `${s.completedCount} (${s.completionRate}%)`, tone: "accent" },
-          { label: "Quá hạn", value: String(s.overdueCount), tone: s.overdueCount > 0 ? "danger" : "default" },
-          { label: "Mức khẩn cấp", value: String(s.urgentCount), tone: s.urgentCount > 0 ? "danger" : "default" },
-        ],
-        barTitle: "Biểu đồ cột Tiến độ công việc",
-        buckets: s.barSeries,
-        series,
-        pieTitle: "Tỷ lệ trạng thái công việc",
-        slices: s.pieSlices,
-        centerLabel: "Hoàn thành",
-        centerValue: `${s.completionRate}%`,
-        formatValue: fmt,
-        detailHeaders: ["Công việc", "Ghi chú", "Ưu tiên", "Trạng thái", "Hạn hoàn thành"],
-        detailRows: s.items.map((t) => [
-          t.title,
-          t.noteTitle,
-          priorityLabel(t.priority),
-          t.isCompleted ? "Hoàn thành" : t.isOverdue ? "Quá hạn" : "Đang làm",
-          t.dueDate ? new Date(t.dueDate).toLocaleString("vi-VN") : "Không đặt hạn",
-        ]),
-      };
-    }
-
-    const s = report.notes;
-    const fmt = (v: number) => `${v} ghi chú`;
-    const series: BarSeriesDef[] = [
-      { key: "primary", label: "Hoạt động", color: TONE_COLOR.accent },
-      { key: "secondary", label: "Hết hạn", color: TONE_COLOR.danger },
-    ];
-    return {
-      fileBaseName: `bao-cao-${fileTag}`,
-      title: "Báo cáo Ghi chú",
-      periodLabel,
-      rangeLabel: range.label,
-      kpis: [
-        { label: "Ghi chú trong kỳ", value: String(s.totalInPeriod), tone: "default" },
-        { label: "Đang hoạt động", value: String(s.activeCount), tone: "accent" },
-        { label: "Đã ghim", value: String(s.pinnedCount), tone: "default" },
-        { label: "Đã hết hạn", value: String(s.expiredCount), tone: s.expiredCount > 0 ? "danger" : "default" },
-      ],
-      barTitle: "Biểu đồ cột Ghi chú theo kỳ",
-      buckets: s.barSeries,
-      series,
-      pieTitle: "Cơ cấu trạng thái ghi chú",
-      slices: s.pieSlices,
-      centerLabel: "Tổng ghi chú",
-      centerValue: String(s.totalInPeriod),
-      formatValue: fmt,
-      detailHeaders: ["Tiêu đề", "Ghim", "Chia sẻ", "Trạng thái", "Số việc", "Cập nhật gần nhất"],
-      detailRows: s.items.map((n) => [
-        n.title,
-        n.isPinned ? "Có" : "Không",
-        n.isShared ? "Được chia sẻ" : "Chính chủ",
-        n.isExpired ? "Đã hết hạn" : "Hoạt động",
-        n.todoCount,
-        new Date(n.updatedAt).toLocaleString("vi-VN"),
-      ]),
-    };
-  }, [domain, period, range.from, range.label, range.to, report, selectedWalletName]);
+  const exportSpec = useMemo<ReportExportSpec | null>(
+    () => (report ? buildReportExportSpec(report, domain, period, range, selectedWalletName) : null),
+    [domain, period, range, report, selectedWalletName],
+  );
 
   return (
     <div className="report-section">

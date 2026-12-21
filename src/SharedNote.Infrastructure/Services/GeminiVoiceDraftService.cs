@@ -132,16 +132,7 @@ public sealed class GeminiVoiceDraftService : IVoiceDraftService
         if (!VoiceDraftFallbackParser.IsPinNoteRequest(transcript) &&
             VoiceDraftFallbackParser.IsDeleteRequest(transcript))
         {
-            return new VoiceDraftResponse
-            {
-                Intent = "unsupported",
-                Transcript = transcript,
-                Source = "fallback",
-                Summary = VoiceDraftFallbackParser.UnsupportedActionMessage,
-                Draft = new VoiceDraftPayload(),
-                MissingFields = [],
-                Warnings = []
-            };
+            return CreateUnsupportedResponse(transcript, "fallback");
         }
 
         var apiKey = _configuration["AI:ApiKey"];
@@ -157,40 +148,7 @@ public sealed class GeminiVoiceDraftService : IVoiceDraftService
 
         try
         {
-            var contextPayload = JsonSerializer.Serialize(new
-            {
-                transcript,
-                clientNowIso = string.IsNullOrWhiteSpace(request.ClientNowIso)
-                    ? DateTime.UtcNow.ToString("O")
-                    : request.ClientNowIso,
-                currentPath = request.CurrentPath,
-                notes = request.Notes?.Select(x => new { x.Id, x.Name, x.CanManage }),
-                trashNotes = request.TrashNotes?.Select(x => new { x.Id, x.Name }),
-                wallets = request.Wallets?.Select(x => new { x.Id, x.Name, x.CanManage }),
-                todos = request.Todos?.Select(x => new { x.Id, x.NoteId, x.Title }),
-                transactions = request.Transactions?.Select(x => new { x.Id, x.WalletId, x.Description, x.Amount, x.Type, x.TransactionDate })
-            });
-
-            var body = new
-            {
-                system_instruction = new
-                {
-                    parts = new[] { new { text = SystemPrompt } }
-                },
-                contents = new[]
-                {
-                    new
-                    {
-                        role = "user",
-                        parts = new[] { new { text = contextPayload } }
-                    }
-                },
-                generationConfig = new
-                {
-                    temperature = 0.1,
-                    responseMimeType = "application/json"
-                }
-            };
+            var body = BuildRequestBody(request, transcript);
 
             var endpoint = $"v1beta/models/{Uri.EscapeDataString(model)}:generateContent?key={Uri.EscapeDataString(apiKey)}";
             using var response = await _httpClient.PostAsJsonAsync(endpoint, body, cancellationToken);
@@ -210,18 +168,7 @@ public sealed class GeminiVoiceDraftService : IVoiceDraftService
                 return WithFallbackNotice(VoiceDraftFallbackParser.Parse(request));
 
             if (string.Equals(parsed.Intent, "unsupported", StringComparison.OrdinalIgnoreCase))
-            {
-                return new VoiceDraftResponse
-                {
-                    Intent = "unsupported",
-                    Transcript = transcript,
-                    Source = "gemini",
-                    Summary = VoiceDraftFallbackParser.UnsupportedActionMessage,
-                    Draft = new VoiceDraftPayload(),
-                    MissingFields = [],
-                    Warnings = []
-                };
-            }
+                return CreateUnsupportedResponse(transcript, "gemini");
 
             var intent = parsed.Intent;
             var draft = parsed.Draft ?? new VoiceDraftPayload();
@@ -248,39 +195,7 @@ public sealed class GeminiVoiceDraftService : IVoiceDraftService
                 }
             }
 
-            if (string.Equals(intent, "update_profile", StringComparison.OrdinalIgnoreCase))
-            {
-                VoiceDraftFallbackParser.ExtractUpdateProfile(transcript, draft);
-            }
-            else if (string.Equals(intent, "update_note", StringComparison.OrdinalIgnoreCase))
-            {
-                VoiceDraftFallbackParser.ExtractUpdateNote(transcript, draft, request, warnings);
-            }
-            else if (string.Equals(intent, "update_wallet", StringComparison.OrdinalIgnoreCase))
-            {
-                VoiceDraftFallbackParser.ExtractUpdateWallet(transcript, draft, request, warnings);
-            }
-            else if (string.Equals(intent, "create_todo", StringComparison.OrdinalIgnoreCase))
-            {
-                VoiceDraftFallbackParser.ExtractCreateTodo(transcript, draft, request, warnings);
-            }
-            else if (string.Equals(intent, "create_transaction", StringComparison.OrdinalIgnoreCase))
-            {
-                VoiceDraftFallbackParser.ExtractCreateTransaction(transcript, draft, request, warnings);
-            }
-            else if (string.Equals(intent, "pin_note", StringComparison.OrdinalIgnoreCase))
-            {
-                VoiceDraftFallbackParser.ExtractPinNote(transcript, draft, request, warnings);
-            }
-            else if (string.Equals(intent, "view_wallet_report", StringComparison.OrdinalIgnoreCase))
-            {
-                VoiceDraftFallbackParser.ExtractWalletReport(transcript, draft, request, warnings);
-            }
-            else if (string.Equals(intent, "navigate", StringComparison.OrdinalIgnoreCase) &&
-                     string.IsNullOrWhiteSpace(draft.NavigatePath))
-            {
-                VoiceDraftFallbackParser.ExtractNavigate(transcript, draft, request, warnings);
-            }
+            EnrichDraftFromTranscript(intent, transcript, draft, request, warnings);
 
             ResolveContextForIntent(intent, draft, request, warnings);
 
@@ -305,6 +220,91 @@ public sealed class GeminiVoiceDraftService : IVoiceDraftService
         {
             _logger.LogWarning(ex, "Gemini voice-draft parsing failed; using deterministic fallback.");
             return WithFallbackNotice(VoiceDraftFallbackParser.Parse(request));
+        }
+    }
+
+    private static VoiceDraftResponse CreateUnsupportedResponse(string transcript, string source) => new()
+    {
+        Intent = "unsupported",
+        Transcript = transcript,
+        Source = source,
+        Summary = VoiceDraftFallbackParser.UnsupportedActionMessage,
+        Draft = new VoiceDraftPayload(),
+        MissingFields = [],
+        Warnings = []
+    };
+
+    private static object BuildRequestBody(VoiceDraftRequest request, string transcript)
+    {
+        var contextPayload = JsonSerializer.Serialize(new
+        {
+            transcript,
+            clientNowIso = string.IsNullOrWhiteSpace(request.ClientNowIso)
+                ? DateTime.UtcNow.ToString("O")
+                : request.ClientNowIso,
+            currentPath = request.CurrentPath,
+            notes = request.Notes?.Select(x => new { x.Id, x.Name, x.CanManage }),
+            trashNotes = request.TrashNotes?.Select(x => new { x.Id, x.Name }),
+            wallets = request.Wallets?.Select(x => new { x.Id, x.Name, x.CanManage }),
+            todos = request.Todos?.Select(x => new { x.Id, x.NoteId, x.Title }),
+            transactions = request.Transactions?.Select(x => new { x.Id, x.WalletId, x.Description, x.Amount, x.Type, x.TransactionDate })
+        });
+
+        return new
+        {
+            system_instruction = new
+            {
+                parts = new[] { new { text = SystemPrompt } }
+            },
+            contents = new[]
+            {
+                new
+                {
+                    role = "user",
+                    parts = new[] { new { text = contextPayload } }
+                }
+            },
+            generationConfig = new
+            {
+                temperature = 0.1,
+                responseMimeType = "application/json"
+            }
+        };
+    }
+
+    private static void EnrichDraftFromTranscript(
+        string intent,
+        string transcript,
+        VoiceDraftPayload draft,
+        VoiceDraftRequest request,
+        List<string> warnings)
+    {
+        switch (intent.ToLowerInvariant())
+        {
+            case "update_profile":
+                VoiceDraftFallbackParser.ExtractUpdateProfile(transcript, draft);
+                break;
+            case "update_note":
+                VoiceDraftFallbackParser.ExtractUpdateNote(transcript, draft, request, warnings);
+                break;
+            case "update_wallet":
+                VoiceDraftFallbackParser.ExtractUpdateWallet(transcript, draft, request, warnings);
+                break;
+            case "create_todo":
+                VoiceDraftFallbackParser.ExtractCreateTodo(transcript, draft, request, warnings);
+                break;
+            case "create_transaction":
+                VoiceDraftFallbackParser.ExtractCreateTransaction(transcript, draft, request, warnings);
+                break;
+            case "pin_note":
+                VoiceDraftFallbackParser.ExtractPinNote(transcript, draft, request, warnings);
+                break;
+            case "view_wallet_report":
+                VoiceDraftFallbackParser.ExtractWalletReport(transcript, draft, request, warnings);
+                break;
+            case "navigate" when string.IsNullOrWhiteSpace(draft.NavigatePath):
+                VoiceDraftFallbackParser.ExtractNavigate(transcript, draft, request, warnings);
+                break;
         }
     }
 

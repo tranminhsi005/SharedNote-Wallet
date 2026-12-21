@@ -61,6 +61,21 @@ const SQUASH: Keyframe[] = [
   { transform: "scale(1, 1)" },
 ];
 
+const MOOD_REACTIONS: Partial<Record<DinoMood, { reaction: Reaction; durationMs: number }>> = {
+  happy: { reaction: "delighted", durationMs: 900 },
+  listen: { reaction: "surprised", durationMs: 500 },
+  think: { reaction: "sparkle", durationMs: 650 },
+  refuse: { reaction: "bashful", durationMs: 900 },
+};
+
+const LAYER_BASE_STYLE: CSSProperties = {
+  position: "absolute",
+  inset: 0,
+  backgroundSize: "300% 300%",
+  backgroundRepeat: "no-repeat",
+  pointerEvents: "none",
+};
+
 function cellStyle(index: number): CSSProperties {
   const safe = index < 0 ? 4 : index;
   return {
@@ -206,23 +221,12 @@ export function ShDinoMascot({
     if (prevMoodRef.current === mood) return;
     prevMoodRef.current = mood;
 
-    if (mood === "happy") {
-      setReaction("delighted");
-      const t = window.setTimeout(() => setReaction(null), 900);
-      timersRef.current.push(t);
-    } else if (mood === "listen") {
-      setReaction("surprised");
-      const t = window.setTimeout(() => setReaction(null), 500);
-      timersRef.current.push(t);
-    } else if (mood === "think") {
-      setReaction("sparkle");
-      const t = window.setTimeout(() => setReaction(null), 650);
-      timersRef.current.push(t);
-    } else if (mood === "refuse") {
-      setReaction("bashful");
-      const t = window.setTimeout(() => setReaction(null), 900);
-      timersRef.current.push(t);
-    }
+    const spec = MOOD_REACTIONS[mood];
+    if (!spec) return;
+
+    setReaction(spec.reaction);
+    const t = window.setTimeout(() => setReaction(null), spec.durationMs);
+    timersRef.current.push(t);
   }, [mood]);
 
   useEffect(() => {
@@ -260,14 +264,6 @@ export function ShDinoMascot({
     }
   };
 
-  const layerBase: CSSProperties = {
-    position: "absolute",
-    inset: 0,
-    backgroundSize: "300% 300%",
-    backgroundRepeat: "no-repeat",
-    pointerEvents: "none",
-  };
-
   return (
     <div
       ref={rootRef}
@@ -281,7 +277,7 @@ export function ShDinoMascot({
           <>
             <span
               style={{
-                ...layerBase,
+                ...LAYER_BASE_STYLE,
                 backgroundImage: `url(${directionsSrc})`,
                 ...cellStyle(DIRECTIONS.indexOf(direction)),
                 opacity: reaction ? 0 : 1,
@@ -289,7 +285,7 @@ export function ShDinoMascot({
             />
             <span
               style={{
-                ...layerBase,
+                ...LAYER_BASE_STYLE,
                 backgroundImage: `url(${reactionsSrc})`,
                 ...cellStyle(REACTIONS.indexOf(reaction ?? "blink")),
                 opacity: reaction ? 1 : 0,

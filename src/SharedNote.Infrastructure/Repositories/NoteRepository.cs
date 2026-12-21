@@ -1,4 +1,4 @@
-﻿using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore;
 using SharedNote.Application.Interfaces.Repositories;
 using SharedNote.Application.Models;
 using SharedNote.Application.Models.Notes;
@@ -81,43 +81,18 @@ public sealed class NoteRepository : INoteRepository
                     (!x.ExpiresAt.HasValue || x.ExpiresAt.Value > now));
         }
 
-        var sortBy =
-            filter.SortBy
-                .Trim()
-                .ToLowerInvariant();
+        var sortBy = filter.SortBy.Trim().ToLowerInvariant();
+        var descending = filter.SortDirection.Trim().ToLowerInvariant() == "desc";
 
-        var sortDirection =
-            filter.SortDirection
-                .Trim()
-                .ToLowerInvariant();
-
-        var descending =
-            sortDirection == "desc";
-
-        if (sortBy == "createdat")
+        query = (sortBy, descending) switch
         {
-            query = descending
-                ? query.OrderByDescending(
-                    x => x.CreatedAt)
-                : query.OrderBy(
-                    x => x.CreatedAt);
-        }
-        else if (sortBy == "title")
-        {
-            query = descending
-                ? query.OrderByDescending(
-                    x => x.Title)
-                : query.OrderBy(
-                    x => x.Title);
-        }
-        else
-        {
-            query = descending
-                ? query.OrderByDescending(
-                    x => x.UpdatedAt)
-                : query.OrderBy(
-                    x => x.UpdatedAt);
-        }
+            ("createdat", true) => query.OrderByDescending(x => x.CreatedAt),
+            ("createdat", false) => query.OrderBy(x => x.CreatedAt),
+            ("title", true) => query.OrderByDescending(x => x.Title),
+            ("title", false) => query.OrderBy(x => x.Title),
+            (_, true) => query.OrderByDescending(x => x.UpdatedAt),
+            (_, false) => query.OrderBy(x => x.UpdatedAt)
+        };
 
         var totalItems =
             await query.CountAsync(
@@ -134,20 +109,15 @@ public sealed class NoteRepository : INoteRepository
             {
                 Note = x,
 
-                Permission =
-                    x.OwnerId == filter.UserId
-                        ? null
-                        : x.Shares
-                            .Where(s =>
-                                s.UserId ==
-                                filter.UserId)
-                            .Select(s =>
-                                (NotePermission?)s.Permission)
-                            .FirstOrDefault()
-                ,
+                Permission = x.OwnerId == filter.UserId
+                    ? null
+                    : x.Shares
+                        .Where(s => s.UserId == filter.UserId)
+                        .Select(s => (NotePermission?)s.Permission)
+                        .FirstOrDefault(),
                 ExpiresAt = x.ExpiresAt,
-                IsExpired = (x.ExpiresAt.HasValue && x.ExpiresAt.Value <= DateTime.UtcNow)
-                ,NextTodoDueDate = x.Todos.Where(todo => todo.DueDate.HasValue && !todo.IsCompleted).Min(todo => (DateTime?)todo.DueDate)
+                IsExpired = x.ExpiresAt.HasValue && x.ExpiresAt.Value <= DateTime.UtcNow,
+                NextTodoDueDate = x.Todos.Where(todo => todo.DueDate.HasValue && !todo.IsCompleted).Min(todo => (DateTime?)todo.DueDate)
             })
         .ToListAsync(
             cancellationToken);

@@ -5,8 +5,6 @@ import {
   ArrowDownRight,
   ArrowLeftRight,
   ArrowUpRight,
-  Edit3,
-  Plus,
   Settings,
   Wallet as WalletIcon,
 } from "lucide-react";
@@ -19,17 +17,18 @@ import type {
   Transaction,
   Wallet,
 } from "../../lib/types";
-import { date, extractApiError, money } from "../../lib/format";
+import { date, extractApiError, money, unwrapData, unwrapList } from "../../lib/format";
 import {
+  AssetIcon,
   Button,
   Card,
   Empty,
   ErrorBox,
   Loading,
+  Modal,
   PageHeader,
   SlidingNumber,
 } from "../../components/ui";
-import { AssetIcon } from "../../components/ui";
 import { VoiceEvidenceBanner, focusFirstMissingField } from "../ai-agent/VoiceEvidenceBanner";
 import type { AiDraftHandoffState, VoiceDraftMissingField } from "../ai-agent/types";
 export function WalletsPage() {
@@ -39,7 +38,7 @@ export function WalletsPage() {
     queryKey: ["wallets"],
     queryFn: async () => {
       const r = await api.get<Wallet[] | ApiResponse<Wallet[]>>("/wallets");
-      return Array.isArray(r.data) ? r.data : r.data.data;
+      return unwrapList<Wallet>(r.data);
     },
   });
   const [show, setShow] = useState(false);
@@ -176,13 +175,8 @@ export function WalletsPage() {
         </Card>
       )}
       {show && (
-        <div
-          id="ai-create-wallet-modal"
-          className="overlay"
-          style={{ display: "grid", placeItems: "center" }}
-        >
-          <Card style={{ width: "min(520px,calc(100% - 32px))" }}>
-            <h2 className="h2">Tạo ví mới</h2>
+        <Modal id="ai-create-wallet-modal" width="min(520px,calc(100% - 32px))">
+          <h2 className="h2">Tạo ví mới</h2>
             <VoiceEvidenceBanner
               handoff={aiEvidence}
               liveMissing={createMissing}
@@ -268,8 +262,7 @@ export function WalletsPage() {
                 </Button>
               </div>
             </div>
-          </Card>
-        </div>
+        </Modal>
       )}
     </div>
   );
@@ -342,7 +335,7 @@ export function WalletDetailPage() {
     queryKey: ["wallets"],
     queryFn: async () => {
       const r = await api.get<Wallet[] | ApiResponse<Wallet[]>>("/wallets");
-      return Array.isArray(r.data) ? r.data : r.data.data;
+      return unwrapList<Wallet>(r.data);
     },
   });
   const stats = useQuery({
@@ -369,6 +362,20 @@ export function WalletDetailPage() {
     enabled: !!walletId && !isDeleting,
     retry: false,
   });
+  const invalidateWalletData = async (destId?: string) => {
+    await Promise.all([
+      qc.invalidateQueries({ queryKey: ["wallets"] }),
+      qc.invalidateQueries({ queryKey: ["wallets", walletId] }),
+      destId ? qc.invalidateQueries({ queryKey: ["wallets", destId] }) : Promise.resolve(),
+      qc.invalidateQueries({ queryKey: ["stats", walletId] }),
+      qc.invalidateQueries({ queryKey: ["statistics", walletId] }),
+      destId ? qc.invalidateQueries({ queryKey: ["stats", destId] }) : Promise.resolve(),
+      destId ? qc.invalidateQueries({ queryKey: ["statistics", destId] }) : Promise.resolve(),
+      qc.invalidateQueries({ queryKey: ["tx", walletId] }),
+      qc.invalidateQueries({ queryKey: ["transactions", walletId] }),
+    ]);
+    await Promise.all([wallet.refetch(), stats.refetch(), tx.refetch()]);
+  };
   const add = useMutation({
     mutationFn: () =>
       api.post(`/wallets/${walletId}/transactions`, {
@@ -381,15 +388,7 @@ export function WalletDetailPage() {
       setAmount("");
       setDescription("");
       setTxEvidence(null);
-      await Promise.all([
-        qc.invalidateQueries({ queryKey: ["wallets"] }),
-        qc.invalidateQueries({ queryKey: ["wallets", walletId] }),
-        qc.invalidateQueries({ queryKey: ["stats", walletId] }),
-        qc.invalidateQueries({ queryKey: ["statistics", walletId] }),
-        qc.invalidateQueries({ queryKey: ["tx", walletId] }),
-        qc.invalidateQueries({ queryKey: ["transactions", walletId] }),
-      ]);
-      await Promise.all([wallet.refetch(), stats.refetch(), tx.refetch()]);
+      await invalidateWalletData();
     },
   });
   const transfer = useMutation({
@@ -407,24 +406,7 @@ export function WalletDetailPage() {
       setTransferAmount("");
       setTransferDescription("");
       setTransferEvidence(null);
-      await Promise.all([
-        qc.invalidateQueries({ queryKey: ["wallets"] }),
-        qc.invalidateQueries({ queryKey: ["wallets", walletId] }),
-        destId
-          ? qc.invalidateQueries({ queryKey: ["wallets", destId] })
-          : Promise.resolve(),
-        qc.invalidateQueries({ queryKey: ["stats", walletId] }),
-        qc.invalidateQueries({ queryKey: ["statistics", walletId] }),
-        destId
-          ? qc.invalidateQueries({ queryKey: ["stats", destId] })
-          : Promise.resolve(),
-        destId
-          ? qc.invalidateQueries({ queryKey: ["statistics", destId] })
-          : Promise.resolve(),
-        qc.invalidateQueries({ queryKey: ["tx", walletId] }),
-        qc.invalidateQueries({ queryKey: ["transactions", walletId] }),
-      ]);
-      await Promise.all([wallet.refetch(), stats.refetch(), tx.refetch()]);
+      await invalidateWalletData(destId || undefined);
     },
   });
   const updateWallet = useMutation({
@@ -560,6 +542,8 @@ export function WalletDetailPage() {
       </div>
     );
   const w = wallet.data;
+  const eligibleTransferWallets =
+    wallets.data?.filter((x) => x.id !== walletId && x.currency === w.currency) ?? [];
   const downloadCsv = async () => {
     const response = await api.get(`/wallets/${walletId}/transactions/export.csv`, { responseType: "blob", params: { keyword: txKeyword || undefined, type: txType || undefined, fromDate: txFromDate || undefined, toDate: txToDate || undefined } });
     const url = URL.createObjectURL(response.data);
@@ -834,13 +818,11 @@ export function WalletDetailPage() {
             onChange={(e) => setToWalletId(e.target.value)}
           >
             <option value="">Ví đích</option>
-            {wallets.data
-              ?.filter((x) => x.id !== walletId && x.currency === w.currency)
-              .map((x) => (
-                <option value={x.id} key={x.id}>
-                  {x.name} · {x.currency}
-                </option>
-              ))}
+            {eligibleTransferWallets.map((x) => (
+              <option value={x.id} key={x.id}>
+                {x.name} · {x.currency}
+              </option>
+            ))}
           </select>
           <input
             className={`input ${transferChecked && (!transferAmount || Number(transferAmount) <= 0) ? "is-missing" : ""}`}
@@ -868,26 +850,18 @@ export function WalletDetailPage() {
             {transfer.isPending ? "Đang chuyển..." : "Chuyển tiền"}
           </Button>
         </div>
-        {wallets.data &&
-          wallets.data.filter(
-            (x) => x.id !== walletId && x.currency === w.currency,
-          ).length === 0 && (
-            <small
-              className="muted"
-              style={{ display: "block", marginTop: 12 }}
-            >
-              Bạn cần có một ví khác cùng {w.currency} để thực hiện chuyển tiền.
-            </small>
-          )}
+        {wallets.data && eligibleTransferWallets.length === 0 && (
+          <small
+            className="muted"
+            style={{ display: "block", marginTop: 12 }}
+          >
+            Bạn cần có một ví khác cùng {w.currency} để thực hiện chuyển tiền.
+          </small>
+        )}
       </Card>
       {editOpen && (
-        <div
-          id="ai-wallet-edit-modal"
-          className="overlay"
-          style={{ display: "grid", placeItems: "center" }}
-        >
-          <Card style={{ width: "min(560px,calc(100% - 32px))" }}>
-            <h2 className="h2">Chỉnh sửa ví</h2>
+        <Modal id="ai-wallet-edit-modal" width="min(560px,calc(100% - 32px))">
+          <h2 className="h2">Chỉnh sửa ví</h2>
             <VoiceEvidenceBanner
               handoff={walletEditEvidence}
               liveMissing={[
@@ -990,10 +964,116 @@ export function WalletDetailPage() {
                 </Button>
               </div>
             </div>
-          </Card>
-        </div>
+        </Modal>
       )}
-      {transactionEdit && <div id="ai-tx-edit-modal" className="overlay" style={{ display: "grid", placeItems: "center" }}><Card style={{ width: "min(520px,calc(100% - 32px))" }}><div className="page-header"><h2 className="h2">Cập nhật giao dịch</h2><button className="icon-btn" onClick={() => { setTransactionEdit(null); setTxEditEvidence(null); setTxEditChecked(false); setTxEditError(""); }}>×</button></div><VoiceEvidenceBanner handoff={txEditEvidence} liveMissing={[...(!transactionForm.amount || Number(transactionForm.amount) <= 0 ? [{ field: "transactionAmount", label: "Số tiền", required: true, suggestion: "Nhập số tiền lớn hơn 0" }] : []), ...(!transactionForm.description.trim() ? [{ field: "transactionDescription", label: "Nội dung giao dịch", required: true, suggestion: "Nhập mô tả giao dịch" }] : [])]} checked={txEditChecked} onCheckMissing={() => { setTxEditChecked(true); focusFirstMissingField("#ai-tx-edit-modal"); }} onDismiss={() => { setTxEditEvidence(null); setTxEditChecked(false); }} /><form className="form-grid" onSubmit={async (event) => { event.preventDefault(); setTxEditError(""); try { await api.put(`/wallets/${walletId}/transactions/${transactionEdit.id}`, { type: Number(transactionForm.type), amount: Number(transactionForm.amount), description: transactionForm.description, transactionDate: transactionEdit.transactionDate }); setTransactionEdit(null); setTxEditEvidence(null); setTxEditChecked(false); await Promise.all([tx.refetch(), stats.refetch(), wallet.refetch()]); } catch (err: any) { setTxEditError(extractApiError(err, "Không thể cập nhật giao dịch.")); } }}><label><span className="label">Loại giao dịch</span><select className="select" value={transactionForm.type} onChange={e => setTransactionForm({ ...transactionForm, type: e.target.value })}><option value="1">Thu nhập</option><option value="2">Chi phí</option></select></label><label><span className="label">Số tiền</span><input className={`input ${txEditChecked && (!transactionForm.amount || Number(transactionForm.amount) <= 0) ? "is-missing" : ""}`} type="number" min="0.01" step="0.01" required value={transactionForm.amount} onChange={e => setTransactionForm({ ...transactionForm, amount: e.target.value })} /></label><label><span className="label">Nội dung giao dịch</span><input className={`input ${txEditChecked && !transactionForm.description.trim() ? "is-missing" : ""}`} required value={transactionForm.description} onChange={e => setTransactionForm({ ...transactionForm, description: e.target.value })} /></label>{txEditError && <div className="inline-error">{txEditError}</div>}<div className="form-actions"><Button variant="ghost" type="button" onClick={() => { setTransactionEdit(null); setTxEditEvidence(null); setTxEditChecked(false); setTxEditError(""); }}>Hủy</Button><Button type="submit">Lưu thay đổi</Button></div></form></Card></div>}
+      {transactionEdit && (
+        <Modal id="ai-tx-edit-modal" width="min(520px,calc(100% - 32px))">
+          <div className="page-header">
+            <h2 className="h2">Cập nhật giao dịch</h2>
+            <button
+              className="icon-btn"
+              onClick={() => {
+                setTransactionEdit(null);
+                setTxEditEvidence(null);
+                setTxEditChecked(false);
+                setTxEditError("");
+              }}
+            >
+              ×
+            </button>
+          </div>
+          <VoiceEvidenceBanner
+            handoff={txEditEvidence}
+            liveMissing={[
+              ...(!transactionForm.amount || Number(transactionForm.amount) <= 0
+                ? [{ field: "transactionAmount", label: "Số tiền", required: true, suggestion: "Nhập số tiền lớn hơn 0" }]
+                : []),
+              ...(!transactionForm.description.trim()
+                ? [{ field: "transactionDescription", label: "Nội dung giao dịch", required: true, suggestion: "Nhập mô tả giao dịch" }]
+                : []),
+            ]}
+            checked={txEditChecked}
+            onCheckMissing={() => {
+              setTxEditChecked(true);
+              focusFirstMissingField("#ai-tx-edit-modal");
+            }}
+            onDismiss={() => {
+              setTxEditEvidence(null);
+              setTxEditChecked(false);
+            }}
+          />
+          <form
+            className="form-grid"
+            onSubmit={async (event) => {
+              event.preventDefault();
+              setTxEditError("");
+              try {
+                await api.put(`/wallets/${walletId}/transactions/${transactionEdit.id}`, {
+                  type: Number(transactionForm.type),
+                  amount: Number(transactionForm.amount),
+                  description: transactionForm.description,
+                  transactionDate: transactionEdit.transactionDate,
+                });
+                setTransactionEdit(null);
+                setTxEditEvidence(null);
+                setTxEditChecked(false);
+                await Promise.all([tx.refetch(), stats.refetch(), wallet.refetch()]);
+              } catch (err: any) {
+                setTxEditError(extractApiError(err, "Không thể cập nhật giao dịch."));
+              }
+            }}
+          >
+            <label>
+              <span className="label">Loại giao dịch</span>
+              <select
+                className="select"
+                value={transactionForm.type}
+                onChange={(e) => setTransactionForm({ ...transactionForm, type: e.target.value })}
+              >
+                <option value="1">Thu nhập</option>
+                <option value="2">Chi phí</option>
+              </select>
+            </label>
+            <label>
+              <span className="label">Số tiền</span>
+              <input
+                className={`input ${txEditChecked && (!transactionForm.amount || Number(transactionForm.amount) <= 0) ? "is-missing" : ""}`}
+                type="number"
+                min="0.01"
+                step="0.01"
+                required
+                value={transactionForm.amount}
+                onChange={(e) => setTransactionForm({ ...transactionForm, amount: e.target.value })}
+              />
+            </label>
+            <label>
+              <span className="label">Nội dung giao dịch</span>
+              <input
+                className={`input ${txEditChecked && !transactionForm.description.trim() ? "is-missing" : ""}`}
+                required
+                value={transactionForm.description}
+                onChange={(e) => setTransactionForm({ ...transactionForm, description: e.target.value })}
+              />
+            </label>
+            {txEditError && <div className="inline-error">{txEditError}</div>}
+            <div className="form-actions">
+              <Button
+                variant="ghost"
+                type="button"
+                onClick={() => {
+                  setTransactionEdit(null);
+                  setTxEditEvidence(null);
+                  setTxEditChecked(false);
+                  setTxEditError("");
+                }}
+              >
+                Hủy
+              </Button>
+              <Button type="submit">Lưu thay đổi</Button>
+            </div>
+          </form>
+        </Modal>
+      )}
     </div>
   );
 }

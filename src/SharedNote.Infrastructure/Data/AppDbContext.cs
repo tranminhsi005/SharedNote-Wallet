@@ -35,9 +35,9 @@ public class AppDbContext : DbContext
 
     public DbSet<WalletTransaction> WalletTransactions => Set<WalletTransaction>();
 
-    public DbSet<WalletTransfer> WalletTransfers { get; set; }
+    public DbSet<WalletTransfer> WalletTransfers => Set<WalletTransfer>();
 
-    public DbSet<WalletAuditLog> WalletAuditLogs { get; set; }
+    public DbSet<WalletAuditLog> WalletAuditLogs => Set<WalletAuditLog>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

@@ -1,4 +1,5 @@
-﻿using SharedNote.Application.Common.Exceptions;
+using SharedNote.Application.Common.Exceptions;
+using SharedNote.Application.Common.Helpers;
 using SharedNote.Application.DTOs.Notifications;
 using SharedNote.Application.Interfaces;
 using SharedNote.Application.Interfaces.Repositories;
@@ -17,91 +18,50 @@ public sealed class NotificationService
         ICurrentUserService currentUserService,
         IUnitOfWork unitOfWork)
     {
-        _notificationRepository =
-            notificationRepository;
-
-        _currentUserService =
-            currentUserService;
-
-        _unitOfWork =
-            unitOfWork;
+        _notificationRepository = notificationRepository;
+        _currentUserService = currentUserService;
+        _unitOfWork = unitOfWork;
     }
 
-    public async Task<List<NotificationResponse>>
-    GetMyNotificationsAsync(
+    public async Task<List<NotificationResponse>> GetMyNotificationsAsync(
         CancellationToken cancellationToken = default)
     {
-        var userId = GetCurrentUserId();
+        var userId = _currentUserService.GetRequiredUserId();
 
-        var notifications =
-            await _notificationRepository
-                .GetByUserIdAsync(
-                    userId,
-                    cancellationToken);
+        var notifications = await _notificationRepository.GetByUserIdAsync(
+            userId,
+            cancellationToken);
 
-        var result =
-            new List<NotificationResponse>();
-
-        foreach (var notification in notifications)
-        {
-            result.Add(
-                new NotificationResponse
-                {
-                    Id = notification.Id,
-                    Type = notification.Type,
-                    Title = notification.Title,
-                    Message = notification.Message,
-                    NoteId = notification.NoteId,
-                    CommentId = notification.CommentId,
-                    IsRead = notification.IsRead,
-                    CreatedAt = notification.CreatedAt
-                });
-        }
-
-        return result;
+        return notifications
+            .Select(notification => new NotificationResponse
+            {
+                Id = notification.Id,
+                Type = notification.Type,
+                Title = notification.Title,
+                Message = notification.Message,
+                NoteId = notification.NoteId,
+                CommentId = notification.CommentId,
+                IsRead = notification.IsRead,
+                CreatedAt = notification.CreatedAt
+            })
+            .ToList();
     }
 
     public async Task MarkAsReadAsync(
         Guid notificationId,
         CancellationToken cancellationToken = default)
     {
-        var userId = GetCurrentUserId();
+        var userId = _currentUserService.GetRequiredUserId();
 
-        var notification =
-            await _notificationRepository.GetByIdAsync(
-                notificationId,
-                cancellationToken);
+        var notification = await _notificationRepository.GetByIdAsync(
+            notificationId,
+            cancellationToken);
 
-        if (notification is null ||
-            notification.UserId != userId)
-        {
-            throw new NotFoundException(
-                "Notification was not found.");
-        }
+        if (notification is null || notification.UserId != userId)
+            throw new NotFoundException("Notification was not found.");
 
         notification.MarkAsRead();
 
-        await _unitOfWork.SaveChangesAsync(
-            cancellationToken);
-    }
-
-    private Guid GetCurrentUserId()
-    {
-        if (!_currentUserService.IsAuthenticated)
-        {
-            throw new UnauthorizedException(
-                "Authentication is required.");
-        }
-
-        var userId =
-            _currentUserService.UserId;
-
-        if (!userId.HasValue)
-        {
-            throw new UnauthorizedException(
-                "Authentication is invalid.");
-        }
-
-        return userId.Value;
+        await _unitOfWork.SaveChangesAsync(cancellationToken);
     }
 }

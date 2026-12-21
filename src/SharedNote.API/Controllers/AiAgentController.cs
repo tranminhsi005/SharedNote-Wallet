@@ -101,35 +101,31 @@ public sealed class AiAgentController : ControllerBase
         {
             var userId = _currentUser.UserId.Value;
 
-            var rawNotes = await _db.Notes.AsNoTracking()
+            var dbNotes = (await _db.Notes.AsNoTracking()
                 .Where(x => x.DeletedAt == null &&
                     (x.OwnerId == userId || x.Shares.Any(s => s.UserId == userId)))
                 .OrderByDescending(x => x.UpdatedAt)
                 .Take(100)
                 .Select(x => new { x.Id, x.Title, x.OwnerId })
-                .ToListAsync(cancellationToken);
-
-            var dbNotes = rawNotes
+                .ToListAsync(cancellationToken))
                 .Select(x => new VoiceDraftTargetItem
                 {
                     Id = x.Id,
-                    Name = string.IsNullOrWhiteSpace(x.Title) ? "Ghi chú không tiêu đề" : x.Title,
+                    Name = DisplayNoteTitle(x.Title),
                     CanManage = x.OwnerId == userId
                 })
                 .ToList();
 
-            var rawTrashNotes = await _db.Notes.AsNoTracking()
+            var dbTrashNotes = (await _db.Notes.AsNoTracking()
                 .Where(x => x.DeletedAt != null && x.OwnerId == userId)
                 .OrderByDescending(x => x.UpdatedAt)
                 .Take(50)
                 .Select(x => new { x.Id, x.Title })
-                .ToListAsync(cancellationToken);
-
-            var dbTrashNotes = rawTrashNotes
+                .ToListAsync(cancellationToken))
                 .Select(x => new VoiceDraftTargetItem
                 {
                     Id = x.Id,
-                    Name = string.IsNullOrWhiteSpace(x.Title) ? "Ghi chú không tiêu đề" : x.Title,
+                    Name = DisplayNoteTitle(x.Title),
                     CanManage = true
                 })
                 .ToList();
@@ -145,14 +141,12 @@ public sealed class AiAgentController : ControllerBase
                 .Select(m => m.WalletId)
                 .ToHashSet();
 
-            var rawWallets = await _db.Wallets.AsNoTracking()
+            var dbWallets = (await _db.Wallets.AsNoTracking()
                 .Where(x => x.IsActive && (x.OwnerId == userId || accessibleWalletIdSet.Contains(x.Id)))
                 .OrderByDescending(x => x.UpdatedAt)
                 .Take(100)
                 .Select(x => new { x.Id, x.Name, x.OwnerId })
-                .ToListAsync(cancellationToken);
-
-            var dbWallets = rawWallets
+                .ToListAsync(cancellationToken))
                 .Select(x => new VoiceDraftTargetItem
                 {
                     Id = x.Id,
@@ -161,24 +155,20 @@ public sealed class AiAgentController : ControllerBase
                 })
                 .ToList();
 
-            var rawTodos = await _db.Todos.AsNoTracking()
+            var dbTodos = await _db.Todos.AsNoTracking()
                 .Where(x => x.Note.DeletedAt == null &&
                     (x.Note.OwnerId == userId || x.Note.Shares.Any(s => s.UserId == userId)))
                 .OrderBy(x => x.IsCompleted)
                 .ThenBy(x => x.DueDate)
                 .ThenByDescending(x => x.CreatedAt)
                 .Take(120)
-                .Select(x => new { x.Id, x.NoteId, x.Title })
-                .ToListAsync(cancellationToken);
-
-            var dbTodos = rawTodos
                 .Select(x => new VoiceDraftTodoItem
                 {
                     Id = x.Id,
                     NoteId = x.NoteId,
                     Title = x.Title
                 })
-                .ToList();
+                .ToListAsync(cancellationToken);
 
             var activeWalletIds = dbWallets.Select(w => w.Id).ToList();
             var dbTransactions = activeWalletIds.Count == 0
@@ -219,4 +209,7 @@ public sealed class AiAgentController : ControllerBase
             return request;
         }
     }
+
+    private static string DisplayNoteTitle(string? title) =>
+        string.IsNullOrWhiteSpace(title) ? "Ghi chú không tiêu đề" : title;
 }

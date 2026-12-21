@@ -4,7 +4,7 @@ import { Link, useLocation, useNavigate, useSearchParams } from "react-router-do
 import { BarChart3, LayoutGrid } from "lucide-react";
 import { api } from "../../lib/apiClient";
 import type { Note, Statistics, Transaction, Wallet } from "../../lib/types";
-import { date, money } from "../../lib/format";
+import { date, money, unwrapData, unwrapList } from "../../lib/format";
 import { AssetIcon, Card, Empty, ErrorBox, Loading, PageHeader, Select, SlidingNumber } from "../../components/ui";
 import type { AiDraftHandoffState } from "../ai-agent/types";
 import { OverviewReportsSection } from "./OverviewReportsSection";
@@ -75,7 +75,7 @@ export function DashboardAllWalletsPage() {
     queryKey: ["wallets"],
     queryFn: async () => {
       const response = await api.get<Wallet[] | { data: Wallet[] }>("/wallets");
-      return Array.isArray(response.data) ? response.data : response.data.data;
+      return unwrapList<Wallet>(response.data);
     },
   });
 
@@ -86,8 +86,7 @@ export function DashboardAllWalletsPage() {
         const response = await api.get<Statistics | { data: Statistics }>(
           `/wallets/${currentWallet.id}/statistics`,
         );
-        const raw = response.data;
-        return ("data" in raw ? raw.data : raw) as Statistics;
+        return unwrapData(response.data);
       },
       retry: false,
     })),

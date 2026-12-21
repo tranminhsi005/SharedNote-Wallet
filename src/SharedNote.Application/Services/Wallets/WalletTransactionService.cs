@@ -1,5 +1,6 @@
 using SharedNote.Application.Authorization.Wallets;
 using SharedNote.Application.Common.Exceptions;
+using SharedNote.Application.Common.Helpers;
 using SharedNote.Application.Constants;
 using SharedNote.Application.DTOs.Wallets.Transactions;
 using SharedNote.Application.Interfaces;
@@ -50,7 +51,7 @@ public class WalletTransactionService : IWalletTransactionService
         await _walletAccessService.EnsureEditAsync(
             walletId);
 
-        var userId = GetCurrentUserId();
+        var userId = _currentUserService.GetRequiredUserId();
 
         await using var dbTransaction =
             await _unitOfWork.BeginTransactionAsync();
@@ -81,20 +82,10 @@ public class WalletTransactionService : IWalletTransactionService
                 userId,
                 request.Type,
                 request.Amount,
-                NormalizeNullable(request.Description),
+                InputNormalizer.NormalizeNullable(request.Description),
                 request.TransactionDate);
 
-            if (request.Type ==
-                WalletTransactionType.Income)
-            {
-                wallet.ApplyIncome(
-                    request.Amount);
-            }
-            else
-            {
-                wallet.ApplyExpense(
-                    request.Amount);
-            }
+            ApplyBalanceEffect(wallet, request.Type, request.Amount);
 
             await _walletTransactionRepository.AddAsync(
                 transaction);
@@ -105,33 +96,12 @@ public class WalletTransactionService : IWalletTransactionService
                 WalletAuditEntityTypes.WalletTransaction,
                 transaction.Id,
                 null,
-                new
-                {
-                    transaction.Id,
-                    transaction.WalletId,
-                    transaction.CreatedByUserId,
-                    Type = transaction.Type.ToString(),
-                    transaction.Amount,
-                    transaction.Description,
-                    transaction.TransactionDate
-                });
+                BuildAuditSnapshot(transaction));
 
             await _unitOfWork.SaveChangesAsync();
 
             if (wallet.MonthlyBudget.HasValue && request.Type == WalletTransactionType.Expense)
-            {
-                var firstDay = new DateTime(DateTime.UtcNow.Year, DateTime.UtcNow.Month, 1, 0, 0, 0, DateTimeKind.Utc);
-                var totalExpense = await _walletTransactionRepository.GetExpenseTotalAsync(wallet.Id, firstDay, DateTime.UtcNow);
-                var ratio = totalExpense / wallet.MonthlyBudget.Value;
-                if (ratio >= 1m || ratio >= .8m)
-                {
-                    var type = ratio >= 1m ? NotificationType.BudgetExceeded : NotificationType.BudgetWarning;
-                    var title = ratio >= 1m ? "Đã vượt ngân sách" : "Sắp vượt ngân sách";
-                    await _notificationWriter.NotifyAsync(wallet.OwnerId, type, title,
-                        $"Ví {wallet.Name} đã sử dụng {totalExpense:N0}/{wallet.MonthlyBudget.Value:N0} {wallet.Currency} ngân sách tháng này.");
-                    await _unitOfWork.SaveChangesAsync();
-                }
-            }
+                await NotifyBudgetThresholdIfNeededAsync(wallet);
 
             await dbTransaction.CommitAsync();
 
@@ -259,55 +229,17 @@ public class WalletTransactionService : IWalletTransactionService
 
         try
         {
-            var wallet =
-                await _walletRepository.GetByIdForUpdateAsync(
-                    walletId);
+            var (wallet, transaction) = await GetActiveWalletAndTransactionForUpdateAsync(
+                walletId,
+                transactionId);
 
-            if (wallet == null ||
-                !wallet.IsActive)
-            {
-                throw new NotFoundException(
-                    "Wallet not found.");
-            }
-
-            var transaction =
-                await _walletTransactionRepository
-                    .GetByIdForUpdateAsync(
-                        transactionId);
-
-            if (transaction == null ||
-                transaction.WalletId != walletId)
-            {
-                throw new NotFoundException(
-                    "Transaction not found.");
-            }
-
-            var oldValue = new
-            {
-                transaction.Id,
-                transaction.WalletId,
-                transaction.CreatedByUserId,
-                Type = transaction.Type.ToString(),
-                transaction.Amount,
-                transaction.Description,
-                transaction.TransactionDate
-            };
+            var oldValue = BuildAuditSnapshot(transaction);
 
             /*
              * Bước 1:
              * Hoàn tác ảnh hưởng của transaction cũ.
              */
-            if (transaction.Type ==
-                WalletTransactionType.Income)
-            {
-                wallet.ReverseIncome(
-                    transaction.Amount);
-            }
-            else
-            {
-                wallet.ReverseExpense(
-                    transaction.Amount);
-            }
+            ReverseBalanceEffect(wallet, transaction.Type, transaction.Amount);
 
             /*
              * Bước 2:
@@ -326,17 +258,7 @@ public class WalletTransactionService : IWalletTransactionService
              * Bước 3:
              * Áp dụng transaction mới.
              */
-            if (request.Type ==
-                WalletTransactionType.Income)
-            {
-                wallet.ApplyIncome(
-                    request.Amount);
-            }
-            else
-            {
-                wallet.ApplyExpense(
-                    request.Amount);
-            }
+            ApplyBalanceEffect(wallet, request.Type, request.Amount);
 
             /*
              * Bước 4:
@@ -345,19 +267,10 @@ public class WalletTransactionService : IWalletTransactionService
             transaction.Update(
                 request.Type,
                 request.Amount,
-                NormalizeNullable(request.Description),
+                InputNormalizer.NormalizeNullable(request.Description),
                 request.TransactionDate);
 
-            var newValue = new
-            {
-                transaction.Id,
-                transaction.WalletId,
-                transaction.CreatedByUserId,
-                Type = transaction.Type.ToString(),
-                transaction.Amount,
-                transaction.Description,
-                transaction.TransactionDate
-            };
+            var newValue = BuildAuditSnapshot(transaction);
 
             await _auditLogService.LogAsync(
                 wallet.Id,
@@ -392,51 +305,13 @@ public class WalletTransactionService : IWalletTransactionService
 
         try
         {
-            var wallet =
-                await _walletRepository.GetByIdForUpdateAsync(
-                    walletId);
+            var (wallet, transaction) = await GetActiveWalletAndTransactionForUpdateAsync(
+                walletId,
+                transactionId);
 
-            if (wallet == null ||
-                !wallet.IsActive)
-            {
-                throw new NotFoundException(
-                    "Wallet not found.");
-            }
+            var oldValue = BuildAuditSnapshot(transaction);
 
-            var transaction =
-                await _walletTransactionRepository
-                    .GetByIdForUpdateAsync(
-                        transactionId);
-
-            if (transaction == null ||
-                transaction.WalletId != walletId)
-            {
-                throw new NotFoundException(
-                    "Transaction not found.");
-            }
-
-            var oldValue = new
-            {
-                transaction.Id,
-                transaction.WalletId,
-                transaction.CreatedByUserId,
-                Type = transaction.Type.ToString(),
-                transaction.Amount,
-                transaction.Description,
-                transaction.TransactionDate
-            };
-
-            if (transaction.Type ==
-                WalletTransactionType.Income)
-            {
-                wallet.ReverseIncome(
-                    transaction.Amount);
-            }
-            else
-            {
-                wallet.ReverseExpense(
-                    transaction.Amount);
-            }
+            ReverseBalanceEffect(wallet, transaction.Type, transaction.Amount);
 
             _walletTransactionRepository.Remove(
                 transaction);
@@ -460,36 +335,66 @@ public class WalletTransactionService : IWalletTransactionService
         }
     }
 
-    private Guid GetCurrentUserId()
+    private async Task<(Wallet Wallet, WalletTransaction Transaction)> GetActiveWalletAndTransactionForUpdateAsync(
+        Guid walletId,
+        Guid transactionId)
     {
-        if (!_currentUserService.IsAuthenticated)
-        {
-            throw new UnauthorizedException(
-                "Authentication is required.");
-        }
+        var wallet = await _walletRepository.GetByIdForUpdateAsync(walletId);
+        if (wallet == null || !wallet.IsActive)
+            throw new NotFoundException("Wallet not found.");
 
-        var userId =
-            _currentUserService.UserId;
+        var transaction = await _walletTransactionRepository.GetByIdForUpdateAsync(transactionId);
+        if (transaction == null || transaction.WalletId != walletId)
+            throw new NotFoundException("Transaction not found.");
 
-        if (!userId.HasValue)
-        {
-            throw new UnauthorizedException(
-                "Authentication is invalid.");
-        }
-
-        return userId.Value;
+        return (wallet, transaction);
     }
 
-    private static string? NormalizeNullable(
-        string? value)
+    private async Task NotifyBudgetThresholdIfNeededAsync(Wallet wallet)
     {
-        if (string.IsNullOrWhiteSpace(value))
-        {
-            return null;
-        }
+        var now = DateTime.UtcNow;
+        var firstDay = new DateTime(now.Year, now.Month, 1, 0, 0, 0, DateTimeKind.Utc);
+        var totalExpense = await _walletTransactionRepository.GetExpenseTotalAsync(wallet.Id, firstDay, now);
+        var ratio = totalExpense / wallet.MonthlyBudget!.Value;
+        if (ratio < .8m)
+            return;
 
-        return value.Trim();
+        var type = ratio >= 1m ? NotificationType.BudgetExceeded : NotificationType.BudgetWarning;
+        var title = ratio >= 1m ? "Đã vượt ngân sách" : "Sắp vượt ngân sách";
+        await _notificationWriter.NotifyAsync(
+            wallet.OwnerId,
+            type,
+            title,
+            $"Ví {wallet.Name} đã sử dụng {totalExpense:N0}/{wallet.MonthlyBudget.Value:N0} {wallet.Currency} ngân sách tháng này.");
+        await _unitOfWork.SaveChangesAsync();
     }
+
+    private static void ApplyBalanceEffect(Wallet wallet, WalletTransactionType type, decimal amount)
+    {
+        if (type == WalletTransactionType.Income)
+            wallet.ApplyIncome(amount);
+        else
+            wallet.ApplyExpense(amount);
+    }
+
+    private static void ReverseBalanceEffect(Wallet wallet, WalletTransactionType type, decimal amount)
+    {
+        if (type == WalletTransactionType.Income)
+            wallet.ReverseIncome(amount);
+        else
+            wallet.ReverseExpense(amount);
+    }
+
+    private static object BuildAuditSnapshot(WalletTransaction transaction) => new
+    {
+        transaction.Id,
+        transaction.WalletId,
+        transaction.CreatedByUserId,
+        Type = transaction.Type.ToString(),
+        transaction.Amount,
+        transaction.Description,
+        transaction.TransactionDate
+    };
 
     private async Task<WalletTransactionResponse> MapToResponseAsync(
         WalletTransaction transaction)

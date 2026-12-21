@@ -37,14 +37,16 @@ public sealed class TodoReminderHostedService : BackgroundService
             var todos = await db.Todos.AsNoTracking().Include(x => x.Note).Where(x => !x.IsCompleted && x.DueDate.HasValue && x.DueDate > now && x.DueDate <= until).ToListAsync(cancellationToken);
             foreach (var todo in todos)
             {
-                var key = $"{todo.Id}:{todo.DueDate:O}";
-                if (_sent.Contains(key)) continue;
-                var recipients = await GetRecipientsAsync(db, todo.NoteId, todo.Note.OwnerId, cancellationToken);
-                var todoDueLocal = TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(todo.DueDate!.Value, DateTimeKind.Utc), VietnamTimeZone);
-                foreach (var recipient in recipients)
-                    await sender.SendAsync(recipient, $"Nhắc việc: {todo.Title}", $"<p>Công việc <strong>{todo.Title}</strong> của ghi chú <strong>{todo.Note.Title}</strong> sẽ đến hạn lúc {todoDueLocal:dd/MM/yyyy HH:mm}.</p>", cancellationToken);
-                if (recipients.Count > 0)
-                    _sent.Add(key);
+                var todoDueLocal = ToVietnamLocalTime(todo.DueDate!.Value);
+                await TrySendReminderAsync(
+                    db,
+                    sender,
+                    $"{todo.Id}:{todo.DueDate:O}",
+                    todo.NoteId,
+                    todo.Note.OwnerId,
+                    $"Nhắc việc: {todo.Title}",
+                    $"<p>Công việc <strong>{todo.Title}</strong> của ghi chú <strong>{todo.Note.Title}</strong> sẽ đến hạn lúc {todoDueLocal:dd/MM/yyyy HH:mm}.</p>",
+                    cancellationToken);
             }
 
             var notes = await db.Notes
@@ -70,49 +72,45 @@ public sealed class TodoReminderHostedService : BackgroundService
                 if (!reminderAt.HasValue || reminderAt.Value <= now || reminderAt.Value > until)
                     continue;
 
-                var key = $"note:{note.Id}:{reminderAt.Value:O}";
-                if (_sent.Contains(key))
-                    continue;
-
-                var recipients = await GetRecipientsAsync(db, note.Id, note.OwnerId, cancellationToken);
                 var todoDue = note.Todos
                     .Where(todo => !todo.IsCompleted && todo.DueDate.HasValue)
                     .OrderByDescending(todo => todo.DueDate)
                     .FirstOrDefault();
-                var reminderLocal = TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(reminderAt.Value, DateTimeKind.Utc), VietnamTimeZone);
+                var reminderLocal = ToVietnamLocalTime(reminderAt.Value);
                 var reason = note.ExpiresAt.HasValue
                     ? $"Ghi chú sẽ hết hạn lúc <strong>{reminderLocal:dd/MM/yyyy HH:mm}</strong>."
                     : $"Công việc <strong>{todoDue!.Title}</strong> trong ghi chú này sẽ đến hạn lúc {reminderLocal:dd/MM/yyyy HH:mm}.";
 
-                foreach (var recipient in recipients)
-                    await sender.SendAsync(recipient, $"Nhắc hạn ghi chú: {note.Title}", $"<p>Nhắc bạn về ghi chú <strong>{note.Title}</strong>.</p><p>{reason}</p>", cancellationToken);
-
-                if (recipients.Count > 0)
-                    _sent.Add(key);
+                await TrySendReminderAsync(
+                    db,
+                    sender,
+                    $"note:{note.Id}:{reminderAt.Value:O}",
+                    note.Id,
+                    note.OwnerId,
+                    $"Nhắc hạn ghi chú: {note.Title}",
+                    $"<p>Nhắc bạn về ghi chú <strong>{note.Title}</strong>.</p><p>{reason}</p>",
+                    cancellationToken);
             }
 
             var recurringNotes = await db.Notes
-                .Include(x => x.Todos)
                 .Where(x => x.DeletedAt == null && x.HasRecurringReminder &&
                             x.RecurrenceAt.HasValue && x.RecurrenceAt > now && x.RecurrenceAt <= until)
                 .ToListAsync(cancellationToken);
 
             foreach (var note in recurringNotes)
             {
-                var key = $"recurring:{note.Id}:{note.RecurrenceAt!.Value:O}";
-                if (_sent.Contains(key))
-                    continue;
+                var sent = await TrySendReminderAsync(
+                    db,
+                    sender,
+                    $"recurring:{note.Id}:{note.RecurrenceAt!.Value:O}",
+                    note.Id,
+                    note.OwnerId,
+                    $"Nhắc định kỳ: {note.Title}",
+                    $"<p>Đến lịch nhắc định kỳ cho ghi chú <strong>{note.Title}</strong>.</p>",
+                    cancellationToken);
 
-                var recipients = await GetRecipientsAsync(db, note.Id, note.OwnerId, cancellationToken);
-                foreach (var recipient in recipients)
-                    await sender.SendAsync(recipient, $"Nhắc định kỳ: {note.Title}",
-                        $"<p>Đến lịch nhắc định kỳ cho ghi chú <strong>{note.Title}</strong>.</p>", cancellationToken);
-
-                if (recipients.Count > 0)
-                {
-                    _sent.Add(key);
+                if (sent)
                     note.ScheduleNextReminder();
-                }
             }
 
             if (recurringNotes.Count > 0)
@@ -121,6 +119,33 @@ public sealed class TodoReminderHostedService : BackgroundService
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { }
         catch (Exception exception) { _logger.LogError(exception, "Không thể gửi email nhắc Todo."); }
     }
+
+    private async Task<bool> TrySendReminderAsync(
+        AppDbContext db,
+        SharedNote.Application.Interfaces.IEmailSender sender,
+        string dedupKey,
+        Guid noteId,
+        Guid ownerId,
+        string subject,
+        string htmlBody,
+        CancellationToken cancellationToken)
+    {
+        if (_sent.Contains(dedupKey))
+            return false;
+
+        var recipients = await GetRecipientsAsync(db, noteId, ownerId, cancellationToken);
+        foreach (var recipient in recipients)
+            await sender.SendAsync(recipient, subject, htmlBody, cancellationToken);
+
+        if (recipients.Count == 0)
+            return false;
+
+        _sent.Add(dedupKey);
+        return true;
+    }
+
+    private static DateTime ToVietnamLocalTime(DateTime utc)
+        => TimeZoneInfo.ConvertTimeFromUtc(DateTime.SpecifyKind(utc, DateTimeKind.Utc), VietnamTimeZone);
 
     private static async Task<List<string>> GetRecipientsAsync(
         AppDbContext db,

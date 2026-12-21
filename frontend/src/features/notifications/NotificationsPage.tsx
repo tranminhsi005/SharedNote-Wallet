@@ -4,28 +4,31 @@ import { Bell, Check } from 'lucide-react';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { api } from '../../lib/apiClient';
 import type { Notification } from '../../lib/types';
-import { date } from '../../lib/format';
+import { date, unwrapList } from '../../lib/format';
 import { Button, Card, Empty, ErrorBox, Loading, PageHeader } from '../../components/ui';
 import type { AiDraftHandoffState } from '../ai-agent/types';
 
-const notificationTitle = (title?: string) => ({
+const NOTIFICATION_TITLES: Record<string, string> = {
   'New comment': 'Bình luận mới',
   'Note shared with you': 'Ghi chú được chia sẻ',
   'Note permission changed': 'Quyền ghi chú đã thay đổi',
   'Note access revoked': 'Đã thu hồi quyền truy cập',
-  'Sắp đến hạn công việc': 'Sắp đến hạn công việc',
-  'Công việc đã quá hạn': 'Công việc đã quá hạn',
-  'Sắp vượt ngân sách': 'Sắp vượt ngân sách',
-  'Đã vượt ngân sách': 'Đã vượt ngân sách',
-}[title || ''] || title || 'Thông báo mới');
+};
+
+const NOTIFICATION_MESSAGES: Record<string, string> = {
+  'Someone shared a note with you.': 'Một người dùng đã chia sẻ ghi chú với bạn.',
+  'Your permission for a shared note has been changed.': 'Quyền truy cập ghi chú được chia sẻ của bạn đã thay đổi.',
+  'Your access to a shared note has been revoked.': 'Quyền truy cập ghi chú được chia sẻ của bạn đã bị thu hồi.',
+};
+
+const notificationTitle = (title?: string) =>
+  (title && NOTIFICATION_TITLES[title]) || title || 'Thông báo mới';
+
 const notificationMessage = (message?: string) => {
   if (!message) return 'Bạn có một cập nhật mới trong SharedNote.';
   const comment = message.match(/^(.+) commented on your note\.$/);
   if (comment) return `${comment[1]} đã bình luận trên ghi chú của bạn.`;
-  if (message === 'Someone shared a note with you.') return 'Một người dùng đã chia sẻ ghi chú với bạn.';
-  if (message === 'Your permission for a shared note has been changed.') return 'Quyền truy cập ghi chú được chia sẻ của bạn đã thay đổi.';
-  if (message === 'Your access to a shared note has been revoked.') return 'Quyền truy cập ghi chú được chia sẻ của bạn đã bị thu hồi.';
-  return message;
+  return NOTIFICATION_MESSAGES[message] || message;
 };
 
 export function NotificationsPage() {
@@ -37,7 +40,7 @@ export function NotificationsPage() {
     queryKey: ['notifications'],
     queryFn: async () => {
       const response = await api.get<any>('/notifications');
-      return Array.isArray(response.data) ? response.data : response.data.data ?? response.data.items ?? [];
+      return unwrapList<Notification>(response.data);
     },
   });
   useEffect(() => {

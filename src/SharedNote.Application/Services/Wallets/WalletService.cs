@@ -1,5 +1,6 @@
-﻿using SharedNote.Application.Authorization.Wallets;
+using SharedNote.Application.Authorization.Wallets;
 using SharedNote.Application.Common.Exceptions;
+using SharedNote.Application.Common.Helpers;
 using SharedNote.Application.Constants;
 using SharedNote.Application.DTOs.Wallets;
 using SharedNote.Application.Interfaces;
@@ -39,7 +40,7 @@ public sealed class WalletService : IWalletService
         CreateWalletRequest request,
         CancellationToken cancellationToken = default)
     {
-        var userId = GetCurrentUserId();
+        var userId = _currentUserService.GetRequiredUserId();
 
         await using var dbTransaction =
             await _unitOfWork.BeginTransactionAsync();
@@ -53,7 +54,7 @@ public sealed class WalletService : IWalletService
                 request.Currency.Trim().ToUpperInvariant(),
                 request.InitialBalance,
                 request.AllowNegativeBalance,
-                NormalizeNullable(request.Description),
+                InputNormalizer.NormalizeNullable(request.Description),
                 request.MonthlyBudget);
 
             await _walletRepository.AddAsync(
@@ -75,20 +76,7 @@ public sealed class WalletService : IWalletService
                 WalletAuditEntityTypes.Wallet,
                 wallet.Id,
                 null,
-                new
-                {
-                    wallet.Id,
-                    wallet.OwnerId,
-                    wallet.Name,
-                    wallet.Type,
-                    wallet.Currency,
-                    wallet.InitialBalance,
-                    wallet.CurrentBalance,
-                    wallet.AllowNegativeBalance,
-                    wallet.MonthlyBudget,
-                    wallet.Description,
-                    wallet.IsActive
-                });
+                BuildAuditSnapshot(wallet));
 
             await _unitOfWork.SaveChangesAsync(
                 cancellationToken);
@@ -107,7 +95,7 @@ public sealed class WalletService : IWalletService
     public async Task<List<WalletResponse>> GetAllAsync(
         CancellationToken cancellationToken = default)
     {
-        var userId = GetCurrentUserId();
+        var userId = _currentUserService.GetRequiredUserId();
 
         var wallets =
             await _walletRepository.GetAccessibleAsync(
@@ -193,43 +181,17 @@ public sealed class WalletService : IWalletService
                     "Wallet was not found.");
             }
 
-            var oldValue = new
-            {
-                wallet.Id,
-                wallet.OwnerId,
-                wallet.Name,
-                wallet.Type,
-                wallet.Currency,
-                wallet.InitialBalance,
-                wallet.CurrentBalance,
-                wallet.AllowNegativeBalance,
-                wallet.MonthlyBudget,
-                wallet.Description,
-                wallet.IsActive
-            };
+            var oldValue = BuildAuditSnapshot(wallet);
 
             wallet.Update(
                 request.Name.Trim(),
                 request.Type.Trim(),
                 request.Currency.Trim().ToUpperInvariant(),
                 request.AllowNegativeBalance,
-                NormalizeNullable(request.Description),
+                InputNormalizer.NormalizeNullable(request.Description),
                 request.MonthlyBudget);
 
-            var newValue = new
-            {
-                wallet.Id,
-                wallet.OwnerId,
-                wallet.Name,
-                wallet.Type,
-                wallet.Currency,
-                wallet.InitialBalance,
-                wallet.CurrentBalance,
-                wallet.AllowNegativeBalance,
-                    wallet.MonthlyBudget,
-                wallet.Description,
-                wallet.IsActive
-            };
+            var newValue = BuildAuditSnapshot(wallet);
 
             await _auditLogService.LogAsync(
                 wallet.Id,
@@ -324,7 +286,7 @@ public sealed class WalletService : IWalletService
 
     public async Task HideSharedAsync(Guid walletId, CancellationToken cancellationToken = default)
     {
-        var userId = GetCurrentUserId();
+        var userId = _currentUserService.GetRequiredUserId();
         var member = await _memberRepository.GetAsync(walletId, userId, cancellationToken);
         if (member is null)
             throw new NotFoundException("Ví chia sẻ không tồn tại trong danh sách của bạn.");
@@ -332,35 +294,20 @@ public sealed class WalletService : IWalletService
         await _unitOfWork.SaveChangesAsync(cancellationToken);
     }
 
-    private Guid GetCurrentUserId()
+    private static object BuildAuditSnapshot(Wallet wallet) => new
     {
-        if (!_currentUserService.IsAuthenticated)
-        {
-            throw new UnauthorizedException(
-                "Authentication is required.");
-        }
-
-        var userId = _currentUserService.UserId;
-
-        if (!userId.HasValue)
-        {
-            throw new UnauthorizedException(
-                "Authentication is invalid.");
-        }
-
-        return userId.Value;
-    }
-
-    private static string? NormalizeNullable(
-        string? value)
-    {
-        if (string.IsNullOrWhiteSpace(value))
-        {
-            return null;
-        }
-
-        return value.Trim();
-    }
+        wallet.Id,
+        wallet.OwnerId,
+        wallet.Name,
+        wallet.Type,
+        wallet.Currency,
+        wallet.InitialBalance,
+        wallet.CurrentBalance,
+        wallet.AllowNegativeBalance,
+        wallet.MonthlyBudget,
+        wallet.Description,
+        wallet.IsActive
+    };
 
     private static WalletResponse MapToResponse(
         Wallet wallet,

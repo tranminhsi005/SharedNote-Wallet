@@ -124,8 +124,9 @@ public sealed class ReportService : IReportService
             .ToListAsync(cancellationToken);
 
         var accessibleWalletIds = accessibleWallets.Select(w => w.Id).ToHashSet();
-        var filteredWalletIds = query.WalletId.HasValue && accessibleWalletIds.Contains(query.WalletId.Value)
-            ? new HashSet<Guid> { query.WalletId.Value }
+        var hasSelectedWallet = query.WalletId.HasValue && accessibleWalletIds.Contains(query.WalletId.Value);
+        var filteredWalletIds = hasSelectedWallet
+            ? new HashSet<Guid> { query.WalletId!.Value }
             : accessibleWalletIds;
 
         // 4. Transactions in period across accessible (or selected) wallets
@@ -148,87 +149,21 @@ public sealed class ReportService : IReportService
                 })
                 .ToListAsync(cancellationToken);
 
-        // Wallet stats over period (for all accessible wallets if no filter, or selected wallet)
-        var walletTxGroups = rawTransactions
-            .GroupBy(tx => tx.WalletId)
-            .ToDictionary(
-                g => g.Key,
-                g => new
-                {
-                    Income = g.Where(x => x.Type == (int)WalletTransactionType.Income).Sum(x => x.Amount),
-                    Expense = g.Where(x => x.Type == (int)WalletTransactionType.Expense).Sum(x => x.Amount),
-                    Count = g.Count()
-                });
+        var reportWallets = hasSelectedWallet
+            ? accessibleWallets.Where(w => w.Id == query.WalletId!.Value).ToList()
+            : accessibleWallets;
 
-        var reportWallets = (query.WalletId.HasValue && accessibleWalletIds.Contains(query.WalletId.Value)
-            ? accessibleWallets.Where(w => w.Id == query.WalletId.Value)
-            : accessibleWallets).ToList();
+        var walletRows = reportWallets.Select(w => new WalletRow(
+            w.Id,
+            w.Name,
+            w.Type,
+            w.Currency,
+            w.InitialBalance,
+            w.CurrentBalance,
+            w.MonthlyBudget)).ToList();
 
-        var walletItems = reportWallets.Select(w =>
-        {
-            var agg = walletTxGroups.GetValueOrDefault(w.Id);
-            var inc = agg?.Income ?? 0m;
-            var exp = agg?.Expense ?? 0m;
-            return new WalletReportItem
-            {
-                Id = w.Id,
-                Name = w.Name,
-                Type = w.Type,
-                Currency = w.Currency,
-                InitialBalance = w.InitialBalance,
-                CurrentBalance = w.CurrentBalance,
-                MonthlyBudget = w.MonthlyBudget,
-                IncomeInPeriod = inc,
-                ExpenseInPeriod = exp,
-                NetInPeriod = inc - exp,
-                TransactionCount = agg?.Count ?? 0,
-                IsOverBudget = w.MonthlyBudget is > 0 && exp > w.MonthlyBudget.Value,
-                IsNegative = w.CurrentBalance < 0m
-            };
-        }).ToList();
-
-        var primaryCurrency = walletItems
-            .GroupBy(w => w.Currency)
-            .OrderByDescending(g => g.Count())
-            .Select(g => g.Key)
-            .FirstOrDefault() ?? "VND";
-
-        var currencyTotals = walletItems
-            .GroupBy(w => w.Currency)
-            .Select(g => new WalletCurrencySummary
-            {
-                Currency = g.Key,
-                WalletCount = g.Count(),
-                TotalBalance = g.Sum(x => x.CurrentBalance),
-                TotalIncome = g.Sum(x => x.IncomeInPeriod),
-                TotalExpense = g.Sum(x => x.ExpenseInPeriod)
-            })
-            .ToList();
-
-        var walletsSection = new WalletsReportSection
-        {
-            TotalWallets = walletItems.Count,
-            PrimaryCurrency = primaryCurrency,
-            TotalBalancePrimaryCurrency = walletItems.Where(w => w.Currency == primaryCurrency).Sum(w => w.CurrentBalance),
-            OverBudgetOrNegativeCount = walletItems.Count(w => w.IsNegative || w.IsOverBudget),
-            TotalIncomeInPeriod = walletItems.Where(w => w.Currency == primaryCurrency).Sum(w => w.IncomeInPeriod),
-            TotalExpenseInPeriod = walletItems.Where(w => w.Currency == primaryCurrency).Sum(w => w.ExpenseInPeriod),
-            CurrencyTotals = currencyTotals,
-            BarSeries = walletItems.Take(10).Select(w => new ReportBarBucket(
-                w.Id.ToString(),
-                w.Name,
-                w.CurrentBalance,
-                w.ExpenseInPeriod,
-                w.IncomeInPeriod)).ToList(),
-            PieSlices = walletItems.Take(8).Select((w, idx) => new ReportPieSlice(
-                w.Id.ToString(),
-                w.Name,
-                w.CurrentBalance,
-                w.IsNegative || w.IsOverBudget
-                    ? "danger"
-                    : idx % 3 == 0 ? "accent" : idx % 3 == 1 ? "white" : "lime-soft")).ToList(),
-            Items = walletItems
-        };
+        var txAggRows = rawTransactions.Select(tx => new TransactionAggRow(tx.WalletId, tx.Type, tx.Amount)).ToList();
+        var (walletsSection, primaryCurrency) = BuildWalletsSection(walletRows, txAggRows);
 
         var walletLookup = accessibleWallets.ToDictionary(w => w.Id, w => new { w.Name, w.Currency });
         var txRows = rawTransactions.Select(t =>
@@ -262,19 +197,119 @@ public sealed class ReportService : IReportService
         };
     }
 
+    private static (WalletsReportSection Section, string PrimaryCurrency) BuildWalletsSection(
+        List<WalletRow> reportWallets,
+        List<TransactionAggRow> transactions)
+    {
+        var walletTxGroups = transactions
+            .GroupBy(tx => tx.WalletId)
+            .ToDictionary(
+                g => g.Key,
+                g => (
+                    Income: g.Where(x => x.Type == (int)WalletTransactionType.Income).Sum(x => x.Amount),
+                    Expense: g.Where(x => x.Type == (int)WalletTransactionType.Expense).Sum(x => x.Amount),
+                    Count: g.Count()));
+
+        var walletItems = reportWallets.Select(w =>
+        {
+            var hasAgg = walletTxGroups.TryGetValue(w.Id, out var agg);
+            var inc = hasAgg ? agg.Income : 0m;
+            var exp = hasAgg ? agg.Expense : 0m;
+            return new WalletReportItem
+            {
+                Id = w.Id,
+                Name = w.Name,
+                Type = w.Type,
+                Currency = w.Currency,
+                InitialBalance = w.InitialBalance,
+                CurrentBalance = w.CurrentBalance,
+                MonthlyBudget = w.MonthlyBudget,
+                IncomeInPeriod = inc,
+                ExpenseInPeriod = exp,
+                NetInPeriod = inc - exp,
+                TransactionCount = hasAgg ? agg.Count : 0,
+                IsOverBudget = w.MonthlyBudget is > 0 && exp > w.MonthlyBudget.Value,
+                IsNegative = w.CurrentBalance < 0m
+            };
+        }).ToList();
+
+        var primaryCurrency = walletItems
+            .GroupBy(w => w.Currency)
+            .OrderByDescending(g => g.Count())
+            .Select(g => g.Key)
+            .FirstOrDefault() ?? "VND";
+
+        var currencyTotals = walletItems
+            .GroupBy(w => w.Currency)
+            .Select(g => new WalletCurrencySummary
+            {
+                Currency = g.Key,
+                WalletCount = g.Count(),
+                TotalBalance = g.Sum(x => x.CurrentBalance),
+                TotalIncome = g.Sum(x => x.IncomeInPeriod),
+                TotalExpense = g.Sum(x => x.ExpenseInPeriod)
+            })
+            .ToList();
+
+        var section = new WalletsReportSection
+        {
+            TotalWallets = walletItems.Count,
+            PrimaryCurrency = primaryCurrency,
+            TotalBalancePrimaryCurrency = walletItems.Where(w => w.Currency == primaryCurrency).Sum(w => w.CurrentBalance),
+            OverBudgetOrNegativeCount = walletItems.Count(w => w.IsNegative || w.IsOverBudget),
+            TotalIncomeInPeriod = walletItems.Where(w => w.Currency == primaryCurrency).Sum(w => w.IncomeInPeriod),
+            TotalExpenseInPeriod = walletItems.Where(w => w.Currency == primaryCurrency).Sum(w => w.ExpenseInPeriod),
+            CurrencyTotals = currencyTotals,
+            BarSeries = walletItems.Take(10).Select(w => new ReportBarBucket(
+                w.Id.ToString(),
+                w.Name,
+                w.CurrentBalance,
+                w.ExpenseInPeriod,
+                w.IncomeInPeriod)).ToList(),
+            PieSlices = walletItems.Take(8).Select((w, idx) => new ReportPieSlice(
+                w.Id.ToString(),
+                w.Name,
+                w.CurrentBalance,
+                w.IsNegative || w.IsOverBudget
+                    ? "danger"
+                    : idx % 3 == 0 ? "accent" : idx % 3 == 1 ? "white" : "lime-soft")).ToList(),
+            Items = walletItems
+        };
+
+        return (section, primaryCurrency);
+    }
+
+    private static List<T>[] GroupIntoBuckets<T>(
+        List<T> rows,
+        List<TimeBucket> buckets,
+        Func<T, DateTime> localDateSelector)
+    {
+        var grouped = new List<T>[buckets.Count];
+        for (var i = 0; i < buckets.Count; i++)
+            grouped[i] = [];
+
+        foreach (var row in rows)
+        {
+            var date = localDateSelector(row);
+            for (var i = 0; i < buckets.Count; i++)
+            {
+                if (date >= buckets[i].StartLocal && date <= buckets[i].EndLocal)
+                    grouped[i].Add(row);
+            }
+        }
+
+        return grouped;
+    }
+
     private static NotesReportSection BuildNotesSection(
         List<NoteRow> rows,
         List<TimeBucket> buckets,
         TimeSpan localOffset)
     {
-        var barSeries = buckets.Select(b =>
+        var grouped = GroupIntoBuckets(rows, buckets, r => r.UpdatedAt.Add(localOffset).Date);
+        var barSeries = buckets.Select((b, idx) =>
         {
-            var inBucket = rows.Where(r =>
-            {
-                var d = r.UpdatedAt.Add(localOffset).Date;
-                return d >= b.StartLocal && d <= b.EndLocal;
-            }).ToList();
-
+            var inBucket = grouped[idx];
             var expired = inBucket.Count(r => r.IsExpired);
             var active = inBucket.Count - expired;
             return new ReportBarBucket(b.Key, b.Label, active, expired, 0m);
@@ -321,14 +356,10 @@ public sealed class ReportService : IReportService
         List<TimeBucket> buckets,
         TimeSpan localOffset)
     {
-        var barSeries = buckets.Select(b =>
+        var grouped = GroupIntoBuckets(rows, buckets, r => (r.DueDate ?? r.CreatedAt).Add(localOffset).Date);
+        var barSeries = buckets.Select((b, idx) =>
         {
-            var inBucket = rows.Where(r =>
-            {
-                var anchor = (r.DueDate ?? r.CreatedAt).Add(localOffset).Date;
-                return anchor >= b.StartLocal && anchor <= b.EndLocal;
-            }).ToList();
-
+            var inBucket = grouped[idx];
             var completed = inBucket.Count(r => r.IsCompleted);
             var overdue = inBucket.Count(r => r.IsOverdue);
             var pending = inBucket.Count(r => !r.IsCompleted && !r.IsOverdue);
@@ -347,10 +378,10 @@ public sealed class ReportService : IReportService
         if (overdueCount > 0) pieSlices.Add(new("overdue", "Quá hạn", overdueCount, "danger"));
 
         var prioritySlices = new List<ReportPieSlice>();
-        var p4 = rows.Count(r => r.Priority == 4);
-        var p3 = rows.Count(r => r.Priority == 3);
-        var p2 = rows.Count(r => r.Priority == 2);
-        var p1 = rows.Count(r => r.Priority == 1);
+        var p4 = rows.Count(r => r.Priority == (int)TodoPriority.Urgent);
+        var p3 = rows.Count(r => r.Priority == (int)TodoPriority.High);
+        var p2 = rows.Count(r => r.Priority == (int)TodoPriority.Medium);
+        var p1 = rows.Count(r => r.Priority == (int)TodoPriority.Low);
         if (p4 > 0) prioritySlices.Add(new("urgent", "Khẩn cấp", p4, "danger"));
         if (p3 > 0) prioritySlices.Add(new("high", "Cao", p3, "lime-soft"));
         if (p2 > 0) prioritySlices.Add(new("medium", "Trung bình", p2, "accent"));
@@ -389,14 +420,10 @@ public sealed class ReportService : IReportService
         List<TimeBucket> buckets,
         TimeSpan localOffset)
     {
-        var barSeries = buckets.Select(b =>
+        var grouped = GroupIntoBuckets(rows, buckets, r => r.TransactionDate.Add(localOffset).Date);
+        var barSeries = buckets.Select((b, idx) =>
         {
-            var inBucket = rows.Where(r =>
-            {
-                var d = r.TransactionDate.Add(localOffset).Date;
-                return d >= b.StartLocal && d <= b.EndLocal;
-            }).ToList();
-
+            var inBucket = grouped[idx];
             var income = inBucket.Where(r => r.Type == (int)WalletTransactionType.Income).Sum(r => r.Amount);
             var expense = inBucket.Where(r => r.Type == (int)WalletTransactionType.Expense).Sum(r => r.Amount);
             return new ReportBarBucket(b.Key, b.Label, income, expense, 0m);
@@ -546,4 +573,15 @@ public sealed class ReportService : IReportService
         DateTime? DueDate,
         DateTime CreatedAt,
         DateTime? CompletedAt);
+
+    private sealed record WalletRow(
+        Guid Id,
+        string Name,
+        string Type,
+        string Currency,
+        decimal InitialBalance,
+        decimal CurrentBalance,
+        decimal? MonthlyBudget);
+
+    private sealed record TransactionAggRow(Guid WalletId, int Type, decimal Amount);
 }

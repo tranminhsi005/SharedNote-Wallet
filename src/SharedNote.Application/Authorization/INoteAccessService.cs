@@ -1,6 +1,3 @@
-﻿using SharedNote.Application.Authorization;
-using SharedNote.Domain.Enums;
-
 namespace SharedNote.Application.Authorization;
 
 public interface INoteAccessService

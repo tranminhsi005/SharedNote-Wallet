@@ -170,3 +170,21 @@ export const PageHeader = ({
     {action}
   </header>
 );
+
+export const Modal = ({
+  id,
+  width,
+  maxHeight,
+  children,
+}: {
+  id: string;
+  width: string;
+  maxHeight?: string;
+  children: ReactNode;
+}) => (
+  <div id={id} className="overlay" style={{ display: "grid", placeItems: "center" }}>
+    <Card style={{ width, ...(maxHeight ? { maxHeight, overflowY: "auto" } : {}) }}>
+      {children}
+    </Card>
+  </div>
+);

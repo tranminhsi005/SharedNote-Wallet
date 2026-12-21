@@ -1,4 +1,4 @@
-﻿using SharedNote.Application.Authorization.Wallets;
+using SharedNote.Application.Authorization.Wallets;
 using SharedNote.Application.DTOs.WalletAuditLogs;
 using SharedNote.Application.Interfaces;
 using SharedNote.Application.Interfaces.Repositories;
@@ -10,9 +10,12 @@ namespace SharedNote.Application.Services.WalletsAuditLogs;
 
 public class WalletAuditLogService : IWalletAuditLogService
 {
+    private static readonly JsonSerializerOptions JsonOptions = new()
+    {
+        WriteIndented = false
+    };
     private readonly IWalletAuditLogRepository _repository;
     private readonly IWalletAccessService _walletAccessService;
-    private readonly JsonSerializerOptions _jsonOptions;
     private readonly ICurrentUserService _currentUserService;
 
     public WalletAuditLogService(
@@ -23,11 +26,6 @@ public class WalletAuditLogService : IWalletAuditLogService
         _repository = repository;
         _walletAccessService = walletAccessService;
         _currentUserService = currentUserService;
-
-        _jsonOptions = new JsonSerializerOptions
-        {
-            WriteIndented = false
-        };
     }
 
     public async Task LogAsync(
@@ -73,6 +71,6 @@ public class WalletAuditLogService : IWalletAuditLogService
 
         return JsonSerializer.Serialize(
             value,
-            _jsonOptions);
+            JsonOptions);
     }
 }

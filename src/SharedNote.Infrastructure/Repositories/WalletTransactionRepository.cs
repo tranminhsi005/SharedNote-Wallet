@@ -122,62 +122,16 @@ public class WalletTransactionRepository
         int totalItems =
             await query.CountAsync();
 
-        // Sorting
-        if (request.SortBy.Equals(
-                "amount",
-                StringComparison.OrdinalIgnoreCase))
+        var isAsc = request.SortDirection.Equals("asc", StringComparison.OrdinalIgnoreCase);
+        query = (request.SortBy.ToLowerInvariant(), isAsc) switch
         {
-            if (request.SortDirection.Equals(
-                    "asc",
-                    StringComparison.OrdinalIgnoreCase))
-            {
-                query = query
-                    .OrderBy(x => x.Amount)
-                    .ThenBy(x => x.Id);
-            }
-            else
-            {
-                query = query
-                    .OrderByDescending(x => x.Amount)
-                    .ThenByDescending(x => x.Id);
-            }
-        }
-        else if (request.SortBy.Equals(
-                     "createdAt",
-                     StringComparison.OrdinalIgnoreCase))
-        {
-            if (request.SortDirection.Equals(
-                    "asc",
-                    StringComparison.OrdinalIgnoreCase))
-            {
-                query = query
-                    .OrderBy(x => x.CreatedAt)
-                    .ThenBy(x => x.Id);
-            }
-            else
-            {
-                query = query
-                    .OrderByDescending(x => x.CreatedAt)
-                    .ThenByDescending(x => x.Id);
-            }
-        }
-        else
-        {
-            if (request.SortDirection.Equals(
-                    "asc",
-                    StringComparison.OrdinalIgnoreCase))
-            {
-                query = query
-                    .OrderBy(x => x.TransactionDate)
-                    .ThenBy(x => x.Id);
-            }
-            else
-            {
-                query = query
-                    .OrderByDescending(x => x.TransactionDate)
-                    .ThenByDescending(x => x.Id);
-            }
-        }
+            ("amount", true) => query.OrderBy(x => x.Amount).ThenBy(x => x.Id),
+            ("amount", false) => query.OrderByDescending(x => x.Amount).ThenByDescending(x => x.Id),
+            ("createdat", true) => query.OrderBy(x => x.CreatedAt).ThenBy(x => x.Id),
+            ("createdat", false) => query.OrderByDescending(x => x.CreatedAt).ThenByDescending(x => x.Id),
+            (_, true) => query.OrderBy(x => x.TransactionDate).ThenBy(x => x.Id),
+            (_, false) => query.OrderByDescending(x => x.TransactionDate).ThenByDescending(x => x.Id)
+        };
 
         int skip =
             (request.Page - 1) * request.PageSize;

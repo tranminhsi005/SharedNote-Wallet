@@ -42,9 +42,7 @@ public sealed class ShAgentDataService : IShAgentDataService
         var unreadNotifications = await _db.Notifications.AsNoTracking()
             .CountAsync(n => n.UserId == currentUserId && !n.IsRead, cancellationToken);
 
-        var accessibleNotes = await _db.Notes.AsNoTracking()
-            .Where(n => n.DeletedAt == null &&
-                        (n.OwnerId == currentUserId || n.Shares.Any(s => s.UserId == currentUserId)))
+        var accessibleNotes = await QueryAccessibleNotes(currentUserId)
             .OrderByDescending(n => n.IsPinned)
             .ThenByDescending(n => n.UpdatedAt)
             .Take(40)
@@ -123,35 +121,29 @@ public sealed class ShAgentDataService : IShAgentDataService
         string? clientNowIso,
         CancellationToken cancellationToken = default)
     {
-        var rawNotes = await _db.Notes.AsNoTracking()
-            .Where(x => x.DeletedAt == null &&
-                        (x.OwnerId == currentUserId || x.Shares.Any(s => s.UserId == currentUserId)))
+        var notes = (await QueryAccessibleNotes(currentUserId)
             .OrderByDescending(x => x.UpdatedAt)
             .Take(100)
             .Select(x => new { x.Id, x.Title, x.OwnerId })
-            .ToListAsync(cancellationToken);
-
-        var notes = rawNotes
+            .ToListAsync(cancellationToken))
             .Select(x => new VoiceDraftTargetItem
             {
                 Id = x.Id,
-                Name = string.IsNullOrWhiteSpace(x.Title) ? "Ghi chú không tiêu đề" : x.Title,
+                Name = DisplayNoteTitle(x.Title),
                 CanManage = x.OwnerId == currentUserId
             })
             .ToList();
 
-        var rawTrash = await _db.Notes.AsNoTracking()
+        var trashNotes = (await _db.Notes.AsNoTracking()
             .Where(x => x.DeletedAt != null && x.OwnerId == currentUserId)
             .OrderByDescending(x => x.UpdatedAt)
             .Take(50)
             .Select(x => new { x.Id, x.Title })
-            .ToListAsync(cancellationToken);
-
-        var trashNotes = rawTrash
+            .ToListAsync(cancellationToken))
             .Select(x => new VoiceDraftTargetItem
             {
                 Id = x.Id,
-                Name = string.IsNullOrWhiteSpace(x.Title) ? "Ghi chú không tiêu đề" : x.Title,
+                Name = DisplayNoteTitle(x.Title),
                 CanManage = true
             })
             .ToList();
@@ -166,24 +158,18 @@ public sealed class ShAgentDataService : IShAgentDataService
             })
             .ToList();
 
-        var rawTodos = await _db.Todos.AsNoTracking()
-            .Where(x => x.Note.DeletedAt == null &&
-                        (x.Note.OwnerId == currentUserId || x.Note.Shares.Any(s => s.UserId == currentUserId)))
+        var todos = await QueryAccessibleTodos(currentUserId)
             .OrderBy(x => x.IsCompleted)
             .ThenBy(x => x.DueDate)
             .ThenByDescending(x => x.CreatedAt)
             .Take(120)
-            .Select(x => new { x.Id, x.NoteId, x.Title })
-            .ToListAsync(cancellationToken);
-
-        var todos = rawTodos
             .Select(x => new VoiceDraftTodoItem
             {
                 Id = x.Id,
                 NoteId = x.NoteId,
                 Title = x.Title
             })
-            .ToList();
+            .ToListAsync(cancellationToken);
 
         var walletIds = wallets.Select(w => w.Id).ToList();
         var transactions = walletIds.Count == 0
@@ -307,119 +293,7 @@ public sealed class ShAgentDataService : IShAgentDataService
             case "update_todo":
             case "open_todo":
             case "toggle_todo":
-            {
-                var fallbackId = draft.TargetId ?? (pageContext?.ActiveEntityType == "note" ? pageContext.ActiveEntityId : null);
-                var note = await FindAccessibleNoteAsync(currentUserId, fallbackId, draft.TargetName ?? draft.SearchQuery, includeTrash: false, cancellationToken);
-
-                if (intent == "create_todo" && note is null && !draft.TargetId.HasValue && string.IsNullOrWhiteSpace(draft.TargetName))
-                {
-                    return new ShAgentTargetValidationResult { IsValid = true };
-                }
-
-                if (intent == "open_todo" && note is null && draft.TodoId is Guid todoLookupId)
-                {
-                    var todoMatch = await _db.Todos.AsNoTracking()
-                        .Where(t => t.Id == todoLookupId && t.Note.DeletedAt == null &&
-                                    (t.Note.OwnerId == currentUserId || t.Note.Shares.Any(s => s.UserId == currentUserId)))
-                        .Select(t => new { t.Id, t.NoteId, t.Title, NoteTitle = t.Note.Title })
-                        .FirstOrDefaultAsync(cancellationToken);
-                    if (todoMatch is not null)
-                    {
-                        draft.TargetType = "note";
-                        draft.TargetId = todoMatch.NoteId;
-                        draft.TargetName = todoMatch.NoteTitle;
-                        return new ShAgentTargetValidationResult { IsValid = true, TargetLabel = todoMatch.Title };
-                    }
-                }
-
-                if (intent == "open_todo" && note is null)
-                {
-                    return new ShAgentTargetValidationResult { IsValid = true };
-                }
-
-                if (note is null)
-                {
-                    var accessibleNotes = await _db.Notes.AsNoTracking()
-                        .Where(n => n.DeletedAt == null &&
-                                    (n.OwnerId == currentUserId || n.Shares.Any(s => s.UserId == currentUserId)))
-                        .OrderByDescending(n => n.IsPinned)
-                        .ThenByDescending(n => n.UpdatedAt)
-                        .Take(8)
-                        .Select(n => new
-                        {
-                            n.Id,
-                            Title = string.IsNullOrWhiteSpace(n.Title) ? "Ghi chú không tiêu đề" : n.Title
-                        })
-                        .ToListAsync(cancellationToken);
-
-                    if (accessibleNotes.Count == 0)
-                    {
-                        return new ShAgentTargetValidationResult
-                        {
-                            IsValid = false,
-                            ErrorMessage = "Bạn chưa có ghi chú nào để thực hiện thao tác này. Bạn có muốn mình mở trang tạo ghi chú mới không?"
-                        };
-                    }
-
-                    var choices = accessibleNotes
-                        .Select(n => new ShAgentChoiceOption
-                        {
-                            Id = n.Id.ToString(),
-                            Label = n.Title
-                        })
-                        .ToList();
-
-                    var noteHint = draft.TargetName ?? draft.SearchQuery;
-                    var msg = string.IsNullOrWhiteSpace(noteHint)
-                        ? "Bạn muốn chọn ghi chú nào cho thao tác này?"
-                        : $"Mình không tìm thấy ghi chú \"{noteHint}\" trong tài khoản của bạn. Bạn muốn chọn ghi chú nào trong các ghi chú hiện có?";
-
-                    return new ShAgentTargetValidationResult
-                    {
-                        IsValid = false,
-                        NeedsSelection = true,
-                        MissingTargetKind = "note",
-                        AvailableChoices = choices,
-                        ErrorMessage = msg
-                    };
-                }
-
-                if (intent == "share_note" && !note.CanManage)
-                {
-                    return new ShAgentTargetValidationResult { IsValid = false, ErrorMessage = "Chỉ chủ sở hữu ghi chú mới có quyền chia sẻ ghi chú này." };
-                }
-
-                if (intent is "update_note" or "create_todo" or "update_todo" or "toggle_todo" && !note.CanEdit)
-                {
-                    return new ShAgentTargetValidationResult { IsValid = false, ErrorMessage = "Bạn chỉ có quyền xem hoặc bình luận trên ghi chú này, không thể chỉnh sửa." };
-                }
-
-                if (intent == "add_comment" && !note.CanComment)
-                {
-                    return new ShAgentTargetValidationResult { IsValid = false, ErrorMessage = "Bạn chỉ có quyền xem trên ghi chú này, không có quyền bình luận." };
-                }
-
-                if (intent is "update_todo" or "toggle_todo" && draft.TodoId is Guid todoId)
-                {
-                    var ownsTodo = await _db.Todos.AsNoTracking()
-                        .AnyAsync(t => t.Id == todoId && t.NoteId == note.Id, cancellationToken);
-                    if (!ownsTodo)
-                        return new ShAgentTargetValidationResult { IsValid = false, ErrorMessage = "Công việc được chọn không thuộc ghi chú này." };
-                }
-
-                if (intent == "update_comment" && draft.CommentId is Guid commentId)
-                {
-                    var canEditComment = await _db.Comments.AsNoTracking()
-                        .AnyAsync(c => c.Id == commentId && c.NoteId == note.Id && c.UserId == currentUserId && c.DeletedAt == null, cancellationToken);
-                    if (!canEditComment)
-                        return new ShAgentTargetValidationResult { IsValid = false, ErrorMessage = "Bạn chỉ có thể sửa bình luận của chính mình trong ghi chú này." };
-                }
-
-                draft.TargetType = "note";
-                draft.TargetId = note.Id;
-                draft.TargetName = note.Title;
-                return new ShAgentTargetValidationResult { IsValid = true, TargetLabel = note.Title };
-            }
+                return await ValidateNoteTargetAsync(currentUserId, intent, draft, pageContext, cancellationToken);
 
             case "open_wallet":
             case "update_wallet":
@@ -429,139 +303,243 @@ public sealed class ShAgentDataService : IShAgentDataService
             case "find_transaction":
             case "create_transfer":
             case "view_wallet_report":
-            {
-                if (intent == "view_wallet_report")
-                {
-                    var reportDomain = draft.ReportDomain?.Trim().ToLowerInvariant();
-                    if (reportDomain is "notes" or "todos" &&
-                        !draft.TargetId.HasValue &&
-                        string.IsNullOrWhiteSpace(draft.TargetName))
-                    {
-                        draft.TargetType = null;
-                        return new ShAgentTargetValidationResult
-                        {
-                            IsValid = true,
-                            TargetLabel = reportDomain == "notes" ? "Báo cáo Ghi chú" : "Báo cáo Công việc"
-                        };
-                    }
-                }
-
-                var fallbackWalletId = intent == "create_transfer"
-                    ? (draft.FromWalletId ?? draft.TargetId ?? (pageContext?.ActiveEntityType == "wallet" ? pageContext.ActiveEntityId : null))
-                    : (draft.TargetId ?? (pageContext?.ActiveEntityType == "wallet" ? pageContext.ActiveEntityId : null));
-
-                var walletNameHint = intent == "create_transfer"
-                    ? (draft.FromWalletName ?? draft.TargetName)
-                    : (draft.TargetName ?? draft.SearchQuery);
-
-                var wallet = await FindAccessibleWalletAsync(currentUserId, fallbackWalletId, walletNameHint, cancellationToken);
-                if (intent == "view_wallet_report" && wallet is null && !fallbackWalletId.HasValue && string.IsNullOrWhiteSpace(walletNameHint))
-                {
-                    var domainLabel = draft.ReportDomain?.Trim().ToLowerInvariant() switch
-                    {
-                        "notes" => "Báo cáo Ghi chú",
-                        "todos" => "Báo cáo Công việc",
-                        "wallets" => "Báo cáo Ví",
-                        "transactions" => "Báo cáo Giao dịch",
-                        _ => "Báo cáo tổng quan"
-                    };
-                    return new ShAgentTargetValidationResult { IsValid = true, TargetLabel = domainLabel };
-                }
-
-                if (wallet is null)
-                {
-                    var allWallets = await GetAccessibleWalletSummariesAsync(currentUserId, cancellationToken);
-                    var eligible = intent is "share_wallet" or "update_wallet"
-                        ? allWallets.Where(w => w.Role == WalletMemberRole.Owner).ToList()
-                        : intent is "create_transaction" or "update_transaction" or "create_transfer"
-                            ? allWallets.Where(w => w.Role != WalletMemberRole.Viewer).ToList()
-                            : allWallets;
-
-                    if (eligible.Count == 0)
-                    {
-                        return new ShAgentTargetValidationResult
-                        {
-                            IsValid = false,
-                            ErrorMessage = allWallets.Count == 0
-                                ? "Bạn chưa có ví nào để thực hiện thao tác này. Bạn có muốn mình mở trang tạo ví mới không?"
-                                : "Bạn không có ví nào có đủ quyền để thực hiện thao tác này."
-                        };
-                    }
-
-                    var choices = eligible
-                        .Take(8)
-                        .Select(w => new ShAgentChoiceOption
-                        {
-                            Id = w.Id.ToString(),
-                            Label = w.Name
-                        })
-                        .ToList();
-
-                    var promptMsg = string.IsNullOrWhiteSpace(walletNameHint)
-                        ? (intent == "create_transaction"
-                            ? "Bạn muốn chọn ví nào cho giao dịch này?"
-                            : intent == "create_transfer"
-                                ? "Bạn muốn chuyển tiền từ ví nào?"
-                                : "Bạn muốn chọn ví nào cho thao tác này?")
-                        : $"Mình không tìm thấy ví \"{walletNameHint}\" trong tài khoản của bạn. Bạn muốn chọn ví nào trong các ví hiện có?";
-
-                    return new ShAgentTargetValidationResult
-                    {
-                        IsValid = false,
-                        NeedsSelection = true,
-                        MissingTargetKind = "wallet",
-                        AvailableChoices = choices,
-                        ErrorMessage = promptMsg
-                    };
-                }
-
-                if (intent is "share_wallet" or "update_wallet" && wallet.Role != WalletMemberRole.Owner)
-                {
-                    return new ShAgentTargetValidationResult { IsValid = false, ErrorMessage = "Chỉ chủ sở hữu (Owner) mới có quyền sửa cấu hình hoặc quản lý thành viên ví." };
-                }
-
-                if (intent is "create_transaction" or "update_transaction" or "create_transfer" && wallet.Role == WalletMemberRole.Viewer)
-                {
-                    return new ShAgentTargetValidationResult { IsValid = false, ErrorMessage = "Bạn đang là Viewer của ví này nên không có quyền tạo/sửa giao dịch hoặc chuyển tiền." };
-                }
-
-                if (intent == "create_transfer" && (draft.ToWalletId.HasValue || !string.IsNullOrWhiteSpace(draft.ToWalletName)))
-                {
-                    var destWallet = await FindAccessibleWalletAsync(currentUserId, draft.ToWalletId, draft.ToWalletName, cancellationToken);
-                    if (destWallet is null)
-                    {
-                        draft.ToWalletId = null;
-                    }
-                    else
-                    {
-                        draft.ToWalletId = destWallet.Id;
-                        draft.ToWalletName = destWallet.Name;
-                    }
-                }
-
-                if (intent == "update_transaction" && draft.TransactionId is Guid txId)
-                {
-                    var txExists = await _db.WalletTransactions.AsNoTracking()
-                        .AnyAsync(t => t.Id == txId && t.WalletId == wallet.Id, cancellationToken);
-                    if (!txExists)
-                        draft.TransactionId = null;
-                }
-
-                draft.TargetType = "wallet";
-                draft.TargetId = wallet.Id;
-                draft.TargetName = wallet.Name;
-                if (intent == "create_transfer")
-                {
-                    draft.FromWalletId = wallet.Id;
-                    draft.FromWalletName = wallet.Name;
-                }
-
-                return new ShAgentTargetValidationResult { IsValid = true, TargetLabel = wallet.Name };
-            }
+                return await ValidateWalletTargetAsync(currentUserId, intent, draft, pageContext, cancellationToken);
 
             default:
                 return new ShAgentTargetValidationResult { IsValid = true };
         }
+    }
+
+    private async Task<ShAgentTargetValidationResult> ValidateNoteTargetAsync(
+        Guid currentUserId,
+        string intent,
+        VoiceDraftPayload draft,
+        ShAgentPageContext? pageContext,
+        CancellationToken cancellationToken)
+    {
+        var fallbackId = draft.TargetId ?? GetActiveEntityId(pageContext, "note");
+        var note = await FindAccessibleNoteAsync(currentUserId, fallbackId, draft.TargetName ?? draft.SearchQuery, includeTrash: false, cancellationToken);
+
+        if (intent == "create_todo" && note is null && !draft.TargetId.HasValue && string.IsNullOrWhiteSpace(draft.TargetName))
+            return new ShAgentTargetValidationResult { IsValid = true };
+
+        if (intent == "open_todo" && note is null && draft.TodoId is Guid todoLookupId)
+        {
+            var todoMatch = await QueryAccessibleTodos(currentUserId)
+                .Where(t => t.Id == todoLookupId)
+                .Select(t => new { t.Id, t.NoteId, t.Title, NoteTitle = t.Note.Title })
+                .FirstOrDefaultAsync(cancellationToken);
+            if (todoMatch is not null)
+            {
+                draft.TargetType = "note";
+                draft.TargetId = todoMatch.NoteId;
+                draft.TargetName = todoMatch.NoteTitle;
+                return new ShAgentTargetValidationResult { IsValid = true, TargetLabel = todoMatch.Title };
+            }
+        }
+
+        if (intent == "open_todo" && note is null)
+            return new ShAgentTargetValidationResult { IsValid = true };
+
+        if (note is null)
+        {
+            var accessibleNotes = await QueryAccessibleNotes(currentUserId)
+                .OrderByDescending(n => n.IsPinned)
+                .ThenByDescending(n => n.UpdatedAt)
+                .Take(8)
+                .Select(n => new
+                {
+                    n.Id,
+                    Title = string.IsNullOrWhiteSpace(n.Title) ? "Ghi chú không tiêu đề" : n.Title
+                })
+                .ToListAsync(cancellationToken);
+
+            if (accessibleNotes.Count == 0)
+            {
+                return new ShAgentTargetValidationResult
+                {
+                    IsValid = false,
+                    ErrorMessage = "Bạn chưa có ghi chú nào để thực hiện thao tác này. Bạn có muốn mình mở trang tạo ghi chú mới không?"
+                };
+            }
+
+            var choices = accessibleNotes
+                .Select(n => new ShAgentChoiceOption { Id = n.Id.ToString(), Label = n.Title })
+                .ToList();
+
+            var noteHint = draft.TargetName ?? draft.SearchQuery;
+            var msg = string.IsNullOrWhiteSpace(noteHint)
+                ? "Bạn muốn chọn ghi chú nào cho thao tác này?"
+                : $"Mình không tìm thấy ghi chú \"{noteHint}\" trong tài khoản của bạn. Bạn muốn chọn ghi chú nào trong các ghi chú hiện có?";
+
+            return new ShAgentTargetValidationResult
+            {
+                IsValid = false,
+                NeedsSelection = true,
+                MissingTargetKind = "note",
+                AvailableChoices = choices,
+                ErrorMessage = msg
+            };
+        }
+
+        if (intent == "share_note" && !note.CanManage)
+            return new ShAgentTargetValidationResult { IsValid = false, ErrorMessage = "Chỉ chủ sở hữu ghi chú mới có quyền chia sẻ ghi chú này." };
+
+        if (intent is "update_note" or "create_todo" or "update_todo" or "toggle_todo" && !note.CanEdit)
+            return new ShAgentTargetValidationResult { IsValid = false, ErrorMessage = "Bạn chỉ có quyền xem hoặc bình luận trên ghi chú này, không thể chỉnh sửa." };
+
+        if (intent == "add_comment" && !note.CanComment)
+            return new ShAgentTargetValidationResult { IsValid = false, ErrorMessage = "Bạn chỉ có quyền xem trên ghi chú này, không có quyền bình luận." };
+
+        if (intent is "update_todo" or "toggle_todo" && draft.TodoId is Guid todoId)
+        {
+            var ownsTodo = await _db.Todos.AsNoTracking()
+                .AnyAsync(t => t.Id == todoId && t.NoteId == note.Id, cancellationToken);
+            if (!ownsTodo)
+                return new ShAgentTargetValidationResult { IsValid = false, ErrorMessage = "Công việc được chọn không thuộc ghi chú này." };
+        }
+
+        if (intent == "update_comment" && draft.CommentId is Guid commentId)
+        {
+            var canEditComment = await _db.Comments.AsNoTracking()
+                .AnyAsync(c => c.Id == commentId && c.NoteId == note.Id && c.UserId == currentUserId && c.DeletedAt == null, cancellationToken);
+            if (!canEditComment)
+                return new ShAgentTargetValidationResult { IsValid = false, ErrorMessage = "Bạn chỉ có thể sửa bình luận của chính mình trong ghi chú này." };
+        }
+
+        draft.TargetType = "note";
+        draft.TargetId = note.Id;
+        draft.TargetName = note.Title;
+        return new ShAgentTargetValidationResult { IsValid = true, TargetLabel = note.Title };
+    }
+
+    private async Task<ShAgentTargetValidationResult> ValidateWalletTargetAsync(
+        Guid currentUserId,
+        string intent,
+        VoiceDraftPayload draft,
+        ShAgentPageContext? pageContext,
+        CancellationToken cancellationToken)
+    {
+        if (intent == "view_wallet_report")
+        {
+            var reportDomain = draft.ReportDomain?.Trim().ToLowerInvariant();
+            if (reportDomain is "notes" or "todos" &&
+                !draft.TargetId.HasValue &&
+                string.IsNullOrWhiteSpace(draft.TargetName))
+            {
+                draft.TargetType = null;
+                return new ShAgentTargetValidationResult
+                {
+                    IsValid = true,
+                    TargetLabel = reportDomain == "notes" ? "Báo cáo Ghi chú" : "Báo cáo Công việc"
+                };
+            }
+        }
+
+        var activeWalletId = GetActiveEntityId(pageContext, "wallet");
+        var fallbackWalletId = intent == "create_transfer"
+            ? (draft.FromWalletId ?? draft.TargetId ?? activeWalletId)
+            : (draft.TargetId ?? activeWalletId);
+
+        var walletNameHint = intent == "create_transfer"
+            ? (draft.FromWalletName ?? draft.TargetName)
+            : (draft.TargetName ?? draft.SearchQuery);
+
+        var wallet = await FindAccessibleWalletAsync(currentUserId, fallbackWalletId, walletNameHint, cancellationToken);
+        if (intent == "view_wallet_report" && wallet is null && !fallbackWalletId.HasValue && string.IsNullOrWhiteSpace(walletNameHint))
+        {
+            var domainLabel = draft.ReportDomain?.Trim().ToLowerInvariant() switch
+            {
+                "notes" => "Báo cáo Ghi chú",
+                "todos" => "Báo cáo Công việc",
+                "wallets" => "Báo cáo Ví",
+                "transactions" => "Báo cáo Giao dịch",
+                _ => "Báo cáo tổng quan"
+            };
+            return new ShAgentTargetValidationResult { IsValid = true, TargetLabel = domainLabel };
+        }
+
+        if (wallet is null)
+        {
+            var allWallets = await GetAccessibleWalletSummariesAsync(currentUserId, cancellationToken);
+            var eligible = intent is "share_wallet" or "update_wallet"
+                ? allWallets.Where(w => w.Role == WalletMemberRole.Owner).ToList()
+                : intent is "create_transaction" or "update_transaction" or "create_transfer"
+                    ? allWallets.Where(w => w.Role != WalletMemberRole.Viewer).ToList()
+                    : allWallets;
+
+            if (eligible.Count == 0)
+            {
+                return new ShAgentTargetValidationResult
+                {
+                    IsValid = false,
+                    ErrorMessage = allWallets.Count == 0
+                        ? "Bạn chưa có ví nào để thực hiện thao tác này. Bạn có muốn mình mở trang tạo ví mới không?"
+                        : "Bạn không có ví nào có đủ quyền để thực hiện thao tác này."
+                };
+            }
+
+            var choices = eligible
+                .Take(8)
+                .Select(w => new ShAgentChoiceOption { Id = w.Id.ToString(), Label = w.Name })
+                .ToList();
+
+            var promptMsg = string.IsNullOrWhiteSpace(walletNameHint)
+                ? (intent == "create_transaction"
+                    ? "Bạn muốn chọn ví nào cho giao dịch này?"
+                    : intent == "create_transfer"
+                        ? "Bạn muốn chuyển tiền từ ví nào?"
+                        : "Bạn muốn chọn ví nào cho thao tác này?")
+                : $"Mình không tìm thấy ví \"{walletNameHint}\" trong tài khoản của bạn. Bạn muốn chọn ví nào trong các ví hiện có?";
+
+            return new ShAgentTargetValidationResult
+            {
+                IsValid = false,
+                NeedsSelection = true,
+                MissingTargetKind = "wallet",
+                AvailableChoices = choices,
+                ErrorMessage = promptMsg
+            };
+        }
+
+        if (intent is "share_wallet" or "update_wallet" && wallet.Role != WalletMemberRole.Owner)
+            return new ShAgentTargetValidationResult { IsValid = false, ErrorMessage = "Chỉ chủ sở hữu (Owner) mới có quyền sửa cấu hình hoặc quản lý thành viên ví." };
+
+        if (intent is "create_transaction" or "update_transaction" or "create_transfer" && wallet.Role == WalletMemberRole.Viewer)
+            return new ShAgentTargetValidationResult { IsValid = false, ErrorMessage = "Bạn đang là Viewer của ví này nên không có quyền tạo/sửa giao dịch hoặc chuyển tiền." };
+
+        if (intent == "create_transfer" && (draft.ToWalletId.HasValue || !string.IsNullOrWhiteSpace(draft.ToWalletName)))
+        {
+            var destWallet = await FindAccessibleWalletAsync(currentUserId, draft.ToWalletId, draft.ToWalletName, cancellationToken);
+            if (destWallet is null)
+            {
+                draft.ToWalletId = null;
+            }
+            else
+            {
+                draft.ToWalletId = destWallet.Id;
+                draft.ToWalletName = destWallet.Name;
+            }
+        }
+
+        if (intent == "update_transaction" && draft.TransactionId is Guid txId)
+        {
+            var txExists = await _db.WalletTransactions.AsNoTracking()
+                .AnyAsync(t => t.Id == txId && t.WalletId == wallet.Id, cancellationToken);
+            if (!txExists)
+                draft.TransactionId = null;
+        }
+
+        draft.TargetType = "wallet";
+        draft.TargetId = wallet.Id;
+        draft.TargetName = wallet.Name;
+        if (intent == "create_transfer")
+        {
+            draft.FromWalletId = wallet.Id;
+            draft.FromWalletName = wallet.Name;
+        }
+
+        return new ShAgentTargetValidationResult { IsValid = true, TargetLabel = wallet.Name };
     }
 
     public async Task<ShAgentTodoCompletionResult> SetTodosCompletionAsync(
@@ -573,16 +551,11 @@ public sealed class ShAgentDataService : IShAgentDataService
         ShAgentPageContext? pageContext,
         CancellationToken cancellationToken = default)
     {
-        var preferredNoteId = noteIdHint
-            ?? (string.Equals(pageContext?.ActiveEntityType, "note", StringComparison.OrdinalIgnoreCase)
-                ? pageContext?.ActiveEntityId
-                : null);
+        var preferredNoteId = noteIdHint ?? GetActiveEntityId(pageContext, "note");
 
-        var accessibleTodos = await _db.Todos
+        var accessibleTodos = await QueryAccessibleTodos(currentUserId, asNoTracking: false)
             .Include(t => t.Note)
                 .ThenInclude(n => n.Shares)
-            .Where(t => t.Note.DeletedAt == null &&
-                        (t.Note.OwnerId == currentUserId || t.Note.Shares.Any(s => s.UserId == currentUserId)))
             .OrderByDescending(t => t.UpdatedAt)
             .ToListAsync(cancellationToken);
 
@@ -668,7 +641,7 @@ public sealed class ShAgentDataService : IShAgentDataService
             {
                 Id = todo.Id,
                 NoteId = todo.NoteId,
-                NoteTitle = string.IsNullOrWhiteSpace(todo.Note.Title) ? "Ghi chú không tiêu đề" : todo.Note.Title,
+                NoteTitle = DisplayNoteTitle(todo.Note.Title),
                 Title = todo.Title,
                 IsCompleted = todo.IsCompleted
             });
@@ -742,9 +715,7 @@ public sealed class ShAgentDataService : IShAgentDataService
         var limit = ClampLimit(GetInt(args, "limit"), 20, 50);
         var now = DateTime.UtcNow;
 
-        var query = _db.Notes.AsNoTracking()
-            .Where(n => n.DeletedAt == null &&
-                        (n.OwnerId == currentUserId || n.Shares.Any(s => s.UserId == currentUserId)));
+        var query = QueryAccessibleNotes(currentUserId);
 
         if (!string.IsNullOrWhiteSpace(keyword))
         {
@@ -792,7 +763,7 @@ public sealed class ShAgentDataService : IShAgentDataService
         ShAgentPageContext? pageContext,
         CancellationToken ct)
     {
-        var noteId = GetGuid(args, "noteId") ?? (pageContext?.ActiveEntityType == "note" ? pageContext.ActiveEntityId : null);
+        var noteId = GetGuid(args, "noteId") ?? GetActiveEntityId(pageContext, "note");
         var titleQuery = GetString(args, "titleQuery");
         var note = await FindAccessibleNoteAsync(currentUserId, noteId, titleQuery, includeTrash: false, ct);
         if (note is null)
@@ -836,7 +807,7 @@ public sealed class ShAgentDataService : IShAgentDataService
         ShAgentPageContext? pageContext,
         CancellationToken ct)
     {
-        var noteId = GetGuid(args, "noteId") ?? (pageContext?.ActiveEntityType == "note" ? pageContext.ActiveEntityId : null);
+        var noteId = GetGuid(args, "noteId") ?? GetActiveEntityId(pageContext, "note");
         var noteTitle = GetString(args, "noteTitle");
         var note = await FindAccessibleNoteAsync(currentUserId, noteId, noteTitle, includeTrash: false, ct);
         if (note is null)
@@ -890,9 +861,7 @@ public sealed class ShAgentDataService : IShAgentDataService
         var limit = ClampLimit(GetInt(args, "limit"), 30, 60);
         var now = DateTime.UtcNow;
 
-        var query = _db.Todos.AsNoTracking()
-            .Where(t => t.Note.DeletedAt == null &&
-                        (t.Note.OwnerId == currentUserId || t.Note.Shares.Any(s => s.UserId == currentUserId)));
+        var query = QueryAccessibleTodos(currentUserId);
 
         if (noteId.HasValue)
             query = query.Where(t => t.NoteId == noteId.Value);
@@ -952,7 +921,7 @@ public sealed class ShAgentDataService : IShAgentDataService
         ShAgentPageContext? pageContext,
         CancellationToken ct)
     {
-        var noteId = GetGuid(args, "noteId") ?? (pageContext?.ActiveEntityType == "note" ? pageContext.ActiveEntityId : null);
+        var noteId = GetGuid(args, "noteId") ?? GetActiveEntityId(pageContext, "note");
         var noteTitle = GetString(args, "noteTitle");
         var note = await FindAccessibleNoteAsync(currentUserId, noteId, noteTitle, includeTrash: false, ct);
         if (note is null)
@@ -1454,7 +1423,7 @@ public sealed class ShAgentDataService : IShAgentDataService
         ShAgentPageContext? pageContext,
         CancellationToken ct)
     {
-        var walletId = GetGuid(args, "walletId") ?? (pageContext?.ActiveEntityType == "wallet" ? pageContext.ActiveEntityId : null);
+        var walletId = GetGuid(args, "walletId") ?? GetActiveEntityId(pageContext, "wallet");
         var walletName = GetString(args, "walletName");
         var wallet = await FindAccessibleWalletAsync(currentUserId, walletId, walletName, ct);
         if (wallet is null)
@@ -1484,7 +1453,7 @@ public sealed class ShAgentDataService : IShAgentDataService
         ShAgentPageContext? pageContext,
         CancellationToken ct)
     {
-        var walletId = GetGuid(args, "walletId") ?? (pageContext?.ActiveEntityType == "wallet" ? pageContext.ActiveEntityId : null);
+        var walletId = GetGuid(args, "walletId") ?? GetActiveEntityId(pageContext, "wallet");
         var walletName = GetString(args, "walletName");
         var wallet = await FindAccessibleWalletAsync(currentUserId, walletId, walletName, ct);
         if (wallet is null)
@@ -1532,20 +1501,16 @@ public sealed class ShAgentDataService : IShAgentDataService
         if (term.Length < 1)
             return new { error = "Vui lòng cung cấp từ khóa tìm kiếm." };
 
-        var notes = await _db.Notes.AsNoTracking()
-            .Where(x => x.DeletedAt == null &&
-                        (x.OwnerId == currentUserId || x.Shares.Any(s => s.UserId == currentUserId)) &&
-                        (EF.Functions.ILike(x.Title, $"%{term}%") || EF.Functions.ILike(x.Content, $"%{term}%")))
+        var notes = await QueryAccessibleNotes(currentUserId)
+            .Where(x => EF.Functions.ILike(x.Title, $"%{term}%") || EF.Functions.ILike(x.Content, $"%{term}%"))
             .OrderByDescending(x => x.UpdatedAt)
             .Take(10)
             .Select(x => new { x.Id, x.Title, x.UpdatedAt })
             .ToListAsync(ct);
 
-        var todos = await _db.Todos.AsNoTracking()
-            .Where(x => x.Note.DeletedAt == null &&
-                        (x.Note.OwnerId == currentUserId || x.Note.Shares.Any(s => s.UserId == currentUserId)) &&
-                        (EF.Functions.ILike(x.Title, $"%{term}%") ||
-                         (x.Description != null && EF.Functions.ILike(x.Description, $"%{term}%"))))
+        var todos = await QueryAccessibleTodos(currentUserId)
+            .Where(x => EF.Functions.ILike(x.Title, $"%{term}%") ||
+                        (x.Description != null && EF.Functions.ILike(x.Description, $"%{term}%")))
             .OrderBy(x => x.DueDate)
             .Take(10)
             .Select(x => new { x.Id, x.NoteId, x.Title, x.DueDate, x.IsCompleted })
@@ -1584,9 +1549,8 @@ public sealed class ShAgentDataService : IShAgentDataService
 
     private async Task<object?> LoadActiveNoteSnapshotAsync(Guid currentUserId, Guid noteId, CancellationToken ct)
     {
-        var raw = await _db.Notes.AsNoTracking()
-            .Where(n => n.Id == noteId && n.DeletedAt == null &&
-                        (n.OwnerId == currentUserId || n.Shares.Any(s => s.UserId == currentUserId)))
+        var raw = await QueryAccessibleNotes(currentUserId)
+            .Where(n => n.Id == noteId)
             .Select(n => new
             {
                 n.Id,
@@ -1779,10 +1743,9 @@ public sealed class ShAgentDataService : IShAgentDataService
         bool includeTrash,
         CancellationToken ct)
     {
-        var baseQuery = _db.Notes.AsNoTracking()
-            .Where(n => includeTrash
-                ? (n.DeletedAt != null && n.OwnerId == currentUserId)
-                : (n.DeletedAt == null && (n.OwnerId == currentUserId || n.Shares.Any(s => s.UserId == currentUserId))));
+        var baseQuery = includeTrash
+            ? _db.Notes.AsNoTracking().Where(n => n.DeletedAt != null && n.OwnerId == currentUserId)
+            : QueryAccessibleNotes(currentUserId);
 
         if (noteId.HasValue)
         {
@@ -1798,16 +1761,7 @@ public sealed class ShAgentDataService : IShAgentDataService
                 .FirstOrDefaultAsync(ct);
 
             if (byId is not null)
-            {
-                var isOwner = byId.OwnerId == currentUserId;
-                return new AccessibleNoteSummary(
-                    byId.Id,
-                    byId.Title,
-                    byId.OwnerId,
-                    isOwner,
-                    isOwner || byId.Perm == NotePermission.Editor,
-                    isOwner || byId.Perm == NotePermission.Editor || byId.Perm == NotePermission.Commenter);
-            }
+                return ToAccessibleNoteSummary(byId.Id, byId.Title, byId.OwnerId, byId.Perm, currentUserId);
         }
 
         if (string.IsNullOrWhiteSpace(titleQuery))
@@ -1829,16 +1783,47 @@ public sealed class ShAgentDataService : IShAgentDataService
         var best = candidates.FirstOrDefault(c => string.Equals(c.Title.Trim(), needle, StringComparison.OrdinalIgnoreCase))
                    ?? candidates.FirstOrDefault(c => c.Title.Contains(needle, StringComparison.OrdinalIgnoreCase));
 
-        if (best is null) return null;
+        return best is null
+            ? null
+            : ToAccessibleNoteSummary(best.Id, best.Title, best.OwnerId, best.Perm, currentUserId);
+    }
 
-        var owner = best.OwnerId == currentUserId;
+    private IQueryable<SharedNote.Domain.Entities.Note> QueryAccessibleNotes(Guid userId) =>
+        _db.Notes.AsNoTracking()
+            .Where(n => n.DeletedAt == null &&
+                        (n.OwnerId == userId || n.Shares.Any(s => s.UserId == userId)));
+
+    private IQueryable<SharedNote.Domain.Entities.Todo> QueryAccessibleTodos(Guid userId, bool asNoTracking = true)
+    {
+        var source = asNoTracking ? _db.Todos.AsNoTracking() : _db.Todos;
+        return source.Where(t => t.Note.DeletedAt == null &&
+                                 (t.Note.OwnerId == userId || t.Note.Shares.Any(s => s.UserId == userId)));
+    }
+
+    private static Guid? GetActiveEntityId(ShAgentPageContext? pageContext, string entityType) =>
+        string.Equals(pageContext?.ActiveEntityType, entityType, StringComparison.OrdinalIgnoreCase)
+            ? pageContext?.ActiveEntityId
+            : null;
+
+    private static string DisplayNoteTitle(string? title) =>
+        string.IsNullOrWhiteSpace(title) ? "Ghi chú không tiêu đề" : title;
+
+    private static AccessibleNoteSummary ToAccessibleNoteSummary(
+        Guid id,
+        string title,
+        Guid ownerId,
+        NotePermission? perm,
+        Guid currentUserId)
+    {
+        var isOwner = ownerId == currentUserId;
+        var canEdit = isOwner || perm == NotePermission.Editor;
         return new AccessibleNoteSummary(
-            best.Id,
-            best.Title,
-            best.OwnerId,
-            owner,
-            owner || best.Perm == NotePermission.Editor,
-            owner || best.Perm == NotePermission.Editor || best.Perm == NotePermission.Commenter);
+            id,
+            title,
+            ownerId,
+            isOwner,
+            canEdit,
+            canEdit || perm == NotePermission.Commenter);
     }
 
     private async Task<AccessibleWalletSummary?> FindAccessibleWalletAsync(
@@ -1862,45 +1847,54 @@ public sealed class ShAgentDataService : IShAgentDataService
                ?? wallets.FirstOrDefault(w => w.Name.Contains(needle, StringComparison.OrdinalIgnoreCase));
     }
 
-    private static string? GetString(JsonElement args, string name)
+    private static bool TryGetNonNullArg(JsonElement args, string name, out JsonElement prop)
     {
-        if (args.ValueKind != JsonValueKind.Object) return null;
-        if (!args.TryGetProperty(name, out var prop) || prop.ValueKind == JsonValueKind.Null) return null;
-        return prop.ValueKind == JsonValueKind.String ? prop.GetString() : prop.ToString();
+        if (args.ValueKind == JsonValueKind.Object &&
+            args.TryGetProperty(name, out prop) &&
+            prop.ValueKind != JsonValueKind.Null)
+        {
+            return true;
+        }
+        prop = default;
+        return false;
     }
 
-    private static Guid? GetGuid(JsonElement args, string name)
-    {
-        var raw = GetString(args, name);
-        return Guid.TryParse(raw, out var id) ? id : null;
-    }
+    private static string? GetString(JsonElement args, string name) =>
+        TryGetNonNullArg(args, name, out var prop)
+            ? (prop.ValueKind == JsonValueKind.String ? prop.GetString() : prop.ToString())
+            : null;
+
+    private static Guid? GetGuid(JsonElement args, string name) =>
+        Guid.TryParse(GetString(args, name), out var id) ? id : null;
 
     private static bool? GetBool(JsonElement args, string name)
     {
-        if (args.ValueKind != JsonValueKind.Object) return null;
-        if (!args.TryGetProperty(name, out var prop) || prop.ValueKind == JsonValueKind.Null) return null;
+        if (!TryGetNonNullArg(args, name, out var prop)) return null;
         if (prop.ValueKind == JsonValueKind.True) return true;
         if (prop.ValueKind == JsonValueKind.False) return false;
-        if (prop.ValueKind == JsonValueKind.String && bool.TryParse(prop.GetString(), out var parsed)) return parsed;
-        return null;
+        return prop.ValueKind == JsonValueKind.String && bool.TryParse(prop.GetString(), out var parsed)
+            ? parsed
+            : null;
     }
 
     private static int? GetInt(JsonElement args, string name)
     {
-        if (args.ValueKind != JsonValueKind.Object) return null;
-        if (!args.TryGetProperty(name, out var prop) || prop.ValueKind == JsonValueKind.Null) return null;
+        if (!TryGetNonNullArg(args, name, out var prop)) return null;
         if (prop.ValueKind == JsonValueKind.Number && prop.TryGetInt32(out var val)) return val;
-        if (prop.ValueKind == JsonValueKind.String && int.TryParse(prop.GetString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed)) return parsed;
-        return null;
+        return prop.ValueKind == JsonValueKind.String &&
+               int.TryParse(prop.GetString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed)
+            ? parsed
+            : null;
     }
 
     private static decimal? GetDecimal(JsonElement args, string name)
     {
-        if (args.ValueKind != JsonValueKind.Object) return null;
-        if (!args.TryGetProperty(name, out var prop) || prop.ValueKind == JsonValueKind.Null) return null;
+        if (!TryGetNonNullArg(args, name, out var prop)) return null;
         if (prop.ValueKind == JsonValueKind.Number && prop.TryGetDecimal(out var val)) return val;
-        if (prop.ValueKind == JsonValueKind.String && decimal.TryParse(prop.GetString(), NumberStyles.Number, CultureInfo.InvariantCulture, out var parsed)) return parsed;
-        return null;
+        return prop.ValueKind == JsonValueKind.String &&
+               decimal.TryParse(prop.GetString(), NumberStyles.Number, CultureInfo.InvariantCulture, out var parsed)
+            ? parsed
+            : null;
     }
 
     private static int ClampLimit(int? value, int defaultLimit, int maxLimit)

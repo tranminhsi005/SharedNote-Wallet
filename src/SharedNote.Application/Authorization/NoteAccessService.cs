@@ -1,7 +1,7 @@
-﻿using SharedNote.Application.Common.Exceptions;
+using SharedNote.Application.Common.Exceptions;
+using SharedNote.Application.Common.Helpers;
 using SharedNote.Application.Interfaces;
 using SharedNote.Application.Interfaces.Repositories;
-using SharedNote.Domain.Entities;
 using SharedNote.Domain.Enums;
 
 namespace SharedNote.Application.Authorization;
@@ -27,7 +27,7 @@ public sealed class NoteAccessService
         Guid noteId,
         CancellationToken cancellationToken = default)
     {
-        var userId = GetCurrentUserId();
+        var userId = _currentUserService.GetRequiredUserId();
 
         var note =
             await _noteRepository.GetByIdAsync(
@@ -74,15 +74,8 @@ public sealed class NoteAccessService
         Guid noteId,
         CancellationToken cancellationToken = default)
     {
-        var access =
-            await CheckAsync(
-                noteId,
-                cancellationToken);
-
-        if (!access.CanRead)
-        {
-            throw new ForbiddenException("You do not have permission to view this note.");
-        }
+        // CheckAsync always returns CanRead = true or throws NotFoundException.
+        await CheckAsync(noteId, cancellationToken);
     }
 
     public async Task EnsureCommentAsync(
@@ -130,58 +123,30 @@ public sealed class NoteAccessService
         }
     }
 
-    private Guid GetCurrentUserId()
-    {
-        if (!_currentUserService.IsAuthenticated)
-        {
-            throw new UnauthorizedException(
-                "Authentication is required.");
-        }
-
-        var userId =
-            _currentUserService.UserId;
-
-        if (!userId.HasValue)
-        {
-            throw new UnauthorizedException(
-                "Authentication is invalid.");
-        }
-
-        return userId.Value;
-    }
-
     private static NoteAccessResult BuildAccessResult(
-        NotePermission permission)
+        NotePermission permission) => permission switch
     {
-        if (permission == NotePermission.Editor)
+        NotePermission.Editor => new NoteAccessResult
         {
-            return new NoteAccessResult
-            {
-                IsOwner = false,
-                HasAccess = true,
-                Permission = permission,
-                CanRead = true,
-                CanComment = true,
-                CanEdit = true,
-                CanManage = false
-            };
-        }
-
-        if (permission == NotePermission.Commenter)
+            IsOwner = false,
+            HasAccess = true,
+            Permission = permission,
+            CanRead = true,
+            CanComment = true,
+            CanEdit = true,
+            CanManage = false
+        },
+        NotePermission.Commenter => new NoteAccessResult
         {
-            return new NoteAccessResult
-            {
-                IsOwner = false,
-                HasAccess = true,
-                Permission = permission,
-                CanRead = true,
-                CanComment = true,
-                CanEdit = false,
-                CanManage = false
-            };
-        }
-
-        return new NoteAccessResult
+            IsOwner = false,
+            HasAccess = true,
+            Permission = permission,
+            CanRead = true,
+            CanComment = true,
+            CanEdit = false,
+            CanManage = false
+        },
+        _ => new NoteAccessResult
         {
             IsOwner = false,
             HasAccess = true,
@@ -190,6 +155,6 @@ public sealed class NoteAccessService
             CanComment = false,
             CanEdit = false,
             CanManage = false
-        };
-    }
+        }
+    };
 }

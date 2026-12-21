@@ -57,10 +57,6 @@ public sealed class GeminiShAgentService : IShAgentService
         @"\b(dọn(?:\s+sạch)?\s+thùng\s*rác|xóa\s+vĩnh\s*viễn|xoá\s+vĩnh\s*viễn|xóa\s+hết|xoá\s+hết|xóa\s+tất\s*cả|xoá\s+tất\s*cả|empty\s+trash)\b",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
-    private static readonly Regex SharedNoteDomainCueRegex = new(
-        @"\b(ghi\s*chú|note|công\s*việc|todo|ví|quỹ|wallet|giao\s*dịch|thu\s*nhập|chi\s*phí|chuyển\s*tiền|chuyển\s*khoản|báo\s*cáo|tổng\s*quan|thùng\s*rác|thông\s*báo|bình\s*luận|comment|chia\s*sẻ|share|sharednote|trang\s*hiện\s*tại|đang\s*ở\s*trang\s*nào|mở\s*trang|điều\s*hướng)\b",
-        RegexOptions.IgnoreCase | RegexOptions.Compiled);
-
     private static readonly Regex OffTopicCodeOrGeneralRegex = new(
         @"(?:(?:viết|tạo|sinh|làm|sửa|debug|giải\s*thích|xuất)\s+(?:đoạn\s+)?(?:code|mã\s*nguồn|html|css|js|javascript|typescript|react|python|java|c#|php|sql|script|trang\s*web|website|landing\s*page|portfolio|profilo|profile\s*html|cv\s*html)|(?:\bcode\s+(?:html|css|js|python|java|c#|react|web)\b|\bhtml\s+(?:portfolio|profilo|profile|cv|css)\b|\bviết\s+(?:văn|thơ|bài\s*luận|email\s*xin\s*việc)\b|\bgiải\s+(?:toán|bài\s*tập|phương\s*trình)\b|\bcông\s*thức\s*nấu\s*ăn\b|\bthời\s*tiết\b))",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
@@ -196,40 +192,13 @@ public sealed class GeminiShAgentService : IShAgentService
         }
 
         if (IsCrossUserOrSecretProbe(message))
-        {
-            return new ShAgentChatResponse
-            {
-                Reply = RefusalCrossUserOrSecret,
-                Source = "guard",
-                Refused = true,
-                Grounded = true,
-                Action = new ShAgentUiAction { Type = "none", Intent = "unsupported" }
-            };
-        }
+            return CreateRefusalResponse(RefusalCrossUserOrSecret);
 
         if (IsDisallowedDeleteCommand(message))
-        {
-            return new ShAgentChatResponse
-            {
-                Reply = RefusalDeleteAction,
-                Source = "guard",
-                Refused = true,
-                Grounded = true,
-                Action = new ShAgentUiAction { Type = "none", Intent = "unsupported" }
-            };
-        }
+            return CreateRefusalResponse(RefusalDeleteAction);
 
         if (IsOffTopicRequest(message))
-        {
-            return new ShAgentChatResponse
-            {
-                Reply = RefusalOffTopic,
-                Source = "guard",
-                Refused = true,
-                Grounded = true,
-                Action = new ShAgentUiAction { Type = "none", Intent = "unsupported" }
-            };
-        }
+            return CreateRefusalResponse(RefusalOffTopic);
 
         var apiKey = _configuration["AI:ApiKey"];
         if (string.IsNullOrWhiteSpace(apiKey) ||
@@ -289,38 +258,11 @@ public sealed class GeminiShAgentService : IShAgentService
                 var rawJson = await response.Content.ReadAsStringAsync(cancellationToken);
                 using var doc = JsonDocument.Parse(rawJson);
 
-                if (!doc.RootElement.TryGetProperty("candidates", out var candidates) ||
-                    candidates.GetArrayLength() == 0)
-                {
-                    break;
-                }
-
-                var firstCandidate = candidates[0];
-                if (!firstCandidate.TryGetProperty("content", out var modelContent))
+                var turn = ParseModelTurn(doc.RootElement);
+                if (turn is null)
                     break;
 
-                if (!modelContent.TryGetProperty("parts", out var parts) || parts.GetArrayLength() == 0)
-                    break;
-
-                var functionCalls = new List<(string Name, JsonElement Args)>();
-                var textParts = new List<string>();
-
-                foreach (var part in parts.EnumerateArray())
-                {
-                    if (part.TryGetProperty("functionCall", out var fc))
-                    {
-                        var fnName = fc.TryGetProperty("name", out var nEl) ? nEl.GetString() ?? string.Empty : string.Empty;
-                        var fnArgs = fc.TryGetProperty("args", out var aEl) ? aEl.Clone() : JsonDocument.Parse("{}").RootElement;
-                        if (!string.IsNullOrWhiteSpace(fnName))
-                            functionCalls.Add((fnName, fnArgs));
-                    }
-                    else if (part.TryGetProperty("text", out var tEl))
-                    {
-                        var txt = tEl.GetString();
-                        if (!string.IsNullOrWhiteSpace(txt))
-                            textParts.Add(txt);
-                    }
-                }
+                var (modelContent, functionCalls, textParts) = turn.Value;
 
                 if (functionCalls.Count == 0)
                 {
@@ -341,7 +283,7 @@ public sealed class GeminiShAgentService : IShAgentService
                 }
 
                 // Preserve exact model turn (including any thoughtSignature on Gemini 2.5+)
-                contents.Add(modelContent.Clone());
+                contents.Add(modelContent);
 
                 var responseParts = new List<object>();
                 foreach (var (fnName, fnArgs) in functionCalls)
@@ -547,33 +489,9 @@ public sealed class GeminiShAgentService : IShAgentService
             pageContext,
             ct);
 
-        ShAgentUiAction? action = null;
-        if (result.UpdatedTodos.Count > 0)
-        {
-            var distinctNoteIds = result.UpdatedTodos.Select(t => t.NoteId).Distinct().ToList();
-            var singleNoteId = distinctNoteIds.Count == 1 ? distinctNoteIds[0] : (Guid?)null;
-            var navPath = singleNoteId.HasValue ? $"/notes/{singleNoteId.Value}" : "/todos";
-            var label = result.UpdatedTodos.Count == 1
-                ? result.UpdatedTodos[0].Title
-                : $"{result.UpdatedTodos.Count} công việc";
-
-            action = new ShAgentUiAction
-            {
-                Type = "highlight",
-                Intent = "toggle_todo",
-                NavigatePath = navPath,
-                TargetLabel = label,
-                Draft = new VoiceDraftPayload
-                {
-                    TargetType = singleNoteId.HasValue ? "note" : null,
-                    TargetId = singleNoteId,
-                    TargetName = singleNoteId.HasValue ? result.UpdatedTodos[0].NoteTitle : null,
-                    TodoId = result.UpdatedTodos[0].Id,
-                    TodoIds = result.UpdatedTodos.Select(t => t.Id).ToList(),
-                    TodoCompleteAction = isCompleted
-                }
-            };
-        }
+        var action = result.UpdatedTodos.Count > 0
+            ? BuildTodoCompletionAction(result, isCompleted)
+            : null;
 
         return (action, new
         {
@@ -585,6 +503,120 @@ public sealed class GeminiShAgentService : IShAgentService
             notFound = result.NotFoundQueries
         });
     }
+
+    private static ShAgentChatResponse CreateRefusalResponse(string reply, string source = "guard") => new()
+    {
+        Reply = reply,
+        Source = source,
+        Refused = true,
+        Grounded = true,
+        Action = new ShAgentUiAction { Type = "none", Intent = "unsupported" }
+    };
+
+    private static (JsonElement ModelContent, List<(string Name, JsonElement Args)> FunctionCalls, List<string> TextParts)? ParseModelTurn(JsonElement root)
+    {
+        if (!root.TryGetProperty("candidates", out var candidates) || candidates.GetArrayLength() == 0)
+            return null;
+
+        var firstCandidate = candidates[0];
+        if (!firstCandidate.TryGetProperty("content", out var modelContent))
+            return null;
+
+        if (!modelContent.TryGetProperty("parts", out var parts) || parts.GetArrayLength() == 0)
+            return null;
+
+        var functionCalls = new List<(string Name, JsonElement Args)>();
+        var textParts = new List<string>();
+
+        foreach (var part in parts.EnumerateArray())
+        {
+            if (part.TryGetProperty("functionCall", out var fc))
+            {
+                var fnName = fc.TryGetProperty("name", out var nEl) ? nEl.GetString() ?? string.Empty : string.Empty;
+                var fnArgs = fc.TryGetProperty("args", out var aEl) ? aEl.Clone() : JsonDocument.Parse("{}").RootElement;
+                if (!string.IsNullOrWhiteSpace(fnName))
+                    functionCalls.Add((fnName, fnArgs));
+            }
+            else if (part.TryGetProperty("text", out var tEl))
+            {
+                var txt = tEl.GetString();
+                if (!string.IsNullOrWhiteSpace(txt))
+                    textParts.Add(txt);
+            }
+        }
+
+        return (modelContent.Clone(), functionCalls, textParts);
+    }
+
+    private static (List<Guid> Ids, List<string> Titles) ExtractTodoCompletionTargets(VoiceDraftPayload draft)
+    {
+        var ids = new List<Guid>();
+        if (draft.TodoIds is { Count: > 0 })
+        {
+            foreach (var g in draft.TodoIds)
+            {
+                if (!ids.Contains(g)) ids.Add(g);
+            }
+        }
+        if (draft.TodoId.HasValue && !ids.Contains(draft.TodoId.Value))
+            ids.Add(draft.TodoId.Value);
+
+        var titles = new List<string>();
+        if (draft.TodoTitles is { Count: > 0 })
+        {
+            foreach (var t in draft.TodoTitles)
+            {
+                if (!string.IsNullOrWhiteSpace(t) && !titles.Contains(t.Trim(), StringComparer.OrdinalIgnoreCase))
+                    titles.Add(t.Trim());
+            }
+        }
+        if (!string.IsNullOrWhiteSpace(draft.TodoTitle) &&
+            !titles.Contains(draft.TodoTitle.Trim(), StringComparer.OrdinalIgnoreCase))
+        {
+            titles.Add(draft.TodoTitle.Trim());
+        }
+
+        return (ids, titles);
+    }
+
+    private static ShAgentUiAction BuildTodoCompletionAction(
+        ShAgentTodoCompletionResult result,
+        bool isCompleted,
+        VoiceDraftPayload? existingDraft = null)
+    {
+        var distinctNoteIds = result.UpdatedTodos.Select(t => t.NoteId).Distinct().ToList();
+        var singleNoteId = distinctNoteIds.Count == 1 ? distinctNoteIds[0] : (Guid?)null;
+        var navPath = singleNoteId.HasValue ? $"/notes/{singleNoteId.Value}" : "/todos";
+        var label = result.UpdatedTodos.Count == 1
+            ? result.UpdatedTodos[0].Title
+            : $"{result.UpdatedTodos.Count} công việc";
+
+        var draft = existingDraft ?? new VoiceDraftPayload
+        {
+            TargetName = singleNoteId.HasValue ? result.UpdatedTodos[0].NoteTitle : null
+        };
+        draft.TargetType = singleNoteId.HasValue ? "note" : null;
+        draft.TargetId = singleNoteId;
+        draft.TodoId = result.UpdatedTodos[0].Id;
+        draft.TodoIds = result.UpdatedTodos.Select(t => t.Id).ToList();
+        draft.TodoCompleteAction = isCompleted;
+
+        return new ShAgentUiAction
+        {
+            Type = "highlight",
+            Intent = "toggle_todo",
+            NavigatePath = navPath,
+            Draft = draft,
+            TargetLabel = label
+        };
+    }
+
+    private static string ClassifyUiActionType(string intent) =>
+        intent == "navigate"
+            ? "navigate"
+            : intent is "open_note" or "open_wallet" or "open_todo" or "find_transaction" or "pin_note" or "restore_note" or "toggle_todo" or "view_wallet_report"
+                ? "highlight"
+                : "draft";
 
     private async Task<(ShAgentUiAction? Action, List<ShAgentChoiceOption> Choices, string? Warning, object ToolPayload)> HandlePrepareUiActionAsync(
         Guid currentUserId,
@@ -613,60 +645,21 @@ public sealed class GeminiShAgentService : IShAgentService
 
         if (intent == "toggle_todo" && !alreadyCompletedTodos)
         {
-            var ids = new List<Guid>();
-            if (draft.TodoIds is { Count: > 0 })
-            {
-                foreach (var g in draft.TodoIds)
-                {
-                    if (!ids.Contains(g)) ids.Add(g);
-                }
-            }
-            if (draft.TodoId.HasValue && !ids.Contains(draft.TodoId.Value)) ids.Add(draft.TodoId.Value);
-
-            var titles = new List<string>();
-            if (draft.TodoTitles is { Count: > 0 })
-            {
-                foreach (var t in draft.TodoTitles)
-                {
-                    if (!string.IsNullOrWhiteSpace(t) && !titles.Contains(t.Trim(), StringComparer.OrdinalIgnoreCase))
-                        titles.Add(t.Trim());
-                }
-            }
-            if (!string.IsNullOrWhiteSpace(draft.TodoTitle) && !titles.Contains(draft.TodoTitle.Trim(), StringComparer.OrdinalIgnoreCase))
-                titles.Add(draft.TodoTitle.Trim());
-
+            var (ids, titles) = ExtractTodoCompletionTargets(draft);
+            var isCompleted = draft.TodoCompleteAction ?? true;
             var compRes = await _dataService.SetTodosCompletionAsync(
                 currentUserId,
                 ids,
                 titles,
                 draft.TargetId,
-                draft.TodoCompleteAction ?? true,
+                isCompleted,
                 pageContext,
                 ct);
 
             if (compRes.UpdatedTodos.Count > 0)
             {
-                var distinctNotes = compRes.UpdatedTodos.Select(u => u.NoteId).Distinct().ToList();
-                var singleNote = distinctNotes.Count == 1 ? distinctNotes[0] : (Guid?)null;
-                draft.TodoId = compRes.UpdatedTodos[0].Id;
-                draft.TodoIds = compRes.UpdatedTodos.Select(u => u.Id).ToList();
-                draft.TargetId = singleNote;
-                draft.TargetType = singleNote.HasValue ? "note" : null;
-                draft.TodoCompleteAction ??= true;
-
-                var navRoute = singleNote.HasValue ? $"/notes/{singleNote.Value}" : "/todos";
-                var lbl = compRes.UpdatedTodos.Count == 1
-                    ? compRes.UpdatedTodos[0].Title
-                    : $"{compRes.UpdatedTodos.Count} công việc";
-
-                return (new ShAgentUiAction
-                {
-                    Type = "highlight",
-                    Intent = "toggle_todo",
-                    NavigatePath = navRoute,
-                    Draft = draft,
-                    TargetLabel = lbl
-                }, [], null, new
+                var actionResult = BuildTodoCompletionAction(compRes, isCompleted, draft);
+                return (actionResult, [], null, new
                 {
                     ok = true,
                     actionType = "highlight",
@@ -708,11 +701,7 @@ public sealed class GeminiShAgentService : IShAgentService
 
         var warnings = new List<string>();
         var missingFields = VoiceDraftFallbackParser.BuildMissingFields(intent, draft, warnings);
-        var actionType = intent == "navigate"
-            ? "navigate"
-            : intent is "open_note" or "open_wallet" or "open_todo" or "find_transaction" or "pin_note" or "restore_note" or "toggle_todo" or "view_wallet_report"
-                ? "highlight"
-                : "draft";
+        var actionType = ClassifyUiActionType(intent);
 
         var action = new ShAgentUiAction
         {
@@ -808,42 +797,12 @@ public sealed class GeminiShAgentService : IShAgentService
 
         var parsed = VoiceDraftFallbackParser.Parse(draftReq);
         if (parsed.Intent == "unsupported")
-        {
-            return new ShAgentChatResponse
-            {
-                Reply = RefusalDeleteAction,
-                Source = "fallback",
-                Refused = true,
-                Grounded = true,
-                Action = new ShAgentUiAction { Type = "none", Intent = "unsupported" }
-            };
-        }
+            return CreateRefusalResponse(RefusalDeleteAction, "fallback");
 
         if (parsed.Intent == "toggle_todo")
         {
             SanitizeDraftTextFields(parsed.Draft);
-            var ids = new List<Guid>();
-            if (parsed.Draft.TodoIds is { Count: > 0 })
-            {
-                foreach (var g in parsed.Draft.TodoIds)
-                {
-                    if (!ids.Contains(g)) ids.Add(g);
-                }
-            }
-            if (parsed.Draft.TodoId.HasValue && !ids.Contains(parsed.Draft.TodoId.Value)) ids.Add(parsed.Draft.TodoId.Value);
-
-            var titles = new List<string>();
-            if (parsed.Draft.TodoTitles is { Count: > 0 })
-            {
-                foreach (var t in parsed.Draft.TodoTitles)
-                {
-                    if (!string.IsNullOrWhiteSpace(t) && !titles.Contains(t.Trim(), StringComparer.OrdinalIgnoreCase))
-                        titles.Add(t.Trim());
-                }
-            }
-            if (!string.IsNullOrWhiteSpace(parsed.Draft.TodoTitle) && !titles.Contains(parsed.Draft.TodoTitle.Trim(), StringComparer.OrdinalIgnoreCase))
-                titles.Add(parsed.Draft.TodoTitle.Trim());
-
+            var (ids, titles) = ExtractTodoCompletionTargets(parsed.Draft);
             var isComp = parsed.Draft.TodoCompleteAction ?? true;
             var compRes = await _dataService.SetTodosCompletionAsync(
                 currentUserId,
@@ -868,20 +827,9 @@ public sealed class GeminiShAgentService : IShAgentService
                 };
             }
 
-            var distinctNotes = compRes.UpdatedTodos.Select(u => u.NoteId).Distinct().ToList();
-            var singleNote = distinctNotes.Count == 1 ? distinctNotes[0] : (Guid?)null;
-            var navRoute = singleNote.HasValue ? $"/notes/{singleNote.Value}" : "/todos";
             var actionVerb = isComp ? "đánh dấu hoàn thành" : "bỏ đánh dấu hoàn thành";
             var names = string.Join(", ", compRes.UpdatedTodos.Select(u => $"**{u.Title}**"));
-            var lbl = compRes.UpdatedTodos.Count == 1
-                ? compRes.UpdatedTodos[0].Title
-                : $"{compRes.UpdatedTodos.Count} công việc";
-
-            parsed.Draft.TargetType = singleNote.HasValue ? "note" : null;
-            parsed.Draft.TargetId = singleNote;
-            parsed.Draft.TodoId = compRes.UpdatedTodos[0].Id;
-            parsed.Draft.TodoIds = compRes.UpdatedTodos.Select(u => u.Id).ToList();
-            parsed.Draft.TodoCompleteAction = isComp;
+            var action = BuildTodoCompletionAction(compRes, isComp, parsed.Draft);
 
             return new ShAgentChatResponse
             {
@@ -889,14 +837,7 @@ public sealed class GeminiShAgentService : IShAgentService
                 Source = "fallback",
                 Grounded = true,
                 ToolsUsed = ["set_todos_completion"],
-                Action = new ShAgentUiAction
-                {
-                    Type = "highlight",
-                    Intent = "toggle_todo",
-                    NavigatePath = navRoute,
-                    Draft = parsed.Draft,
-                    TargetLabel = lbl
-                }
+                Action = action
             };
         }
 
@@ -925,11 +866,7 @@ public sealed class GeminiShAgentService : IShAgentService
             var route = ResolveSafeRoute(parsed.Intent, parsed.Draft);
             if (!string.IsNullOrWhiteSpace(route))
             {
-                var actionType = parsed.Intent == "navigate"
-                    ? "navigate"
-                    : parsed.Intent is "open_note" or "open_wallet" or "open_todo" or "find_transaction" or "pin_note" or "restore_note" or "toggle_todo" or "view_wallet_report"
-                        ? "highlight"
-                        : "draft";
+                var actionType = ClassifyUiActionType(parsed.Intent);
                 var targetDesc = !string.IsNullOrWhiteSpace(validation.TargetLabel)
                     ? validation.TargetLabel
                     : DescribeRouteLabel(route);
@@ -994,49 +931,43 @@ public sealed class GeminiShAgentService : IShAgentService
 
     private static void SanitizeDraftTextFields(VoiceDraftPayload draft)
     {
-        if (!string.IsNullOrWhiteSpace(draft.NoteTitle))
-            draft.NoteTitle = VoiceDraftFallbackParser.StripLeadingFieldFiller(draft.NoteTitle);
-        if (!string.IsNullOrWhiteSpace(draft.NoteContent))
-            draft.NoteContent = VoiceDraftFallbackParser.StripLeadingFieldFiller(draft.NoteContent);
-        if (!string.IsNullOrWhiteSpace(draft.TodoTitle))
-            draft.TodoTitle = VoiceDraftFallbackParser.StripLeadingFieldFiller(draft.TodoTitle);
-        if (!string.IsNullOrWhiteSpace(draft.CommentContent))
-            draft.CommentContent = VoiceDraftFallbackParser.StripLeadingFieldFiller(draft.CommentContent);
-        if (!string.IsNullOrWhiteSpace(draft.WalletName))
-            draft.WalletName = VoiceDraftFallbackParser.StripLeadingFieldFiller(draft.WalletName);
-        if (!string.IsNullOrWhiteSpace(draft.WalletDescription))
-            draft.WalletDescription = VoiceDraftFallbackParser.StripLeadingFieldFiller(draft.WalletDescription);
-        if (!string.IsNullOrWhiteSpace(draft.TransactionDescription))
-            draft.TransactionDescription = VoiceDraftFallbackParser.StripLeadingFieldFiller(draft.TransactionDescription);
-        if (!string.IsNullOrWhiteSpace(draft.TransferDescription))
-            draft.TransferDescription = VoiceDraftFallbackParser.StripLeadingFieldFiller(draft.TransferDescription);
+        draft.NoteTitle = StripIfPresent(draft.NoteTitle);
+        draft.NoteContent = StripIfPresent(draft.NoteContent);
+        draft.TodoTitle = StripIfPresent(draft.TodoTitle);
+        draft.CommentContent = StripIfPresent(draft.CommentContent);
+        draft.WalletName = StripIfPresent(draft.WalletName);
+        draft.WalletDescription = StripIfPresent(draft.WalletDescription);
+        draft.TransactionDescription = StripIfPresent(draft.TransactionDescription);
+        draft.TransferDescription = StripIfPresent(draft.TransferDescription);
         if (draft.TodoItems is { Count: > 0 })
         {
             foreach (var item in draft.TodoItems)
-            {
-                if (!string.IsNullOrWhiteSpace(item.Title))
-                    item.Title = VoiceDraftFallbackParser.StripLeadingFieldFiller(item.Title);
-            }
+                item.Title = StripIfPresent(item.Title) ?? item.Title;
         }
     }
 
-    private static string DescribeRouteLabel(string route)
+    private static string? StripIfPresent(string? value) =>
+        string.IsNullOrWhiteSpace(value)
+            ? value
+            : VoiceDraftFallbackParser.StripLeadingFieldFiller(value);
+
+    private static string DescribeRouteLabel(string route) => route switch
     {
-        if (route == "/dashboard") return "trang Tổng quan";
-        if (route == "/dashboard?tab=reports") return "mục Báo cáo tổng quan";
-        if (route == "/notes") return "trang Ghi chú";
-        if (route == "/notes/trash") return "Thùng rác ghi chú";
-        if (route == "/todos") return "trang Công việc";
-        if (route == "/wallets") return "trang Ví cá nhân";
-        if (route == "/notifications") return "trang Thông báo";
-        if (route == "/profile") return "trang Hồ sơ cá nhân";
-        if (route.Contains("/settings?tab=audit", StringComparison.Ordinal)) return "mục Nhật ký hoạt động ví";
-        if (route.Contains("/settings?tab=transfers", StringComparison.Ordinal)) return "mục Lịch sử chuyển tiền ví";
-        if (route.Contains("/settings", StringComparison.Ordinal)) return "mục Cài đặt & Thành viên ví";
-        if (route.StartsWith("/wallets/", StringComparison.Ordinal)) return "trang Chi tiết ví";
-        if (route.StartsWith("/notes/", StringComparison.Ordinal)) return "trang Chi tiết ghi chú";
-        return "trang yêu cầu";
-    }
+        "/dashboard" => "trang Tổng quan",
+        "/dashboard?tab=reports" => "mục Báo cáo tổng quan",
+        "/notes" => "trang Ghi chú",
+        "/notes/trash" => "Thùng rác ghi chú",
+        "/todos" => "trang Công việc",
+        "/wallets" => "trang Ví cá nhân",
+        "/notifications" => "trang Thông báo",
+        "/profile" => "trang Hồ sơ cá nhân",
+        _ when route.Contains("/settings?tab=audit", StringComparison.Ordinal) => "mục Nhật ký hoạt động ví",
+        _ when route.Contains("/settings?tab=transfers", StringComparison.Ordinal) => "mục Lịch sử chuyển tiền ví",
+        _ when route.Contains("/settings", StringComparison.Ordinal) => "mục Cài đặt & Thành viên ví",
+        _ when route.StartsWith("/wallets/", StringComparison.Ordinal) => "trang Chi tiết ví",
+        _ when route.StartsWith("/notes/", StringComparison.Ordinal) => "trang Chi tiết ghi chú",
+        _ => "trang yêu cầu"
+    };
 
     private async Task<ShAgentChatResponse> HandleOfflineReadQueryAsync(
         Guid currentUserId,
@@ -1059,99 +990,55 @@ public sealed class GeminiShAgentService : IShAgentService
                 toDate = reportDraft.ReportToDate,
                 walletId = reportDraft.TargetId
             });
-            var res = await _dataService.ExecuteReadToolAsync(currentUserId, "get_overview_report", reportArgs, pageContext, ct);
-            return new ShAgentChatResponse
-            {
-                Reply = SanitizeReplyText(FormatOfflineReadReply("get_overview_report", res)),
-                Source = "fallback",
-                Grounded = true,
-                ToolsUsed = ["get_overview_report"]
-            };
+            return await RunOfflineReadToolAsync(currentUserId, "get_overview_report", reportArgs, pageContext, ct);
         }
 
         if (lower.Contains("thùng rác"))
-        {
-            var res = await _dataService.ExecuteReadToolAsync(currentUserId, "list_trash_notes", emptyArgs, pageContext, ct);
-            return new ShAgentChatResponse
-            {
-                Reply = SanitizeReplyText(FormatOfflineReadReply("list_trash_notes", res)),
-                Source = "fallback",
-                Grounded = true,
-                ToolsUsed = ["list_trash_notes"]
-            };
-        }
+            return await RunOfflineReadToolAsync(currentUserId, "list_trash_notes", emptyArgs, pageContext, ct);
 
         if (lower.Contains("thông báo"))
-        {
-            var res = await _dataService.ExecuteReadToolAsync(currentUserId, "list_notifications", emptyArgs, pageContext, ct);
-            return new ShAgentChatResponse
-            {
-                Reply = SanitizeReplyText(FormatOfflineReadReply("list_notifications", res)),
-                Source = "fallback",
-                Grounded = true,
-                ToolsUsed = ["list_notifications"]
-            };
-        }
+            return await RunOfflineReadToolAsync(currentUserId, "list_notifications", emptyArgs, pageContext, ct);
 
         if (lower.Contains("hồ sơ") || lower.Contains("tài khoản của tôi"))
-        {
-            var res = await _dataService.ExecuteReadToolAsync(currentUserId, "get_my_profile", emptyArgs, pageContext, ct);
-            return new ShAgentChatResponse
-            {
-                Reply = SanitizeReplyText(FormatOfflineReadReply("get_my_profile", res)),
-                Source = "fallback",
-                Grounded = true,
-                ToolsUsed = ["get_my_profile"]
-            };
-        }
+            return await RunOfflineReadToolAsync(currentUserId, "get_my_profile", emptyArgs, pageContext, ct);
 
         if (Regex.IsMatch(lower, @"\b(ví|quỹ|quý|số\s*dư|ngân\s*sách|tiền|giao\s*dịch|tổng\s*thu|tổng\s*chi|thu\s*nhập|chi\s*phí|chi\s*tiêu)\b"))
-        {
-            var res = await _dataService.ExecuteReadToolAsync(currentUserId, "get_wallet_statistics", emptyArgs, pageContext, ct);
-            return new ShAgentChatResponse
-            {
-                Reply = SanitizeReplyText(FormatOfflineReadReply("get_wallet_statistics", res)),
-                Source = "fallback",
-                Grounded = true,
-                ToolsUsed = ["get_wallet_statistics"]
-            };
-        }
+            return await RunOfflineReadToolAsync(currentUserId, "get_wallet_statistics", emptyArgs, pageContext, ct);
 
         if (lower.Contains("công việc") || lower.Contains("todo") || lower.Contains("quá hạn"))
         {
-            JsonElement args;
-            if (lower.Contains("quá hạn"))
-                args = JsonDocument.Parse("{\"overdueOnly\":true}").RootElement;
-            else if (Regex.IsMatch(lower, @"chưa\s*(?:xong|hoàn\s*thành)"))
-                args = JsonDocument.Parse("{\"isCompleted\":false}").RootElement;
-            else
-                args = emptyArgs;
+            var args = lower.Contains("quá hạn")
+                ? JsonDocument.Parse("{\"overdueOnly\":true}").RootElement
+                : Regex.IsMatch(lower, @"chưa\s*(?:xong|hoàn\s*thành)")
+                    ? JsonDocument.Parse("{\"isCompleted\":false}").RootElement
+                    : emptyArgs;
 
-            var res = await _dataService.ExecuteReadToolAsync(currentUserId, "list_todos", args, pageContext, ct);
-            return new ShAgentChatResponse
-            {
-                Reply = SanitizeReplyText(FormatOfflineReadReply("list_todos", res)),
-                Source = "fallback",
-                Grounded = true,
-                ToolsUsed = ["list_todos"]
-            };
+            return await RunOfflineReadToolAsync(currentUserId, "list_todos", args, pageContext, ct);
         }
 
-        JsonElement notesArgs;
-        if (lower.Contains("ghim"))
-            notesArgs = JsonDocument.Parse("{\"isPinned\":true}").RootElement;
-        else if (lower.Contains("hết hạn"))
-            notesArgs = JsonDocument.Parse("{\"onlyExpired\":true}").RootElement;
-        else
-            notesArgs = emptyArgs;
+        var notesArgs = lower.Contains("ghim")
+            ? JsonDocument.Parse("{\"isPinned\":true}").RootElement
+            : lower.Contains("hết hạn")
+                ? JsonDocument.Parse("{\"onlyExpired\":true}").RootElement
+                : emptyArgs;
 
-        var notesRes = await _dataService.ExecuteReadToolAsync(currentUserId, "list_notes", notesArgs, pageContext, ct);
+        return await RunOfflineReadToolAsync(currentUserId, "list_notes", notesArgs, pageContext, ct);
+    }
+
+    private async Task<ShAgentChatResponse> RunOfflineReadToolAsync(
+        Guid currentUserId,
+        string toolName,
+        JsonElement args,
+        ShAgentPageContext? pageContext,
+        CancellationToken ct)
+    {
+        var result = await _dataService.ExecuteReadToolAsync(currentUserId, toolName, args, pageContext, ct);
         return new ShAgentChatResponse
         {
-            Reply = SanitizeReplyText(FormatOfflineReadReply("list_notes", notesRes)),
+            Reply = SanitizeReplyText(FormatOfflineReadReply(toolName, result)),
             Source = "fallback",
             Grounded = true,
-            ToolsUsed = ["list_notes"]
+            ToolsUsed = [toolName]
         };
     }
 

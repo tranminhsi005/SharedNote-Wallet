@@ -1,5 +1,6 @@
-﻿using SharedNote.Application.Authorization.Wallets;
+using SharedNote.Application.Authorization.Wallets;
 using SharedNote.Application.Common.Exceptions;
+using SharedNote.Application.Common.Helpers;
 using SharedNote.Application.Constants;
 using SharedNote.Application.DTOs.Wallets.Transfers;
 using SharedNote.Application.Interfaces;
@@ -40,175 +41,62 @@ public class WalletTransferService : IWalletTransferService
     public async Task<WalletTransferResponse> CreateAsync(
         CreateWalletTransferRequest request)
     {
-        await _walletAccessService.EnsureEditAsync(
-            request.FromWalletId);
+        await _walletAccessService.EnsureEditAsync(request.FromWalletId);
+        await _walletAccessService.EnsureEditAsync(request.ToWalletId);
 
-        await _walletAccessService.EnsureEditAsync(
-            request.ToWalletId);
+        var userId = _currentUserService.GetRequiredUserId();
 
-        var userId = GetCurrentUserId();
-
-        await using var dbTransaction =
-            await _unitOfWork.BeginTransactionAsync();
+        await using var dbTransaction = await _unitOfWork.BeginTransactionAsync();
 
         try
         {
-            Wallet firstWallet;
-            Wallet secondWallet;
-
-            /*
-             * Luôn load wallet theo thứ tự Guid cố định.
-             *
-             * Mục đích:
-             * A -> B và B -> A
-             * không lock ngược thứ tự.
-             *
-             * Giảm nguy cơ deadlock khi có
-             * nhiều transfer đồng thời.
-             */
-            if (request.FromWalletId.CompareTo(
-                    request.ToWalletId) < 0)
-            {
-                firstWallet =
-                    await _walletRepository.GetByIdForUpdateAsync(
-                        request.FromWalletId)
-                    ?? throw new NotFoundException(
-                        "Source wallet not found.");
-
-                secondWallet =
-                    await _walletRepository.GetByIdForUpdateAsync(
-                        request.ToWalletId)
-                    ?? throw new NotFoundException(
-                        "Destination wallet not found.");
-            }
-            else
-            {
-                firstWallet =
-                    await _walletRepository.GetByIdForUpdateAsync(
-                        request.ToWalletId)
-                    ?? throw new NotFoundException(
-                        "Destination wallet not found.");
-
-                secondWallet =
-                    await _walletRepository.GetByIdForUpdateAsync(
-                        request.FromWalletId)
-                    ?? throw new NotFoundException(
-                        "Source wallet not found.");
-            }
-
-            Wallet sourceWallet;
-            Wallet destinationWallet;
-
-            if (firstWallet.Id ==
-                request.FromWalletId)
-            {
-                sourceWallet = firstWallet;
-                destinationWallet = secondWallet;
-            }
-            else
-            {
-                sourceWallet = secondWallet;
-                destinationWallet = firstWallet;
-            }
+            var (sourceWallet, destinationWallet) = await LoadAndLockWalletPairAsync(
+                request.FromWalletId,
+                request.ToWalletId);
 
             if (!sourceWallet.IsActive)
-            {
-                throw new NotFoundException(
-                    "Source wallet not found.");
-            }
+                throw new NotFoundException("Source wallet not found.");
 
             if (!destinationWallet.IsActive)
-            {
-                throw new NotFoundException(
-                    "Destination wallet not found.");
-            }
+                throw new NotFoundException("Destination wallet not found.");
 
-            if (sourceWallet.Currency !=
-                destinationWallet.Currency)
-            {
-                throw new ConflictException(
-                    "Source and destination wallet must use the same currency.");
-            }
+            if (sourceWallet.Currency != destinationWallet.Currency)
+                throw new ConflictException("Source and destination wallet must use the same currency.");
 
-            if (!sourceWallet.AllowNegativeBalance
-                && sourceWallet.CurrentBalance <
-                   request.Amount)
-            {
-                throw new ConflictException(
-                    "Insufficient source wallet balance.");
-            }
+            if (!sourceWallet.AllowNegativeBalance && sourceWallet.CurrentBalance < request.Amount)
+                throw new ConflictException("Insufficient source wallet balance.");
 
             var transfer = new WalletTransfer(
                 sourceWallet.Id,
                 destinationWallet.Id,
                 userId,
                 request.Amount,
-                NormalizeNullable(request.Description),
+                InputNormalizer.NormalizeNullable(request.Description),
                 request.TransferDate);
 
-            /*
-             * Trừ source.
-             */
-            sourceWallet.ApplyTransferOut(
-                request.Amount);
+            sourceWallet.ApplyTransferOut(request.Amount);
+            destinationWallet.ApplyTransferIn(request.Amount);
 
-            /*
-             * Cộng destination.
-             */
-            destinationWallet.ApplyTransferIn(
-                request.Amount);
+            await _walletTransferRepository.AddAsync(transfer);
 
-            await _walletTransferRepository.AddAsync(
-                transfer);
-
-            /*
-             * Audit cho source wallet.
-             */
             await _auditLogService.LogAsync(
                 sourceWallet.Id,
                 WalletAuditActions.CreateTransfer,
                 WalletAuditEntityTypes.WalletTransfer,
                 transfer.Id,
                 null,
-                new
-                {
-                    transfer.Id,
-                    transfer.FromWalletId,
-                    transfer.ToWalletId,
-                    transfer.CreatedByUserId,
-                    transfer.Amount,
-                    transfer.Description,
-                    transfer.TransferDate,
-                    Direction = "OUT"
-                });
+                BuildAuditSnapshot(transfer, "OUT"));
 
-            /*
-             * Audit thêm cho destination wallet.
-             *
-             * Vì WalletAuditLog chỉ có một WalletId,
-             * nếu chỉ log source thì người quản lý destination
-             * sẽ không thấy giao dịch transfer đi vào ví của họ.
-             */
+            // WalletAuditLog holds a single WalletId, so mirror the entry on the destination wallet for its managers.
             await _auditLogService.LogAsync(
                 destinationWallet.Id,
                 WalletAuditActions.CreateTransfer,
                 WalletAuditEntityTypes.WalletTransfer,
                 transfer.Id,
                 null,
-                new
-                {
-                    transfer.Id,
-                    transfer.FromWalletId,
-                    transfer.ToWalletId,
-                    transfer.CreatedByUserId,
-                    transfer.Amount,
-                    transfer.Description,
-                    transfer.TransferDate,
-                    Direction = "IN"
-                });
+                BuildAuditSnapshot(transfer, "IN"));
 
             await _unitOfWork.SaveChangesAsync();
-
             await dbTransaction.CommitAsync();
 
             return await MapToResponseAsync(transfer);
@@ -220,107 +108,74 @@ public class WalletTransferService : IWalletTransferService
         }
     }
 
-    public async Task<List<WalletTransferResponse>> GetByWalletIdAsync(
-        Guid walletId)
+    public async Task<List<WalletTransferResponse>> GetByWalletIdAsync(Guid walletId)
     {
-        await _walletAccessService.EnsureReadAsync(
-            walletId);
+        await _walletAccessService.EnsureReadAsync(walletId);
 
-        var wallet =
-            await _walletRepository.GetByIdAsync(
-                walletId);
+        var wallet = await _walletRepository.GetByIdAsync(walletId);
+        if (wallet == null || !wallet.IsActive)
+            throw new NotFoundException("Wallet not found.");
 
-        if (wallet == null ||
-            !wallet.IsActive)
-        {
-            throw new NotFoundException(
-                "Wallet not found.");
-        }
+        var transfers = await _walletTransferRepository.GetByWalletIdAsync(walletId);
 
-        var transfers =
-            await _walletTransferRepository
-                .GetByWalletIdAsync(walletId);
-
-        var result =
-            new List<WalletTransferResponse>();
-
+        var result = new List<WalletTransferResponse>();
         foreach (var transfer in transfers)
-        {
-            result.Add(
-                    await MapToResponseAsync(transfer));
-        }
+            result.Add(await MapToResponseAsync(transfer));
 
         return result;
     }
 
-    public async Task<WalletTransferResponse> GetByIdAsync(
-        Guid transferId)
+    public async Task<WalletTransferResponse> GetByIdAsync(Guid transferId)
     {
-        var transfer =
-            await _walletTransferRepository
-                .GetByIdAsync(transferId);
-
+        var transfer = await _walletTransferRepository.GetByIdAsync(transferId);
         if (transfer == null)
-        {
-            throw new NotFoundException(
-                "Transfer not found.");
-        }
+            throw new NotFoundException("Transfer not found.");
 
-        var fromRole =
-            await _walletAccessService
-                .GetRoleAsync(
-                    transfer.FromWalletId);
-
+        var fromRole = await _walletAccessService.GetRoleAsync(transfer.FromWalletId);
         if (fromRole == null)
         {
-            var toRole =
-                await _walletAccessService
-                    .GetRoleAsync(
-                        transfer.ToWalletId);
-
+            var toRole = await _walletAccessService.GetRoleAsync(transfer.ToWalletId);
             if (toRole == null)
-            {
-                throw new ForbiddenException(
-                    "You do not have access to this transfer.");
-            }
+                throw new ForbiddenException("You do not have access to this transfer.");
         }
 
         return await MapToResponseAsync(transfer);
     }
 
-    private Guid GetCurrentUserId()
+    private async Task<(Wallet Source, Wallet Destination)> LoadAndLockWalletPairAsync(
+        Guid fromWalletId,
+        Guid toWalletId)
     {
-        if (!_currentUserService.IsAuthenticated)
+        // Lock in canonical Guid order so A -> B and B -> A transfers do not deadlock.
+        if (fromWalletId.CompareTo(toWalletId) < 0)
         {
-            throw new UnauthorizedException(
-                "Authentication is required.");
+            var source = await _walletRepository.GetByIdForUpdateAsync(fromWalletId)
+                ?? throw new NotFoundException("Source wallet not found.");
+            var destination = await _walletRepository.GetByIdForUpdateAsync(toWalletId)
+                ?? throw new NotFoundException("Destination wallet not found.");
+            return (source, destination);
         }
 
-        var userId =
-            _currentUserService.UserId;
-
-        if (!userId.HasValue)
-        {
-            throw new UnauthorizedException(
-                "Authentication is invalid.");
-        }
-
-        return userId.Value;
+        var lockedDestination = await _walletRepository.GetByIdForUpdateAsync(toWalletId)
+            ?? throw new NotFoundException("Destination wallet not found.");
+        var lockedSource = await _walletRepository.GetByIdForUpdateAsync(fromWalletId)
+            ?? throw new NotFoundException("Source wallet not found.");
+        return (lockedSource, lockedDestination);
     }
 
-    private static string? NormalizeNullable(
-        string? value)
+    private static object BuildAuditSnapshot(WalletTransfer transfer, string direction) => new
     {
-        if (string.IsNullOrWhiteSpace(value))
-        {
-            return null;
-        }
-        
-        return value.Trim();
-    }
+        transfer.Id,
+        transfer.FromWalletId,
+        transfer.ToWalletId,
+        transfer.CreatedByUserId,
+        transfer.Amount,
+        transfer.Description,
+        transfer.TransferDate,
+        Direction = direction
+    };
 
-    private async Task<WalletTransferResponse> MapToResponseAsync(
-        WalletTransfer transfer)
+    private async Task<WalletTransferResponse> MapToResponseAsync(WalletTransfer transfer)
     {
         var fromWallet = await _walletRepository.GetByIdAsync(transfer.FromWalletId);
         var toWallet = await _walletRepository.GetByIdAsync(transfer.ToWalletId);
@@ -333,15 +188,12 @@ public class WalletTransferService : IWalletTransferService
             ToWalletId = transfer.ToWalletId,
             FromWalletName = fromWallet?.Name,
             ToWalletName = toWallet?.Name,
-            CreatedByUserId =
-                transfer.CreatedByUserId,
+            CreatedByUserId = transfer.CreatedByUserId,
             CreatedByName = user?.FullName ?? user?.Username,
             Amount = transfer.Amount,
             Description = transfer.Description,
-            TransferDate =
-                transfer.TransferDate,
-            CreatedAt =
-                transfer.CreatedAt
+            TransferDate = transfer.TransferDate,
+            CreatedAt = transfer.CreatedAt
         };
     }
 }

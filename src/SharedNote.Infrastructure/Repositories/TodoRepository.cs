@@ -83,7 +83,7 @@ public sealed class TodoRepository : ITodoRepository
                 .Where(x =>
                     x.Title.Contains(search, StringComparison.OrdinalIgnoreCase) ||
                     (x.Description != null && x.Description.Contains(search, StringComparison.OrdinalIgnoreCase)) ||
-                    (x.Note != null && x.Note.Title.Contains(search, StringComparison.OrdinalIgnoreCase)))
+                    x.Note.Title.Contains(search, StringComparison.OrdinalIgnoreCase))
                 .ToList();
         }
 

@@ -1,4 +1,4 @@
-﻿using SharedNote.Application.Common.Exceptions;
+using SharedNote.Application.Common.Exceptions;
 using SharedNote.Application.DTOs.Auth;
 using SharedNote.Application.Interfaces.Auth;
 using SharedNote.Application.Interfaces.Repositories;
@@ -72,37 +72,14 @@ public sealed class AuthService : IAuthService
             user,
             cancellationToken);
 
-        var accessToken =
-            _jwtTokenService.GenerateAccessToken(user);
-
-        var refreshToken =
-            _refreshTokenService.GenerateToken();
-
-        var refreshTokenHash =
-            _refreshTokenService.HashToken(refreshToken);
-
-        var refreshTokenEntity =
-            new RefreshToken(
-                user.Id,
-                refreshTokenHash,
-                DateTime.UtcNow.AddDays(_refreshTokenService.ExpirationDays));
-
-        await _refreshTokenRepository.AddAsync(
-            refreshTokenEntity,
-            cancellationToken);
+        var (authResponse, _) = await IssueTokensAsync(user, cancellationToken);
 
         await _unitOfWork.SaveChangesAsync(
             cancellationToken);
 
         _emailVerificationService.Consume(email);
 
-        return new AuthResponse
-        {
-            AccessToken = accessToken,
-            RefreshToken = refreshToken,
-            ExpiresAt = DateTime.UtcNow.AddMinutes(
-                _jwtTokenService.AccessTokenExpirationMinutes)
-        };
+        return authResponse;
     }
 
     public async Task<AuthResponse> LoginAsync(
@@ -127,36 +104,12 @@ public sealed class AuthService : IAuthService
                 "Invalid username/email or password.");
         }
 
-        var accessToken =
-            _jwtTokenService.GenerateAccessToken(user);
-
-        var refreshToken =
-            _refreshTokenService.GenerateToken();
-
-        var refreshTokenHash =
-            _refreshTokenService.HashToken(refreshToken);
-
-        var refreshTokenEntity =
-            new RefreshToken(
-                user.Id,
-                refreshTokenHash,
-                DateTime.UtcNow.AddDays(
-                _refreshTokenService.ExpirationDays));
-
-        await _refreshTokenRepository.AddAsync(
-            refreshTokenEntity,
-            cancellationToken);
+        var (authResponse, _) = await IssueTokensAsync(user, cancellationToken);
 
         await _unitOfWork.SaveChangesAsync(
             cancellationToken);
 
-        return new AuthResponse
-        {
-            AccessToken = accessToken,
-            RefreshToken = refreshToken,
-            ExpiresAt = DateTime.UtcNow.AddMinutes(
-                _jwtTokenService.AccessTokenExpirationMinutes)
-        };
+        return authResponse;
     }
 
     public async Task ResetPasswordAsync(
@@ -204,40 +157,15 @@ public sealed class AuthService : IAuthService
                 "User account is unavailable.");
         }
 
-        var newRefreshToken =
-            _refreshTokenService.GenerateToken();
-
-        var newRefreshTokenHash =
-            _refreshTokenService.HashToken(
-                newRefreshToken);
-
-        var newRefreshTokenEntity =
-            new RefreshToken(
-                user.Id,
-                newRefreshTokenHash,
-                DateTime.UtcNow.AddDays(
-                _refreshTokenService.ExpirationDays));
-
-        await _refreshTokenRepository.AddAsync(
-            newRefreshTokenEntity,
-            cancellationToken);
+        var (authResponse, newRefreshTokenEntity) = await IssueTokensAsync(user, cancellationToken);
 
         existingToken.Replace(
             newRefreshTokenEntity.Id);
 
-        var accessToken =
-            _jwtTokenService.GenerateAccessToken(user);
-
         await _unitOfWork.SaveChangesAsync(
             cancellationToken);
 
-        return new AuthResponse
-        {
-            AccessToken = accessToken,
-            RefreshToken = newRefreshToken,
-            ExpiresAt = DateTime.UtcNow.AddMinutes(
-                _jwtTokenService.AccessTokenExpirationMinutes)
-        };
+        return authResponse;
     }
 
     public async Task LogoutAsync(
@@ -262,5 +190,30 @@ public sealed class AuthService : IAuthService
 
         await _unitOfWork.SaveChangesAsync(
             cancellationToken);
+    }
+
+    private async Task<(AuthResponse Response, RefreshToken RefreshTokenEntity)> IssueTokensAsync(
+        User user,
+        CancellationToken cancellationToken)
+    {
+        var accessToken = _jwtTokenService.GenerateAccessToken(user);
+        var refreshToken = _refreshTokenService.GenerateToken();
+        var refreshTokenHash = _refreshTokenService.HashToken(refreshToken);
+
+        var refreshTokenEntity = new RefreshToken(
+            user.Id,
+            refreshTokenHash,
+            DateTime.UtcNow.AddDays(_refreshTokenService.ExpirationDays));
+
+        await _refreshTokenRepository.AddAsync(refreshTokenEntity, cancellationToken);
+
+        var response = new AuthResponse
+        {
+            AccessToken = accessToken,
+            RefreshToken = refreshToken,
+            ExpiresAt = DateTime.UtcNow.AddMinutes(_jwtTokenService.AccessTokenExpirationMinutes)
+        };
+
+        return (response, refreshTokenEntity);
     }
 }

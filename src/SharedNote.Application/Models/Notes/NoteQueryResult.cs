@@ -1,5 +1,3 @@
-﻿using SharedNote.Domain.Enums;
-
 namespace SharedNote.Application.Models.Notes;
 
 public sealed class NoteQueryResult

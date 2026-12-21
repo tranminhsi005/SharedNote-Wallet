@@ -1,6 +1,5 @@
-﻿using FluentValidation;
+using FluentValidation;
 using SharedNote.Application.DTOs.Wallets.Transactions;
-using SharedNote.Domain.Enums;
 
 namespace SharedNote.Application.Validators.Wallets.Transactions;
 
@@ -22,7 +21,8 @@ public class GetWalletTransactionsRequestValidator
             .WithMessage("PageSize cannot exceed 100.");
 
         RuleFor(x => x.Type)
-            .Must(ValidTransactionType)
+            .IsInEnum()
+            .When(x => x.Type.HasValue)
             .WithMessage("Transaction type is invalid.");
 
         RuleFor(x => x.FromDate)
@@ -41,7 +41,7 @@ public class GetWalletTransactionsRequestValidator
             .WithMessage("MaxAmount cannot be negative.");
 
         RuleFor(x => x)
-            .Must(ValidAmountRange)
+            .Must(x => !x.MinAmount.HasValue || !x.MaxAmount.HasValue || x.MinAmount.Value <= x.MaxAmount.Value)
             .WithMessage("MinAmount cannot be greater than MaxAmount.");
 
         RuleFor(x => x.Keyword)
@@ -58,32 +58,6 @@ public class GetWalletTransactionsRequestValidator
             .Must(ValidSortDirection)
             .WithMessage(
                 "SortDirection must be asc or desc.");
-    }
-
-    private bool ValidTransactionType(
-        WalletTransactionType? type)
-    {
-        if (!type.HasValue)
-        {
-            return true;
-        }
-
-        return Enum.IsDefined(
-            typeof(WalletTransactionType),
-            type.Value);
-    }
-
-    private bool ValidAmountRange(
-        GetWalletTransactionsRequest request)
-    {
-        if (!request.MinAmount.HasValue ||
-            !request.MaxAmount.HasValue)
-        {
-            return true;
-        }
-
-        return request.MinAmount.Value <=
-               request.MaxAmount.Value;
     }
 
     private bool ValidSortBy(string sortBy)

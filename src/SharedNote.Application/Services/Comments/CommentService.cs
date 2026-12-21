@@ -1,5 +1,6 @@
-﻿using SharedNote.Application.Authorization;
+using SharedNote.Application.Authorization;
 using SharedNote.Application.Common.Exceptions;
+using SharedNote.Application.Common.Helpers;
 using SharedNote.Application.DTOs.Comments;
 using SharedNote.Application.Interfaces;
 using SharedNote.Application.Interfaces.Repositories;
@@ -46,8 +47,7 @@ public sealed class CommentService : ICommentService
         CreateCommentRequest request,
         CancellationToken cancellationToken = default)
     {
-        var userId =
-            GetCurrentUserId();
+        var userId = _currentUserService.GetRequiredUserId();
 
         await _noteAccessService.EnsureCommentAsync(
             noteId,
@@ -120,7 +120,8 @@ public sealed class CommentService : ICommentService
         Guid noteId,
         CancellationToken cancellationToken = default)
     {
-        await _noteAccessService.EnsureReadAsync(
+        // CheckAsync enforces read access and throws before loading comments.
+        var access = await _noteAccessService.CheckAsync(
             noteId,
             cancellationToken);
 
@@ -132,10 +133,7 @@ public sealed class CommentService : ICommentService
         var result =
             new List<CommentResponse>();
 
-        var currentUserId = GetCurrentUserId();
-        var access = await _noteAccessService.CheckAsync(
-            noteId,
-            cancellationToken);
+        var currentUserId = _currentUserService.GetRequiredUserId();
 
         foreach (var comment in comments)
         {
@@ -165,30 +163,10 @@ public sealed class CommentService : ICommentService
         UpdateCommentRequest request,
         CancellationToken cancellationToken = default)
     {
-        var currentUserId =
-            GetCurrentUserId();
-
-        var comment =
-            await GetCommentAsync(
-                commentId,
-                cancellationToken);
-
-        var access =
-            await _noteAccessService.CheckAsync(
-                comment.NoteId,
-                cancellationToken);
-
-        var isCommentOwner =
-            comment.UserId == currentUserId;
-
-        var canManageOthers = access.IsOwner;
-
-        if (!isCommentOwner &&
-            !canManageOthers)
-        {
-            throw new ForbiddenException(
-                "You do not have permission to edit this comment.");
-        }
+        var comment = await GetManageableCommentAsync(
+            commentId,
+            "You do not have permission to edit this comment.",
+            cancellationToken);
 
         comment.Update(
             request.Content.Trim());
@@ -222,30 +200,10 @@ public sealed class CommentService : ICommentService
         Guid commentId,
         CancellationToken cancellationToken = default)
     {
-        var currentUserId =
-            GetCurrentUserId();
-
-        var comment =
-            await GetCommentAsync(
-                commentId,
-                cancellationToken);
-
-        var access =
-            await _noteAccessService.CheckAsync(
-                comment.NoteId,
-                cancellationToken);
-
-        var isCommentOwner =
-            comment.UserId == currentUserId;
-
-        var canManageOthers = access.IsOwner;
-
-        if (!isCommentOwner &&
-            !canManageOthers)
-        {
-            throw new ForbiddenException(
-                "You do not have permission to delete this comment.");
-        }
+        var comment = await GetManageableCommentAsync(
+            commentId,
+            "You do not have permission to delete this comment.",
+            cancellationToken);
 
         comment.SoftDelete();
 
@@ -259,6 +217,23 @@ public sealed class CommentService : ICommentService
 
         await _unitOfWork.SaveChangesAsync(
             cancellationToken);
+    }
+
+    private async Task<Comment> GetManageableCommentAsync(
+        Guid commentId,
+        string forbiddenMessage,
+        CancellationToken cancellationToken)
+    {
+        var currentUserId = _currentUserService.GetRequiredUserId();
+
+        var comment = await GetCommentAsync(commentId, cancellationToken);
+
+        var access = await _noteAccessService.CheckAsync(comment.NoteId, cancellationToken);
+
+        if (comment.UserId != currentUserId && !access.IsOwner)
+            throw new ForbiddenException(forbiddenMessage);
+
+        return comment;
     }
 
     private async Task<Comment> GetCommentAsync(
@@ -278,26 +253,6 @@ public sealed class CommentService : ICommentService
         }
 
         return comment;
-    }
-
-    private Guid GetCurrentUserId()
-    {
-        if (!_currentUserService.IsAuthenticated)
-        {
-            throw new UnauthorizedException(
-                "Authentication is required.");
-        }
-
-        var userId =
-            _currentUserService.UserId;
-
-        if (!userId.HasValue)
-        {
-            throw new UnauthorizedException(
-                "Authentication is invalid.");
-        }
-
-        return userId.Value;
     }
 
     private static CommentResponse MapToResponse(

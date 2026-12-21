@@ -1,4 +1,4 @@
-﻿namespace SharedNote.Domain.Entities;
+namespace SharedNote.Domain.Entities;
 
 public class Note
 {
@@ -31,23 +31,18 @@ public class Note
 
     public User Owner { get; private set; } = null!;
 
-    public ICollection<Todo> Todos { get; private set; }
+    public ICollection<Todo> Todos { get; private set; } = new List<Todo>();
 
-    public ICollection<NoteShare> Shares { get; private set; }
+    public ICollection<NoteShare> Shares { get; private set; } = new List<NoteShare>();
 
-    public ICollection<Comment> Comments { get; private set; }
+    public ICollection<Comment> Comments { get; private set; } = new List<Comment>();
 
-    public ICollection<NoteTag> NoteTags { get; private set; }
+    public ICollection<NoteTag> NoteTags { get; private set; } = new List<NoteTag>();
 
-    public ICollection<NoteVersion> Versions { get; private set; }
+    public ICollection<NoteVersion> Versions { get; private set; } = new List<NoteVersion>();
 
     private Note()
     {
-        Todos = new List<Todo>();
-        Shares = new List<NoteShare>();
-        Comments = new List<Comment>();
-        NoteTags = new List<NoteTag>();
-        Versions = new List<NoteVersion>();
     }
 
     public Note(
@@ -78,12 +73,6 @@ public class Note
         RecurrenceAt = recurrenceAt?.ToUniversalTime();
 
         Version = 1;
-
-        Todos = new List<Todo>();
-        Shares = new List<NoteShare>();
-        Comments = new List<Comment>();
-        NoteTags = new List<NoteTag>();
-        Versions = new List<NoteVersion>();
     }
 
     public void Update(

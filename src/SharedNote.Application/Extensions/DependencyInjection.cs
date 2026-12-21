@@ -2,7 +2,6 @@ using FluentValidation;
 using Microsoft.Extensions.DependencyInjection;
 using SharedNote.Application.Authorization;
 using SharedNote.Application.Authorization.Wallets;
-using SharedNote.Application.Interfaces.Repositories;
 using SharedNote.Application.Interfaces.Services;
 using SharedNote.Application.Services.Audit;
 using SharedNote.Application.Services.Auth;
@@ -42,7 +41,7 @@ public static class DependencyInjection
         services.AddScoped<IAuditLogService, AuditLogService>();
 
         services.AddScoped<INotificationService, NotificationService>();
-        
+
         services.AddScoped<INotificationWriter, NotificationWriter>();
 
         services.AddScoped<IWalletAccessService, WalletAccessService>();

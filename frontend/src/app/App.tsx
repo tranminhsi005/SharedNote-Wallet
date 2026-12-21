@@ -26,7 +26,7 @@ import {
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "../lib/apiClient";
 import { authStorage } from "../lib/authStorage";
-import { initials } from "../lib/format";
+import { initials, unwrapList } from "../lib/format";
 import type { User } from "../lib/types";
 import { AssetIcon } from "../components/ui";
 import { LoginPage, RegisterPage } from "../features/auth/pages";
@@ -46,6 +46,19 @@ const nav = [
   { to: "/wallets", label: "Ví cá nhân", icon: WalletCards },
   { to: "/notifications", label: "Thông báo", icon: Bell },
 ];
+const NavActivePill = () => (
+  <motion.span
+    layoutId="nav-active-pill"
+    className="nav-active-pill"
+    initial={{ scaleX: 0.96, scaleY: 1 }}
+    animate={{ scaleX: [0.96, 1.08, 0.97, 1], scaleY: 1 }}
+    transition={{
+      layout: { type: "spring", stiffness: 235, damping: 22, mass: 0.82 },
+      default: { duration: 0.72, times: [0, 0.48, 0.7, 1], ease: [0.22, 0.8, 0.32, 1] },
+    }}
+  />
+);
+
 function AuthGuard() {
   return authStorage.get() ? <Outlet /> : <Navigate to="/login" replace />;
 }
@@ -92,8 +105,8 @@ function Shell() {
     queryKey: ["notifications", "unread-count"],
     queryFn: async () => {
       const response = await api.get<any>("/notifications");
-      const items = response.data?.data ?? response.data ?? [];
-      return Array.isArray(items) ? items.filter((item: any) => !item.isRead).length : 0;
+      const items = unwrapList<{ isRead?: boolean }>(response.data);
+      return items.filter((item) => !item.isRead).length;
     },
     enabled: !!authStorage.get(),
     refetchInterval: 15000,
@@ -147,45 +160,30 @@ function Shell() {
           </button>
         </Link>
         <nav className="nav">
-          {nav.map(({ to, label, icon: Icon }) => (
-            <Link
-              key={to}
-              className={`nav-link ${loc.pathname.startsWith(to) && !(to === "/notes" && loc.pathname === "/notes/trash") ? "active" : ""}`}
-              to={to}
-            >
-              {loc.pathname.startsWith(to) && !(to === "/notes" && loc.pathname === "/notes/trash") && (
-                <motion.span
-                  layoutId="nav-active-pill"
-                  className="nav-active-pill"
-                  initial={{ scaleX: 0.96, scaleY: 1 }}
-                  animate={{ scaleX: [0.96, 1.08, 0.97, 1], scaleY: 1 }}
-                  transition={{
-                    layout: { type: "spring", stiffness: 235, damping: 22, mass: 0.82 },
-                    default: { duration: 0.72, times: [0, 0.48, 0.7, 1], ease: [0.22, 0.8, 0.32, 1] },
-                  }}
-                />
-              )}
-              <Icon size={19} />
-              <span className="nav-label">{label}</span>
-              {to === "/notifications" && unreadNotifications > 0 && <span className="nav-notification-badge">{unreadNotifications > 99 ? "99+" : unreadNotifications}</span>}
-            </Link>
-          ))}
+          {nav.map(({ to, label, icon: Icon }) => {
+            const isActive = loc.pathname.startsWith(to) && !(to === "/notes" && loc.pathname === "/notes/trash");
+            return (
+              <Link
+                key={to}
+                className={`nav-link ${isActive ? "active" : ""}`}
+                to={to}
+              >
+                {isActive && <NavActivePill />}
+                <Icon size={19} />
+                <span className="nav-label">{label}</span>
+                {to === "/notifications" && unreadNotifications > 0 && (
+                  <span className="nav-notification-badge">
+                    {unreadNotifications > 99 ? "99+" : unreadNotifications}
+                  </span>
+                )}
+              </Link>
+            );
+          })}
           <Link
             className={`nav-link ${loc.pathname === "/profile" ? "active" : ""}`}
             to="/profile"
           >
-            {loc.pathname === "/profile" && (
-              <motion.span
-                layoutId="nav-active-pill"
-                className="nav-active-pill"
-                initial={{ scaleX: 0.96, scaleY: 1 }}
-                animate={{ scaleX: [0.96, 1.08, 0.97, 1], scaleY: 1 }}
-                transition={{
-                  layout: { type: "spring", stiffness: 235, damping: 22, mass: 0.82 },
-                  default: { duration: 0.72, times: [0, 0.48, 0.7, 1], ease: [0.22, 0.8, 0.32, 1] },
-                }}
-              />
-            )}
+            {loc.pathname === "/profile" && <NavActivePill />}
             <span className="nav-avatar">
               {initials(user?.fullName || user?.username || "U")}
             </span>
@@ -195,18 +193,7 @@ function Shell() {
             className={`nav-link ${loc.pathname === "/notes/trash" ? "active" : ""}`}
             to="/notes/trash"
           >
-            {loc.pathname === "/notes/trash" && (
-              <motion.span
-                layoutId="nav-active-pill"
-                className="nav-active-pill"
-                initial={{ scaleX: 0.96, scaleY: 1 }}
-                animate={{ scaleX: [0.96, 1.08, 0.97, 1], scaleY: 1 }}
-                transition={{
-                  layout: { type: "spring", stiffness: 235, damping: 22, mass: 0.82 },
-                  default: { duration: 0.72, times: [0, 0.48, 0.7, 1], ease: [0.22, 0.8, 0.32, 1] },
-                }}
-              />
-            )}
+            {loc.pathname === "/notes/trash" && <NavActivePill />}
             <AssetIcon name="delete.png" size={17} />
             <span className="nav-label">Thùng rác</span>
           </Link>

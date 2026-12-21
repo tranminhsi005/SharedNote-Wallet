@@ -13,7 +13,7 @@ import {
   X,
 } from "lucide-react";
 import { api } from "../../lib/apiClient";
-import { date as formatDateTime, extractApiError } from "../../lib/format";
+import { date as formatDateTime, extractApiError, priorityLabel } from "../../lib/format";
 import type { Note, Todo } from "../../lib/types";
 import {
   Button,
@@ -21,6 +21,7 @@ import {
   Empty,
   ErrorBox,
   Loading,
+  Modal,
   PageHeader,
   Pagination,
 } from "../../components/ui";
@@ -56,8 +57,152 @@ function fromLocalDateTimeInput(localVal: string): string | null {
   return parsed.toISOString();
 }
 
-const priorityLabel = (priority: number) =>
-  priority === 4 ? "Khẩn cấp" : priority === 3 ? "Cao" : priority === 2 ? "Trung bình" : "Thấp";
+function buildTodoQueryParams({
+  fromDate,
+  toDate,
+  search,
+  status,
+  priority,
+  sortBy,
+  sortDirection,
+}: {
+  fromDate?: string;
+  toDate?: string;
+  search: string;
+  status: string;
+  priority: string;
+  sortBy: string;
+  sortDirection: string;
+}) {
+  return {
+    fromDate,
+    toDate,
+    search: search || undefined,
+    isCompleted: status === "" ? undefined : status === "done",
+    isOverdue: status === "overdue" ? true : undefined,
+    priority: priority || undefined,
+    sortBy,
+    sortDirection,
+  };
+}
+
+function TodoRowItem({
+  todo,
+  noteLabel,
+  editable,
+  variant,
+  highlighted,
+  togglePending,
+  deletePending,
+  onToggle,
+  onEdit,
+  onDelete,
+}: {
+  todo: Todo;
+  noteLabel: string;
+  editable: boolean;
+  variant: "selectedDay" | "list";
+  highlighted?: boolean;
+  togglePending: boolean;
+  deletePending: boolean;
+  onToggle: (todo: Todo) => void;
+  onEdit: (todo: Todo) => void;
+  onDelete: (todo: Todo) => void;
+}) {
+  const isSelectedDay = variant === "selectedDay";
+  const rowId = isSelectedDay ? undefined : `todo-row-${todo.id}`;
+  const rowClassName = !isSelectedDay && highlighted ? "list-row ai-found-highlight" : "list-row";
+  const editLabel = isSelectedDay ? "Sửa công việc" : "Chỉnh sửa công việc";
+  const timeText = todo.dueDate
+    ? new Date(todo.dueDate).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })
+    : "";
+
+  return (
+    <div id={rowId} className={rowClassName}>
+      <button
+        type="button"
+        className={`icon-btn ${todo.isCompleted ? "badge-accent" : ""}`}
+        disabled={!editable || togglePending}
+        onClick={() => onToggle(todo)}
+        title={isSelectedDay ? undefined : todo.isCompleted ? "Đánh dấu chưa xong" : "Đánh dấu hoàn thành"}
+        aria-label="Đánh dấu hoàn thành"
+      >
+        <Check size={16} />
+      </button>
+      {isSelectedDay ? (
+        <span
+          className="grow"
+          style={{
+            textDecoration: todo.isCompleted ? "line-through" : "none",
+            opacity: todo.isCompleted ? 0.65 : 1,
+          }}
+        >
+          <strong>{todo.title}</strong>
+          <small className="muted" style={{ display: "block" }}>
+            <Link to={`/notes/${todo.noteId}`} className="todo-note-chip" style={{ marginRight: 6 }}>
+              <FileText size={11} />
+              {noteLabel}
+            </Link>
+            {priorityLabel(todo.priority)}
+            {timeText ? ` · ${timeText}` : ""}
+          </small>
+        </span>
+      ) : (
+        <div
+          className={`grow ${todo.isCompleted ? "muted" : ""}`}
+          style={{ opacity: todo.isCompleted ? 0.65 : 1 }}
+        >
+          <strong
+            style={{
+              display: "block",
+              textDecoration: todo.isCompleted ? "line-through" : "none",
+            }}
+          >
+            {todo.title}
+          </strong>
+          <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", marginTop: 4 }}>
+            <Link to={`/notes/${todo.noteId}`} className="todo-note-chip">
+              <FileText size={11} /> {noteLabel}
+            </Link>
+            <small className="muted">
+              {priorityLabel(todo.priority)}
+              {todo.dueDate ? ` · Hạn ${formatDateTime(todo.dueDate)}` : " · Chưa đặt hạn"}
+            </small>
+          </div>
+        </div>
+      )}
+      {todo.isOverdue && !todo.isCompleted && (
+        <span className="badge badge-danger">Quá hạn</span>
+      )}
+      <span className={!isSelectedDay && !todo.isCompleted && todo.priority >= 3 ? "badge badge-danger" : "badge"}>
+        P{todo.priority}
+      </span>
+      {editable && (
+        <button
+          type="button"
+          className="icon-btn"
+          onClick={() => onEdit(todo)}
+          title={isSelectedDay ? undefined : "Chỉnh sửa công việc"}
+          aria-label={editLabel}
+        >
+          <Pencil size={14} />
+        </button>
+      )}
+      {editable && (
+        <button
+          type="button"
+          className="icon-btn"
+          disabled={deletePending}
+          onClick={() => onDelete(todo)}
+          title={isSelectedDay ? undefined : "Xóa công việc"}
+          aria-label="Xóa công việc"
+        >
+          <Trash2 size={15} />
+        </button>
+      )}
+    </div>
+  );
+}
 
 function resolveMutationError(err: unknown, fallback: string): string {
   if (err && typeof err === "object" && "response" in err) {
@@ -272,16 +417,15 @@ export function TodosPage() {
     ],
     queryFn: async () => {
       const r = await api.get<any>("/todos/calendar", {
-        params: {
+        params: buildTodoQueryParams({
           fromDate: monthStart.toISOString(),
           toDate: monthEnd.toISOString(),
-          search: calendarSearch || undefined,
-          isCompleted: status === "" ? undefined : status === "done",
-          isOverdue: status === "overdue" ? true : undefined,
-          priority: calendarPriority || undefined,
+          search: calendarSearch,
+          status,
+          priority: calendarPriority,
           sortBy,
           sortDirection,
-        },
+        }),
       });
       return r.data?.data ?? [];
     },
@@ -301,14 +445,13 @@ export function TodosPage() {
     ],
     queryFn: async () => {
       const r = await api.get<any>("/todos/calendar", {
-        params: {
-          search: calendarSearch || undefined,
-          isCompleted: status === "" ? undefined : status === "done",
-          isOverdue: status === "overdue" ? true : undefined,
-          priority: calendarPriority || undefined,
+        params: buildTodoQueryParams({
+          search: calendarSearch,
+          status,
+          priority: calendarPriority,
           sortBy,
           sortDirection,
-        },
+        }),
       });
       return r.data?.data ?? [];
     },
@@ -514,20 +657,38 @@ export function TodosPage() {
     },
   });
 
+  const todosByDate = useMemo(() => {
+    const map = new Map<string, Todo[]>();
+    for (const todo of calendar.data ?? []) {
+      if (!todo.dueDate) continue;
+      const key = todoDateKey(todo.dueDate);
+      const list = map.get(key);
+      if (list) list.push(todo);
+      else map.set(key, [todo]);
+    }
+    return map;
+  }, [calendar.data]);
+
+  const notesByExpiryDate = useMemo(() => {
+    const map = new Map<string, Note[]>();
+    for (const note of notes.data ?? []) {
+      if (!note.expiresAt) continue;
+      const key = todoDateKey(note.expiresAt);
+      const list = map.get(key);
+      if (list) list.push(note);
+      else map.set(key, [note]);
+    }
+    return map;
+  }, [notes.data]);
+
   const selectedDayTodos = useMemo(
-    () =>
-      selectedDate
-        ? (calendar.data ?? []).filter((t) => t.dueDate && todoDateKey(t.dueDate) === selectedDate)
-        : [],
-    [calendar.data, selectedDate],
+    () => (selectedDate ? todosByDate.get(selectedDate) ?? [] : []),
+    [selectedDate, todosByDate],
   );
 
   const selectedDayNotes = useMemo(
-    () =>
-      selectedDate
-        ? (notes.data ?? []).filter((n) => n.expiresAt && todoDateKey(n.expiresAt) === selectedDate)
-        : [],
-    [notes.data, selectedDate],
+    () => (selectedDate ? notesByExpiryDate.get(selectedDate) ?? [] : []),
+    [notesByExpiryDate, selectedDate],
   );
 
   const displayedTodos = useMemo(() => {
@@ -936,12 +1097,8 @@ export function TodosPage() {
         <div className="calendar-grid">
           {calendarDays.map((dayDate, i) => {
             const dayKey = dayDate ? localDateKey(dayDate) : null;
-            const dayTodos = dayKey
-              ? (calendar.data ?? []).filter((t) => t.dueDate && todoDateKey(t.dueDate) === dayKey)
-              : [];
-            const dayNotes = dayKey
-              ? (notes.data ?? []).filter((n) => n.expiresAt && todoDateKey(n.expiresAt) === dayKey)
-              : [];
+            const dayTodos = dayKey ? todosByDate.get(dayKey) ?? [] : [];
+            const dayNotes = dayKey ? notesByExpiryDate.get(dayKey) ?? [] : [];
             return (
               <div
                 className={`calendar-cell ${dayKey === localDateKey(new Date()) ? "today" : ""} ${dayKey && dayKey === selectedDate ? "selected" : ""}`}
@@ -1034,66 +1191,20 @@ export function TodosPage() {
               </Link>
             ))}
 
-            {selectedDayTodos.map((t) => {
-              const editable = canEditTodo(t);
-              return (
-                <div className="list-row" key={`selected-${t.id}`}>
-                  <button
-                    type="button"
-                    className={`icon-btn ${t.isCompleted ? "badge-accent" : ""}`}
-                    disabled={!editable || toggleMutation.isPending}
-                    onClick={() => toggleMutation.mutate(t)}
-                    aria-label="Đánh dấu hoàn thành"
-                  >
-                    <Check size={16} />
-                  </button>
-                  <span
-                    className="grow"
-                    style={{
-                      textDecoration: t.isCompleted ? "line-through" : "none",
-                      opacity: t.isCompleted ? 0.65 : 1,
-                    }}
-                  >
-                    <strong>{t.title}</strong>
-                    <small className="muted" style={{ display: "block" }}>
-                      <Link to={`/notes/${t.noteId}`} className="todo-note-chip" style={{ marginRight: 6 }}>
-                        <FileText size={11} />
-                        {t.noteTitle || noteById.get(t.noteId)?.title || "Xem ghi chú"}
-                      </Link>
-                      {priorityLabel(t.priority)}
-                      {t.dueDate
-                        ? ` · ${new Date(t.dueDate).toLocaleTimeString("vi-VN", { hour: "2-digit", minute: "2-digit" })}`
-                        : ""}
-                    </small>
-                  </span>
-                  {t.isOverdue && !t.isCompleted && (
-                    <span className="badge badge-danger">Quá hạn</span>
-                  )}
-                  <span className="badge">P{t.priority}</span>
-                  {editable && (
-                    <button
-                      type="button"
-                      className="icon-btn"
-                      onClick={() => openEditDialog(t)}
-                      aria-label="Sửa công việc"
-                    >
-                      <Pencil size={14} />
-                    </button>
-                  )}
-                  {editable && (
-                    <button
-                      type="button"
-                      className="icon-btn"
-                      disabled={deleteMutation.isPending}
-                      onClick={() => handleDeleteTodo(t)}
-                      aria-label="Xóa công việc"
-                    >
-                      <Trash2 size={15} />
-                    </button>
-                  )}
-                </div>
-              );
-            })}
+            {selectedDayTodos.map((t) => (
+              <TodoRowItem
+                key={`selected-${t.id}`}
+                todo={t}
+                noteLabel={t.noteTitle || noteById.get(t.noteId)?.title || "Xem ghi chú"}
+                editable={canEditTodo(t)}
+                variant="selectedDay"
+                togglePending={toggleMutation.isPending}
+                deletePending={deleteMutation.isPending}
+                onToggle={(todo) => toggleMutation.mutate(todo)}
+                onEdit={openEditDialog}
+                onDelete={handleDeleteTodo}
+              />
+            ))}
 
             {selectedDayNotes.length === 0 && selectedDayTodos.length === 0 && (
               <p className="muted" style={{ margin: 0 }}>
@@ -1170,79 +1281,21 @@ export function TodosPage() {
         ) : displayedTodos.length > 0 ? (
           <>
             <div className="list">
-              {pagedTodos.map((t) => {
-                const editable = canEditTodo(t);
-                const noteLabel = t.noteTitle || noteById.get(t.noteId)?.title || "Ghi chú";
-                return (
-                  <div
-                    id={`todo-row-${t.id}`}
-                    className={`list-row ${highlightedTodoIds.includes(t.id) ? "ai-found-highlight" : ""}`}
-                    key={t.id}
-                  >
-                    <button
-                      type="button"
-                      className={`icon-btn ${t.isCompleted ? "badge-accent" : ""}`}
-                      disabled={!editable || toggleMutation.isPending}
-                      onClick={() => toggleMutation.mutate(t)}
-                      title={t.isCompleted ? "Đánh dấu chưa xong" : "Đánh dấu hoàn thành"}
-                      aria-label="Đánh dấu hoàn thành"
-                    >
-                      <Check size={16} />
-                    </button>
-                    <div
-                      className={`grow ${t.isCompleted ? "muted" : ""}`}
-                      style={{ opacity: t.isCompleted ? 0.65 : 1 }}
-                    >
-                      <strong
-                        style={{
-                          display: "block",
-                          textDecoration: t.isCompleted ? "line-through" : "none",
-                        }}
-                      >
-                        {t.title}
-                      </strong>
-                      <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap", marginTop: 4 }}>
-                        <Link to={`/notes/${t.noteId}`} className="todo-note-chip">
-                          <FileText size={11} /> {noteLabel}
-                        </Link>
-                        <small className="muted">
-                          {priorityLabel(t.priority)}
-                          {t.dueDate ? ` · Hạn ${formatDateTime(t.dueDate)}` : " · Chưa đặt hạn"}
-                        </small>
-                      </div>
-                    </div>
-                    {t.isOverdue && !t.isCompleted && (
-                      <span className="badge badge-danger">Quá hạn</span>
-                    )}
-                    <span className={`badge ${!t.isCompleted && t.priority >= 3 ? "badge-danger" : ""}`}>
-                      P{t.priority}
-                    </span>
-                    {editable && (
-                      <button
-                        type="button"
-                        className="icon-btn"
-                        onClick={() => openEditDialog(t)}
-                        title="Chỉnh sửa công việc"
-                        aria-label="Chỉnh sửa công việc"
-                      >
-                        <Pencil size={14} />
-                      </button>
-                    )}
-                    {editable && (
-                      <button
-                        type="button"
-                        className="icon-btn"
-                        disabled={deleteMutation.isPending}
-                        onClick={() => handleDeleteTodo(t)}
-                        title="Xóa công việc"
-                        aria-label="Xóa công việc"
-                      >
-                        <Trash2 size={15} />
-                      </button>
-                    )}
-                  </div>
-                );
-              })}
+              {pagedTodos.map((t) => (
+                <TodoRowItem
+                  key={t.id}
+                  todo={t}
+                  noteLabel={t.noteTitle || noteById.get(t.noteId)?.title || "Ghi chú"}
+                  editable={canEditTodo(t)}
+                  variant="list"
+                  highlighted={highlightedTodoIds.includes(t.id)}
+                  togglePending={toggleMutation.isPending}
+                  deletePending={deleteMutation.isPending}
+                  onToggle={(todo) => toggleMutation.mutate(todo)}
+                  onEdit={openEditDialog}
+                  onDelete={handleDeleteTodo}
+                />
+              ))}
             </div>
             <Pagination
               page={safeTodoPage}
@@ -1258,13 +1311,8 @@ export function TodosPage() {
       </Card>
 
       {editTodo && (
-        <div
-          id="ai-todo-edit-dialog"
-          className="overlay"
-          style={{ display: "grid", placeItems: "center" }}
-        >
-          <Card style={{ width: "min(520px, calc(100% - 32px))" }}>
-            <div className="page-header" style={{ marginBottom: 18 }}>
+        <Modal id="ai-todo-edit-dialog" width="min(520px, calc(100% - 32px))">
+          <div className="page-header" style={{ marginBottom: 18 }}>
               <h2 className="h2">Chỉnh sửa công việc</h2>
               <button
                 type="button"
@@ -1370,8 +1418,7 @@ export function TodosPage() {
                 </Button>
               </div>
             </form>
-          </Card>
-        </div>
+        </Modal>
       )}
     </div>
   );

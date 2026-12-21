@@ -51,6 +51,13 @@ function getSpeechRecognitionCtor(): SpeechRecognitionCtor | null {
   return win.SpeechRecognition ?? win.webkitSpeechRecognition ?? null;
 }
 
+const VOICE_ERROR_MESSAGES: Record<string, string> = {
+  "not-allowed": "Chưa được cấp quyền microphone. Vui lòng cho phép micro hoặc nhập lệnh văn bản.",
+  "service-not-allowed": "Chưa được cấp quyền microphone. Vui lòng cho phép micro hoặc nhập lệnh văn bản.",
+  "audio-capture": "Không tìm thấy thiết bị microphone. Hãy kiểm tra micro hoặc nhập lệnh văn bản.",
+  "no-speech": "Không nghe thấy giọng nói. Bấm lại nút tròn để nói hoặc chuyển sang phím.",
+};
+
 function joinParts(...parts: string[]): string {
   return parts
     .map((p) => p.trim())
@@ -94,22 +101,35 @@ export function useVoiceRecognition(options?: UseVoiceRecognitionOptions) {
     }
   }, []);
 
+  const abortActiveRecognition = useCallback(() => {
+    if (!recognitionRef.current) return;
+    try {
+      recognitionRef.current.abort();
+    } catch {
+      // Ignore abort errors during cleanup or restart
+    }
+    recognitionRef.current = null;
+  }, []);
+
+  const clearTranscriptState = useCallback(() => {
+    committedRef.current = "";
+    sessionFinalRef.current = "";
+    interimRef.current = "";
+    errorRef.current = null;
+    setTranscriptState("");
+    setInterimTranscript("");
+    setError(null);
+  }, []);
+
   useEffect(() => {
     return () => {
       clearRestartTimer();
       isActiveRef.current = false;
       manualStopRef.current = false;
       cancelledRef.current = true;
-      if (recognitionRef.current) {
-        try {
-          recognitionRef.current.abort();
-        } catch {
-          // Ignore cleanup errors on unmount
-        }
-        recognitionRef.current = null;
-      }
+      abortActiveRecognition();
     };
-  }, [clearRestartTimer]);
+  }, [abortActiveRecognition, clearRestartTimer]);
 
   const launchSession = useCallback(() => {
     if (!ctor || !isActiveRef.current) return;
@@ -160,16 +180,7 @@ export function useVoiceRecognition(options?: UseVoiceRecognitionOptions) {
         return;
       }
 
-      let msg: string;
-      if (event.error === "not-allowed" || event.error === "service-not-allowed") {
-        msg = "Chưa được cấp quyền microphone. Vui lòng cho phép micro hoặc nhập lệnh văn bản.";
-      } else if (event.error === "audio-capture") {
-        msg = "Không tìm thấy thiết bị microphone. Hãy kiểm tra micro hoặc nhập lệnh văn bản.";
-      } else if (event.error === "no-speech") {
-        msg = "Không nghe thấy giọng nói. Bấm lại nút tròn để nói hoặc chuyển sang phím.";
-      } else {
-        msg = `Lỗi ghi âm: ${event.error}`;
-      }
+      const msg = VOICE_ERROR_MESSAGES[event.error] ?? `Lỗi ghi âm: ${event.error}`;
 
       clearRestartTimer();
       isActiveRef.current = false;
@@ -248,14 +259,8 @@ export function useVoiceRecognition(options?: UseVoiceRecognitionOptions) {
   }, []);
 
   const reset = useCallback(() => {
-    committedRef.current = "";
-    sessionFinalRef.current = "";
-    interimRef.current = "";
-    errorRef.current = null;
-    setTranscriptState("");
-    setInterimTranscript("");
-    setError(null);
-  }, []);
+    clearTranscriptState();
+  }, [clearTranscriptState]);
 
   const start = useCallback(() => {
     if (!ctor) {
@@ -266,28 +271,17 @@ export function useVoiceRecognition(options?: UseVoiceRecognitionOptions) {
     clearRestartTimer();
     if (recognitionRef.current) {
       cancelledRef.current = true;
-      try {
-        recognitionRef.current.abort();
-      } catch {
-        // Ignore abort before restarting cleanly
-      }
-      recognitionRef.current = null;
+      abortActiveRecognition();
     }
 
     cancelledRef.current = false;
     manualStopRef.current = false;
     isActiveRef.current = true;
-    committedRef.current = "";
-    sessionFinalRef.current = "";
-    interimRef.current = "";
-    errorRef.current = null;
-    setTranscriptState("");
-    setInterimTranscript("");
-    setError(null);
+    clearTranscriptState();
     setListening(true);
 
     launchSession();
-  }, [clearRestartTimer, ctor, launchSession]);
+  }, [abortActiveRecognition, clearRestartTimer, clearTranscriptState, ctor, launchSession]);
 
   const stop = useCallback(() => {
     clearRestartTimer();
@@ -319,23 +313,10 @@ export function useVoiceRecognition(options?: UseVoiceRecognitionOptions) {
     isActiveRef.current = false;
     manualStopRef.current = false;
     cancelledRef.current = true;
-    committedRef.current = "";
-    sessionFinalRef.current = "";
-    interimRef.current = "";
-    errorRef.current = null;
-    setTranscriptState("");
-    setInterimTranscript("");
-    setError(null);
-    if (recognitionRef.current) {
-      try {
-        recognitionRef.current.abort();
-      } catch {
-        // Ignore abort errors
-      }
-      recognitionRef.current = null;
-    }
+    clearTranscriptState();
+    abortActiveRecognition();
     setListening(false);
-  }, [clearRestartTimer]);
+  }, [abortActiveRecognition, clearRestartTimer, clearTranscriptState]);
 
   return {
     supported: Boolean(ctor),
