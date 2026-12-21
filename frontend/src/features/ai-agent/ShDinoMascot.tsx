@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 
-export type DinoMood = "idle" | "listen" | "think" | "speak" | "happy" | "refuse";
+export type DinoMood = "idle" | "listen" | "think" | "happy" | "refuse";
 
 interface ShDinoMascotProps {
   size?: number;
@@ -63,7 +63,6 @@ const SQUASH: Keyframe[] = [
 
 const MOOD_REACTIONS: Partial<Record<DinoMood, { reaction: Reaction; durationMs: number }>> = {
   happy: { reaction: "delighted", durationMs: 900 },
-  speak: { reaction: "delighted", durationMs: 750 },
   listen: { reaction: "surprised", durationMs: 500 },
   think: { reaction: "sparkle", durationMs: 650 },
   refuse: { reaction: "bashful", durationMs: 900 },

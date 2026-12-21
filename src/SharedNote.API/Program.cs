@@ -193,10 +193,6 @@ if (app.Environment.IsDevelopment())
 app.UseCors(FrontendCorsPolicy);
 app.UseAuthentication();
 app.UseAuthorization();
-app.UseWebSockets(new WebSocketOptions
-{
-    KeepAliveInterval = TimeSpan.FromSeconds(25)
-});
 
 // 10. Health Checks
 app.MapGet("/health", () => Results.Ok(new { status = "healthy" })).AllowAnonymous();

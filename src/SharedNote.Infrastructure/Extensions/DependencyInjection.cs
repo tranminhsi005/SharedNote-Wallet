@@ -78,7 +78,6 @@ public static class DependencyInjection
 
         services.AddScoped<IShAgentDataService, ShAgentDataService>();
         services.AddScoped<IReportService, ReportService>();
-        services.AddSingleton<IShLiveSessionService, GeminiShLiveSessionService>();
         services.AddScoped<IShAgentService>(serviceProvider =>
             new GeminiShAgentService(
                 geminiHttpClient,

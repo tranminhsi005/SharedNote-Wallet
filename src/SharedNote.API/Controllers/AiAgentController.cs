@@ -18,7 +18,6 @@ public sealed class AiAgentController : ControllerBase
 {
     private readonly IVoiceDraftService _voiceDraftService;
     private readonly IShAgentService _shAgentService;
-    private readonly IShLiveSessionService _liveSessionService;
     private readonly AppDbContext _db;
     private readonly ICurrentUserService _currentUser;
     private readonly ILogger<AiAgentController> _logger;
@@ -26,14 +25,12 @@ public sealed class AiAgentController : ControllerBase
     public AiAgentController(
         IVoiceDraftService voiceDraftService,
         IShAgentService shAgentService,
-        IShLiveSessionService liveSessionService,
         AppDbContext db,
         ICurrentUserService currentUser,
         ILogger<AiAgentController> logger)
     {
         _voiceDraftService = voiceDraftService;
         _shAgentService = shAgentService;
-        _liveSessionService = liveSessionService;
         _db = db;
         _currentUser = currentUser;
         _logger = logger;
@@ -71,57 +68,6 @@ public sealed class AiAgentController : ControllerBase
         return Ok(ApiResponse<ShAgentChatResponse>.Success(
             result,
             "SH đã phản hồi."));
-    }
-
-    [HttpPost("live-ticket")]
-    public ActionResult<ApiResponse<ShLiveTicketResponse>> CreateLiveTicket(
-        [FromBody] ShLiveTicketRequest? request)
-    {
-        if (!_currentUser.UserId.HasValue)
-            return Unauthorized();
-
-        var result = _liveSessionService.IssueTicket(
-            _currentUser.UserId.Value,
-            request?.VoiceName);
-
-        return Ok(ApiResponse<ShLiveTicketResponse>.Success(
-            result,
-            result.LiveAvailable
-                ? "Đã cấp phiên đàm thoại trực tiếp."
-                : "Chuyển sang chế độ đàm thoại giọng nói nội bộ."));
-    }
-
-    [AllowAnonymous]
-    [HttpGet("live")]
-    public async Task<IActionResult> ConnectLive(
-        [FromQuery] string? ticket,
-        CancellationToken cancellationToken)
-    {
-        if (!HttpContext.WebSockets.IsWebSocketRequest)
-        {
-            return BadRequest(new
-            {
-                message = "Endpoint này chỉ chấp nhận kết nối WebSocket."
-            });
-        }
-
-        if (string.IsNullOrWhiteSpace(ticket) ||
-            !_liveSessionService.TryConsumeTicket(ticket, out var payload))
-        {
-            return Unauthorized(new
-            {
-                message = "Phiên gọi không hợp lệ hoặc đã hết hạn."
-            });
-        }
-
-        using var socket = await HttpContext.WebSockets.AcceptWebSocketAsync();
-        await _liveSessionService.RunSessionAsync(
-            socket,
-            payload.UserId,
-            payload.VoiceName,
-            cancellationToken);
-
-        return new EmptyResult();
     }
 
     [HttpPost("voice-draft")]
