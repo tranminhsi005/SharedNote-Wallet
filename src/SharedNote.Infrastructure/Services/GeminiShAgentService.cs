@@ -81,7 +81,7 @@ public sealed class GeminiShAgentService : IShAgentService
         "update_profile"
     };
 
-    private const string SystemPrompt = """
+    internal const string SystemPrompt = """
         Bạn là **SH**, trợ lý AI chính thức mang hình tượng chú khủng long Dino dễ thương và thông minh của hệ thống **SharedNote**.
         Phong cách giao tiếp: Tiếng Việt tự nhiên, ngắn gọn, chính xác, thân thiện (xưng "mình" hoặc "SH", gọi người dùng là "bạn").
 
@@ -430,7 +430,15 @@ public sealed class GeminiShAgentService : IShAgentService
         return cleaned.Trim();
     }
 
-    private async Task<(ShAgentUiAction? Action, object ToolPayload)> HandleSetTodosCompletionToolAsync(
+    private Task<(ShAgentUiAction? Action, object ToolPayload)> HandleSetTodosCompletionToolAsync(
+        Guid currentUserId,
+        JsonElement args,
+        ShAgentPageContext? pageContext,
+        CancellationToken ct) =>
+        ExecuteSetTodosCompletionToolAsync(_dataService, currentUserId, args, pageContext, ct);
+
+    internal static async Task<(ShAgentUiAction? Action, object ToolPayload)> ExecuteSetTodosCompletionToolAsync(
+        IShAgentDataService dataService,
         Guid currentUserId,
         JsonElement args,
         ShAgentPageContext? pageContext,
@@ -480,7 +488,7 @@ public sealed class GeminiShAgentService : IShAgentService
             else if (compEl.ValueKind == JsonValueKind.String && bool.TryParse(compEl.GetString(), out var b)) isCompleted = b;
         }
 
-        var result = await _dataService.SetTodosCompletionAsync(
+        var result = await dataService.SetTodosCompletionAsync(
             currentUserId,
             ids,
             titles,
@@ -618,7 +626,17 @@ public sealed class GeminiShAgentService : IShAgentService
                 ? "highlight"
                 : "draft";
 
-    private async Task<(ShAgentUiAction? Action, List<ShAgentChoiceOption> Choices, string? Warning, object ToolPayload)> HandlePrepareUiActionAsync(
+    private Task<(ShAgentUiAction? Action, List<ShAgentChoiceOption> Choices, string? Warning, object ToolPayload)> HandlePrepareUiActionAsync(
+        Guid currentUserId,
+        JsonElement args,
+        ShAgentPageContext? pageContext,
+        string userMessage,
+        bool alreadyCompletedTodos,
+        CancellationToken ct) =>
+        ExecutePrepareUiActionToolAsync(_dataService, currentUserId, args, pageContext, userMessage, alreadyCompletedTodos, ct);
+
+    public static async Task<(ShAgentUiAction? Action, List<ShAgentChoiceOption> Choices, string? Warning, object ToolPayload)> ExecutePrepareUiActionToolAsync(
+        IShAgentDataService dataService,
         Guid currentUserId,
         JsonElement args,
         ShAgentPageContext? pageContext,
@@ -679,7 +697,7 @@ public sealed class GeminiShAgentService : IShAgentService
         {
             var (ids, titles) = ExtractTodoCompletionTargets(draft);
             var isCompleted = draft.TodoCompleteAction ?? true;
-            var compRes = await _dataService.SetTodosCompletionAsync(
+            var compRes = await dataService.SetTodosCompletionAsync(
                 currentUserId,
                 ids,
                 titles,
@@ -707,7 +725,7 @@ public sealed class GeminiShAgentService : IShAgentService
         if (string.IsNullOrWhiteSpace(draft.NavigatePath) && !string.IsNullOrWhiteSpace(explicitNavigatePath))
             draft.NavigatePath = explicitNavigatePath;
 
-        var validation = await _dataService.ValidateOwnedOrAccessibleTargetAsync(currentUserId, intent, draft, pageContext, ct);
+        var validation = await dataService.ValidateOwnedOrAccessibleTargetAsync(currentUserId, intent, draft, pageContext, ct);
         if (!validation.IsValid)
         {
             var choices = BuildFollowUpChoices(userMessage, validation);
@@ -1445,7 +1463,7 @@ public sealed class GeminiShAgentService : IShAgentService
         return contents;
     }
 
-    private static object[] BuildGeminiTools()
+    internal static object[] BuildGeminiTools()
     {
         var declarations = new object[]
         {

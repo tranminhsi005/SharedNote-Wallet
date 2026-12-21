@@ -13,20 +13,38 @@ import {
 } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useLocation, useNavigate } from "react-router-dom";
-import { ArrowUpRight, Mic, Send, Trash2, X } from "lucide-react";
+import {
+  ArrowUpRight,
+  Maximize2,
+  Mic,
+  MicOff,
+  Minimize2,
+  Phone,
+  PhoneOff,
+  Send,
+  Trash2,
+  Volume2,
+  VolumeX,
+  X,
+} from "lucide-react";
 import { api } from "../../lib/apiClient";
 import { extractApiError } from "../../lib/format";
 import type { ApiResponse } from "../../lib/types";
 import { LiquidVoiceOrb, type LiquidOrbState } from "./LiquidVoiceOrb";
 import { ShDinoMascot, type DinoMood } from "./ShDinoMascot";
 import { isSafeInternalRoute, resolvePageContext } from "./pageContext";
+import { formatCallDuration, formatLocalIso } from "./speechUtils";
 import type {
   AiDraftHandoffState,
   ShAgentChatRequest,
   ShAgentChatResponse,
+  ShAgentChoiceOption,
+  ShAgentHistoryMessage,
   ShAgentUiAction,
   ShChatMessage,
+  ShLiveVoiceOption,
 } from "./types";
+import { useShLiveCall } from "./useShLiveCall";
 import { useVoiceRecognition } from "./useVoiceRecognition";
 
 type Props = {
@@ -177,9 +195,11 @@ function buildHandoffFromAction(
 
 function resolveMascotMood(
   listening: boolean,
+  speaking: boolean,
   busy: boolean,
   lastAiMsg?: ShChatMessage,
 ): DinoMood {
+  if (speaking) return "speak";
   if (listening) return "listen";
   if (busy) return "think";
   if (lastAiMsg?.refused) return "refuse";
@@ -211,13 +231,6 @@ function computePanelStyle(
       ? { top: clampedPos.y + launcherSize + 12, bottom: "auto" }
       : { bottom: viewport.height - clampedPos.y + 12, top: "auto" }),
   };
-}
-
-function formatLocalIso(date: Date): string {
-  const pad = (n: number) => String(Math.floor(Math.abs(n))).padStart(2, "0");
-  const offsetMinutes = -date.getTimezoneOffset();
-  const sign = offsetMinutes >= 0 ? "+" : "-";
-  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}${sign}${pad(offsetMinutes / 60)}:${pad(offsetMinutes % 60)}`;
 }
 
 function getActionBadgePrefix(action: ShAgentUiAction): string {
@@ -310,6 +323,7 @@ export function ShAgentWidget({ currentUserKey }: Props) {
   const inputRef = useRef<HTMLInputElement | null>(null);
   const voiceBoxRef = useRef<HTMLParagraphElement | null>(null);
   const abortRef = useRef<AbortController | null>(null);
+  const messagesRef = useRef<ShChatMessage[]>(messages);
   const posRef = useRef<LauncherPos>(pos);
   const suppressClickRef = useRef(false);
   const submitPendingVoiceRef = useRef(false);
@@ -321,6 +335,10 @@ export function ShAgentWidget({ currentUserKey }: Props) {
     originY: number;
     moved: boolean;
   } | null>(null);
+
+  useEffect(() => {
+    messagesRef.current = messages;
+  }, [messages]);
 
   const pageContext = useMemo(
     () => resolvePageContext(location.pathname, location.search),
@@ -373,6 +391,99 @@ export function ShAgentWidget({ currentUserKey }: Props) {
     },
     [navigate],
   );
+
+  const invalidateTodoQueries = useCallback(() => {
+    void queryClient.invalidateQueries({ queryKey: ["todos"] });
+    void queryClient.invalidateQueries({ queryKey: ["notes"] });
+    void queryClient.invalidateQueries({ queryKey: ["overview-report"] });
+  }, [queryClient]);
+
+  const getChatHistoryForLive = useCallback((): ShAgentHistoryMessage[] => {
+    return messagesRef.current
+      .filter((m) => m.id !== "sh-greeting")
+      .slice(-14)
+      .map((m) => ({
+        role: m.role === "user" ? ("user" as const) : ("model" as const),
+        text: m.text,
+      }));
+  }, []);
+
+  const handleLiveUiAction = useCallback(
+    (
+      action: ShAgentUiAction,
+      transcript: string,
+      source: "gemini" | "fallback",
+      invalidateQueries: boolean,
+    ) => {
+      if (invalidateQueries) {
+        invalidateTodoQueries();
+      }
+      if (action.type !== "none") {
+        const handoff = buildHandoffFromAction(action, transcript, source);
+        executeUiAction(action, handoff);
+      }
+    },
+    [executeUiAction, invalidateTodoQueries],
+  );
+
+  const handleLiveCommitTurn = useCallback(
+    ({
+      userText,
+      aiText,
+      source,
+      refused,
+      action,
+      choices,
+      toolsUsed,
+    }: {
+      userText: string;
+      aiText: string;
+      source: "gemini" | "fallback" | "guard";
+      refused?: boolean;
+      action?: ShAgentUiAction | null;
+      choices?: ShAgentChoiceOption[];
+      toolsUsed?: string[];
+    }) => {
+      const now = Date.now();
+      const handoff = action ? buildHandoffFromAction(action, userText, source) : null;
+      const nextMsgs: ShChatMessage[] = [];
+      if (userText.trim()) {
+        nextMsgs.push({
+          id: `u-live-${now}-${Math.random().toString(36).slice(2, 6)}`,
+          role: "user",
+          text: userText.trim(),
+          createdAt: new Date(now).toISOString(),
+          inputMode: "voice",
+        });
+      }
+      if (aiText.trim()) {
+        nextMsgs.push({
+          id: `a-live-${now + 1}-${Math.random().toString(36).slice(2, 6)}`,
+          role: "ai",
+          text: aiText.trim(),
+          createdAt: new Date(now + 1).toISOString(),
+          source,
+          grounded: true,
+          refused,
+          toolsUsed,
+          action: action ?? null,
+          choices: choices ?? [],
+          handoff,
+        });
+      }
+      if (nextMsgs.length > 0) {
+        setMessages((prev) => [...prev, ...nextMsgs]);
+      }
+    },
+    [],
+  );
+
+  const liveCall = useShLiveCall({
+    pageContext,
+    getHistory: getChatHistoryForLive,
+    onUiAction: handleLiveUiAction,
+    onCommitTurn: handleLiveCommitTurn,
+  });
 
   const sendToSh = useCallback(
     async (rawText: string, inputMode: "text" | "voice") => {
@@ -442,9 +553,7 @@ export function ShAgentWidget({ currentUserKey }: Props) {
           res.action?.intent === "toggle_todo" ||
           res.toolsUsed?.includes("set_todos_completion")
         ) {
-          void queryClient.invalidateQueries({ queryKey: ["todos"] });
-          void queryClient.invalidateQueries({ queryKey: ["notes"] });
-          void queryClient.invalidateQueries({ queryKey: ["overview-report"] });
+          invalidateTodoQueries();
         }
 
         if (res.action && res.action.type !== "none") {
@@ -469,7 +578,7 @@ export function ShAgentWidget({ currentUserKey }: Props) {
         setVoiceOpen(false);
       }
     },
-    [executeUiAction, messages, pageContext, queryClient, sending],
+    [executeUiAction, invalidateTodoQueries, messages, pageContext, sending],
   );
 
   const handleVoiceComplete = useCallback(
@@ -518,7 +627,7 @@ export function ShAgentWidget({ currentUserKey }: Props) {
   };
 
   const openVoiceOverlay = () => {
-    if (sending) return;
+    if (sending || liveCall.active) return;
     setOpen(true);
     setVoiceOpen(true);
     submitPendingVoiceRef.current = false;
@@ -531,6 +640,18 @@ export function ShAgentWidget({ currentUserKey }: Props) {
     }
 
     startListeningSession();
+  };
+
+  const handleToggleLiveCall = () => {
+    if (liveCall.active) {
+      liveCall.endCall();
+      return;
+    }
+    if (voiceOpen) {
+      closeVoiceOverlay();
+    }
+    setOpen(true);
+    void liveCall.startCall();
   };
 
   const closeVoiceOverlay = () => {
@@ -674,13 +795,43 @@ export function ShAgentWidget({ currentUserKey }: Props) {
   };
 
   const lastAiMsg = [...messages].reverse().find((m) => m.role === "ai");
-  const mascotMood = resolveMascotMood(voice.listening, sending || voicePhase === "think", lastAiMsg);
+  const isLiveSpeaking = liveCall.active && liveCall.phase === "speaking";
+  const isLiveListening = liveCall.active && liveCall.phase === "listening" && !liveCall.muted;
+  const isLiveThinking = liveCall.active && (liveCall.phase === "thinking" || liveCall.phase === "connecting");
+  const mascotMood = resolveMascotMood(
+    voice.listening || isLiveListening,
+    isLiveSpeaking,
+    sending || voicePhase === "think" || isLiveThinking,
+    lastAiMsg,
+  );
 
   const orbState: LiquidOrbState = voice.listening
     ? "listen"
     : voicePhase === "think" || sending
       ? "think"
       : "idle";
+
+  const liveOrbState: LiquidOrbState =
+    liveCall.phase === "speaking"
+      ? "speak"
+      : liveCall.phase === "thinking" || liveCall.phase === "connecting"
+        ? "think"
+        : liveCall.phase === "listening" && !liveCall.muted
+          ? "listen"
+          : "idle";
+
+  const livePhaseLabel =
+    liveCall.phase === "connecting"
+      ? "Đang kết nối…"
+      : liveCall.phase === "speaking"
+        ? "SH đang nói"
+        : liveCall.phase === "thinking"
+          ? "SH đang xử lý…"
+          : liveCall.phase === "error"
+            ? "Cần kiểm tra micro"
+            : liveCall.muted
+              ? "Mic đang tắt"
+              : "Đang nghe bạn";
 
   const panelStyle = computePanelStyle(viewport, clampedPos, launcherSize);
 
@@ -731,6 +882,16 @@ export function ShAgentWidget({ currentUserKey }: Props) {
             <div className="sh-header-tools">
               <button
                 type="button"
+                className={`sh-icon-btn sh-call-btn ${liveCall.active ? "is-live" : ""}`}
+                onClick={handleToggleLiveCall}
+                disabled={sending && !liveCall.active}
+                aria-label={liveCall.active ? "Kết thúc cuộc gọi với SH" : "Gọi trò chuyện trực tiếp với SH"}
+                title={liveCall.active ? "Kết thúc cuộc gọi" : "Gọi trực tiếp với SH (2 chiều)"}
+              >
+                {liveCall.active ? <PhoneOff size={15} /> : <Phone size={15} />}
+              </button>
+              <button
+                type="button"
                 className="sh-icon-btn"
                 onClick={clearConversation}
                 disabled={sending}
@@ -747,7 +908,7 @@ export function ShAgentWidget({ currentUserKey }: Props) {
                   setOpen(false);
                 }}
                 aria-label="Đóng cửa sổ chat"
-                title="Đóng"
+                title={liveCall.active ? "Thu gọn (giữ cuộc gọi)" : "Đóng"}
               >
                 <X size={16} />
               </button>
@@ -792,7 +953,7 @@ export function ShAgentWidget({ currentUserKey }: Props) {
               type="button"
               className="sh-round"
               onClick={openVoiceOverlay}
-              disabled={sending}
+              disabled={sending || liveCall.active}
               aria-label="Nói chuyện bằng giọng nói"
               title="Nói bằng giọng nói"
             >
@@ -844,7 +1005,192 @@ export function ShAgentWidget({ currentUserKey }: Props) {
               </button>
             </div>
           </section>
+
+          <section
+            className={`sh-live-overlay ${liveCall.active && !liveCall.minimized ? "show" : ""}`}
+            aria-label="Cuộc gọi trực tiếp 2 chiều với SH"
+            aria-hidden={!(liveCall.active && !liveCall.minimized)}
+          >
+            <div className="sh-live-topbar">
+              <div className="sh-live-badge">
+                <span className={`sh-live-dot is-${liveCall.phase}`} aria-hidden="true" />
+                <strong>SH Live</strong>
+                <span className="sh-live-mode-tag">
+                  {liveCall.mode === "gemini-live" ? "Gemini Live" : "Đàm thoại 2 chiều"}
+                </span>
+                <span className="sh-live-timer">{formatCallDuration(liveCall.durationSec)}</span>
+              </div>
+              <div className="sh-live-top-actions">
+                {liveCall.mode === "gemini-live" && (
+                  <select
+                    className="sh-live-voice-select"
+                    value={liveCall.voiceName}
+                    onChange={(e) => liveCall.setVoiceName(e.target.value as ShLiveVoiceOption)}
+                    aria-label="Chọn giọng nói của SH"
+                    title="Áp dụng cho cuộc gọi tiếp theo"
+                  >
+                    <option value="Aoede">Aoede</option>
+                    <option value="Kore">Kore</option>
+                    <option value="Puck">Puck</option>
+                    <option value="Zephyr">Zephyr</option>
+                  </select>
+                )}
+                <button
+                  type="button"
+                  className="sh-icon-btn"
+                  onClick={() => liveCall.setMinimized(true)}
+                  aria-label="Thu nhỏ cuộc gọi để xem trang"
+                  title="Thu nhỏ cuộc gọi"
+                >
+                  <Minimize2 size={15} />
+                </button>
+              </div>
+            </div>
+
+            {liveCall.lastActionLabel && (
+              <div className="sh-live-action-toast" role="status">
+                {liveCall.lastActionLabel}
+              </div>
+            )}
+
+            <div className="sh-live-center">
+              <div className="sh-voice-orb-wrap sh-live-orb-wrap">
+                <LiquidVoiceOrb
+                  state={liveOrbState}
+                  audioLevel={liveCall.audioLevel}
+                  onClick={() => {
+                    if (liveCall.phase === "speaking") {
+                      liveCall.interruptSpeaking();
+                    } else {
+                      liveCall.toggleMute();
+                    }
+                  }}
+                  ariaLabel={liveCall.phase === "speaking" ? "Ngắt lời SH" : "Bật hoặc tắt mic"}
+                  title={
+                    liveCall.phase === "speaking"
+                      ? "Chạm để ngắt lời SH"
+                      : liveCall.muted
+                        ? "Bấm để bật mic"
+                        : "Bấm để tắt mic"
+                  }
+                  className="sh-voice-orb"
+                />
+              </div>
+
+              <p className="sh-live-status">{liveCall.error || liveCall.statusNote || livePhaseLabel}</p>
+
+              <div className="sh-live-caption" aria-live="polite">
+                {liveCall.userCaption && (
+                  <p className="sh-live-caption-user">
+                    <span>Bạn:</span> {liveCall.userCaption}
+                  </p>
+                )}
+                {liveCall.aiCaption && (
+                  <p className="sh-live-caption-ai">
+                    <span>SH:</span> {liveCall.aiCaption}
+                  </p>
+                )}
+                {!liveCall.userCaption && !liveCall.aiCaption && (
+                  <p className="sh-live-caption-hint">
+                    Hãy nói tự nhiên — SH sẽ vừa thao tác trên SharedNote vừa trả lời bằng giọng nói.
+                  </p>
+                )}
+              </div>
+
+              {liveCall.choices.length > 0 && (
+                <div className="sh-choice-list sh-live-choices" role="group" aria-label="Chọn đối tượng">
+                  {liveCall.choices.map((choice) => (
+                    <button
+                      key={choice.id}
+                      type="button"
+                      className="sh-choice-btn"
+                      onClick={() => liveCall.sendChoice(choice.replyText)}
+                    >
+                      {choice.label}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="sh-live-controls">
+              <button
+                type="button"
+                className={`sh-live-ctrl ${liveCall.muted ? "is-muted" : ""}`}
+                onClick={liveCall.toggleMute}
+                aria-label={liveCall.muted ? "Bật microphone" : "Tắt microphone"}
+                title={liveCall.muted ? "Bật mic" : "Tắt mic"}
+              >
+                {liveCall.muted ? <MicOff size={19} /> : <Mic size={19} />}
+              </button>
+              <button
+                type="button"
+                className={`sh-live-ctrl ${liveCall.speakerMuted ? "is-muted" : ""}`}
+                onClick={liveCall.toggleSpeakerMute}
+                aria-label={liveCall.speakerMuted ? "Bật loa SH" : "Tắt loa SH"}
+                title={liveCall.speakerMuted ? "Bật giọng SH" : "Tắt giọng SH"}
+              >
+                {liveCall.speakerMuted ? <VolumeX size={19} /> : <Volume2 size={19} />}
+              </button>
+              <button
+                type="button"
+                className="sh-live-ctrl sh-live-hangup"
+                onClick={liveCall.endCall}
+                aria-label="Kết thúc cuộc gọi"
+                title="Kết thúc cuộc gọi"
+              >
+                <PhoneOff size={20} />
+              </button>
+            </div>
+          </section>
         </section>
+      )}
+
+      {liveCall.active && (!open || liveCall.minimized) && (
+        <aside className="sh-live-mini" role="status" aria-label="Cuộc gọi trực tiếp SH đang hoạt động">
+          <span className={`sh-live-dot is-${liveCall.phase}`} aria-hidden="true" />
+          <div className="sh-live-mini-text">
+            <strong>
+              SH Live · {formatCallDuration(liveCall.durationSec)}
+            </strong>
+            <small>
+              {liveCall.lastActionLabel ||
+                (liveCall.phase === "speaking" && liveCall.aiCaption
+                  ? liveCall.aiCaption
+                  : livePhaseLabel)}
+            </small>
+          </div>
+          <button
+            type="button"
+            className={`sh-live-mini-btn ${liveCall.muted ? "is-muted" : ""}`}
+            onClick={liveCall.toggleMute}
+            aria-label={liveCall.muted ? "Bật mic" : "Tắt mic"}
+            title={liveCall.muted ? "Bật mic" : "Tắt mic"}
+          >
+            {liveCall.muted ? <MicOff size={15} /> : <Mic size={15} />}
+          </button>
+          <button
+            type="button"
+            className="sh-live-mini-btn"
+            onClick={() => {
+              setOpen(true);
+              liveCall.setMinimized(false);
+            }}
+            aria-label="Mở rộng cuộc gọi"
+            title="Mở rộng cuộc gọi"
+          >
+            <Maximize2 size={15} />
+          </button>
+          <button
+            type="button"
+            className="sh-live-mini-btn is-hangup"
+            onClick={liveCall.endCall}
+            aria-label="Kết thúc cuộc gọi"
+            title="Kết thúc cuộc gọi"
+          >
+            <PhoneOff size={15} />
+          </button>
+        </aside>
       )}
     </>
   );

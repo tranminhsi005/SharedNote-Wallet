@@ -53,3 +53,18 @@ public sealed class ShAgentChatResponse
     public List<string> Warnings { get; init; } = [];
     public bool Refused { get; init; }
 }
+
+public sealed class ShLiveTicketRequest
+{
+    public string? VoiceName { get; init; }
+}
+
+public sealed class ShLiveTicketResponse
+{
+    public bool LiveAvailable { get; init; }
+    public string? Ticket { get; init; }
+    public string? Model { get; init; }
+    public string? VoiceName { get; init; }
+    public string? FallbackReason { get; init; }
+    public DateTimeOffset? ExpiresAt { get; init; }
+}

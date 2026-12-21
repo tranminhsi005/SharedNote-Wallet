@@ -223,3 +223,24 @@ export type ShChatMessage = {
   choices?: ShAgentChoiceOption[];
   handoff?: AiDraftHandoffState | null;
 };
+
+export type ShLiveVoiceOption = "Aoede" | "Kore" | "Puck" | "Zephyr";
+
+export type ShLiveCallMode = "gemini-live" | "handsfree-fallback";
+
+export type ShLiveCallPhase =
+  | "idle"
+  | "connecting"
+  | "listening"
+  | "thinking"
+  | "speaking"
+  | "error";
+
+export type ShLiveTicketResponse = {
+  liveAvailable: boolean;
+  ticket?: string | null;
+  model?: string | null;
+  voiceName?: string | null;
+  fallbackReason?: string | null;
+  expiresAt?: string | null;
+};
