@@ -324,6 +324,7 @@ export function ShAgentWidget({ currentUserKey }: Props) {
   const voiceBoxRef = useRef<HTMLParagraphElement | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const messagesRef = useRef<ShChatMessage[]>(messages);
+  const setLiveMinimizedRef = useRef<(minimized: boolean) => void>(() => {});
   const posRef = useRef<LauncherPos>(pos);
   const suppressClickRef = useRef(false);
   const submitPendingVoiceRef = useRef(false);
@@ -421,6 +422,9 @@ export function ShAgentWidget({ currentUserKey }: Props) {
       if (action.type !== "none") {
         const handoff = buildHandoffFromAction(action, transcript, source);
         executeUiAction(action, handoff);
+        if (typeof window !== "undefined" && window.innerWidth <= 640) {
+          setLiveMinimizedRef.current(true);
+        }
       }
     },
     [executeUiAction, invalidateTodoQueries],
@@ -484,6 +488,10 @@ export function ShAgentWidget({ currentUserKey }: Props) {
     onUiAction: handleLiveUiAction,
     onCommitTurn: handleLiveCommitTurn,
   });
+
+  useEffect(() => {
+    setLiveMinimizedRef.current = liveCall.setMinimized;
+  }, [liveCall.setMinimized]);
 
   const sendToSh = useCallback(
     async (rawText: string, inputMode: "text" | "voice") => {
@@ -1048,9 +1056,15 @@ export function ShAgentWidget({ currentUserKey }: Props) {
             </div>
 
             {liveCall.lastActionLabel && (
-              <div className="sh-live-action-toast" role="status">
-                {liveCall.lastActionLabel}
-              </div>
+              <button
+                type="button"
+                className="sh-live-action-toast"
+                onClick={() => liveCall.setMinimized(true)}
+                title="Thu nhỏ cuộc gọi để xem trang"
+              >
+                <span>{liveCall.lastActionLabel}</span>
+                <span className="sh-live-action-view">Xem trang</span>
+              </button>
             )}
 
             <div className="sh-live-center">

@@ -97,6 +97,30 @@ function extractActionLabel(action: ShAgentUiAction): string {
   return "Đã chuyển trang";
 }
 
+function normalizeUiAction(raw: unknown): ShAgentUiAction | null {
+  if (!raw || typeof raw !== "object") return null;
+  const obj = raw as Record<string, unknown>;
+  const type = (obj.type ?? obj.Type) as ShAgentUiAction["type"] | undefined;
+  const intent = (obj.intent ?? obj.Intent) as ShAgentUiAction["intent"] | undefined;
+  if (!type || !intent) return null;
+
+  const navigatePath = (obj.navigatePath ?? obj.NavigatePath ?? null) as string | null;
+  const targetLabel = (obj.targetLabel ?? obj.TargetLabel ?? null) as string | null;
+  const draft = (obj.draft ?? obj.Draft ?? null) as ShAgentUiAction["draft"];
+  const missingFields = Array.isArray(obj.missingFields ?? obj.MissingFields)
+    ? ((obj.missingFields ?? obj.MissingFields) as ShAgentUiAction["missingFields"])
+    : [];
+
+  return {
+    type,
+    intent,
+    navigatePath,
+    targetLabel,
+    draft,
+    missingFields,
+  };
+}
+
 export interface UseShLiveCallOptions {
   pageContext: ShAgentPageContext;
   getHistory: () => ShAgentHistoryMessage[];
@@ -932,18 +956,20 @@ export function useShLiveCall({
             setStatusNote("SH đang tra cứu & thao tác trên SharedNote…");
             break;
 
-          case "ui_action":
-            if (msg.action) {
-              lastTurnActionRef.current = msg.action;
+          case "ui_action": {
+            const normalized = normalizeUiAction(msg.action);
+            if (normalized) {
+              lastTurnActionRef.current = normalized;
               onUiActionRef.current(
-                msg.action,
+                normalized,
                 lastUserTurnRef.current.trim(),
                 "gemini",
                 Boolean(msg.invalidateQueries),
               );
-              flashActionLabel(extractActionLabel(msg.action));
+              flashActionLabel(extractActionLabel(normalized));
             }
             break;
+          }
 
           case "choices":
             if (msg.choices && msg.choices.length > 0) {

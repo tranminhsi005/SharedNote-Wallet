@@ -9,6 +9,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using SharedNote.Application.DTOs.Ai;
 using SharedNote.Application.Interfaces.Services;
+using SharedNote.Application.Services.Ai;
 
 namespace SharedNote.Infrastructure.Services;
 
@@ -35,6 +36,8 @@ public sealed class GeminiShLiveSessionService : IShLiveSessionService
     private static readonly Dictionary<string, string> NormalizedVoices =
         AllowedVoices.ToDictionary(v => v, v => v, StringComparer.OrdinalIgnoreCase);
 
+    public static readonly JsonSerializerOptions CamelJsonOptions = new(JsonSerializerDefaults.Web);
+
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
         PropertyNameCaseInsensitive = true
@@ -48,6 +51,7 @@ public sealed class GeminiShLiveSessionService : IShLiveSessionService
         - BẠN ĐANG TRONG CUỘC GỌI GIỌNG NÓI 2 CHIỀU TRỰC TIẾP VỚI NGƯỜI DÙNG.
         - LUÔN LUÔN trả lời bằng tiếng Việt tự nhiên, rõ ràng, thân thiện, ngắn gọn (1–3 câu mỗi lượt nói).
         - Không đọc ký hiệu Markdown (dấu sao, backtick, dấu gạch đầu dòng), KHÔNG đọc URL hay mã UUID.
+        - QUY TẮC HÀNH ĐỘNG TUYỆT ĐỐI: KHÔNG BAO GIỜ nói "mình đã mở", "đã chuyển", "đã lọc", "đã điền sẵn bản nháp", hay "đã đánh dấu hoàn thành" trừ khi bạn THỰC SỰ đã gọi tool `prepare_ui_action` hoặc `set_todos_completion` trong lượt này và nhận được `ok: true`. LUÔN gọi tool TRƯỚC khi xác nhận bằng lời nói.
         - Khi người dùng yêu cầu tra cứu, điều hướng, lọc, điền bản nháp hoặc đánh dấu xong công việc -> GỌI NGAY tool tương ứng (`list_*`, `get_*`, `get_overview_report`, `global_search`, `set_todos_completion`, `prepare_ui_action`) rồi xác nhận kết quả bằng giọng nói thật tự nhiên.
         - Nếu gọi `prepare_ui_action` để điền bản nháp -> nhắc ngắn gọn rằng mình đã mở trang và điền sẵn để bạn kiểm tra rồi tự bấm lưu.
         - Nếu người dùng hỏi ngoài phạm vi SharedNote, đòi dữ liệu người dùng khác, bí mật hệ thống hoặc yêu cầu xóa/gỡ/thu hồi -> từ chối lịch sự bằng giọng nói, KHÔNG gọi tool nào.
@@ -194,10 +198,32 @@ public sealed class GeminiShLiveSessionService : IShLiveSessionService
             return;
         }
 
-        // Step C: Send setup payload and wait for setupComplete (Gemini Live sends JSON in Binary frames too)
+        // Step C: Load initial page snapshot into systemInstruction, send setup, and wait for setupComplete
+        // Embedding initial snapshot in systemInstruction avoids dangling clientContent(turnComplete: false) before realtimeInput.
+        string? initialContextEnvelope = null;
         try
         {
-            var setupPayload = BuildSetupPayload(model, resolvedVoice);
+            await using var scope = _scopeFactory.CreateAsyncScope();
+            var dataService = scope.ServiceProvider.GetRequiredService<IShAgentDataService>();
+            var snapshot = await dataService.GetPageSnapshotAsync(currentUserId, currentPageContext, cancellationToken);
+            var effectiveNow = string.IsNullOrWhiteSpace(clientNowIso)
+                ? DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromHours(7)).ToString("O")
+                : clientNowIso;
+            initialContextEnvelope = JsonSerializer.Serialize(new
+            {
+                clientNowIso = effectiveNow,
+                inputMode = "voice_live",
+                currentPageSnapshot = snapshot
+            }, CamelJsonOptions);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            _logger.LogWarning(ex, "Failed to load initial page snapshot for Gemini Live setup.");
+        }
+
+        try
+        {
+            var setupPayload = BuildSetupPayload(model, resolvedVoice, initialContextEnvelope);
             await SendJsonSafeAsync(geminiSocket, geminiSendLock, setupPayload, cancellationToken);
 
             using var setupCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
@@ -239,19 +265,11 @@ public sealed class GeminiShLiveSessionService : IShLiveSessionService
                 type = "fallback",
                 reason = "gemini_setup_failed"
             }, CancellationToken.None);
-            await CloseSafeAsync(geminiSocket, WebSocketCloseStatus.NormalClosure, "Fallback required");
+            await CloseSafeAsync(clientSocket, WebSocketCloseStatus.NormalClosure, "Fallback required");
             return;
         }
 
-        // Step D: Send initial DB page snapshot (turnComplete: false) and notify client ready
-        await PushPageSnapshotToGeminiAsync(
-            geminiSocket,
-            geminiSendLock,
-            currentUserId,
-            currentPageContext,
-            clientNowIso,
-            cancellationToken);
-
+        // Step D: Notify browser ready (initial context is already embedded in setup.systemInstruction)
         await SendJsonSafeAsync(clientSocket, clientSendLock, new
         {
             type = "ready",
@@ -323,11 +341,20 @@ public sealed class GeminiShLiveSessionService : IShLiveSessionService
         return DefaultLiveVoice;
     }
 
-    public static JsonObject BuildSetupPayload(string model, string voiceName)
+    public static JsonObject BuildSetupPayload(
+        string model,
+        string voiceName,
+        string? initialContextEnvelope = null)
     {
         var modelResource = model.StartsWith("models/", StringComparison.Ordinal)
             ? model
             : $"models/{model}";
+
+        var instructionText = GeminiShAgentService.SystemPrompt + LiveVoiceSystemAddendum;
+        if (!string.IsNullOrWhiteSpace(initialContextEnvelope))
+        {
+            instructionText += $"\n\n[NGỮ CẢNH HỆ THỐNG HIỆN TẠI]\n{initialContextEnvelope}";
+        }
 
         // Omit languageCode inside speechConfig: gemini-2.5-flash-native-audio-preview-* rejects it with WS 1007.
         return new JsonObject
@@ -354,7 +381,7 @@ public sealed class GeminiShLiveSessionService : IShLiveSessionService
                     ["parts"] = new JsonArray(
                         new JsonObject
                         {
-                            ["text"] = GeminiShAgentService.SystemPrompt + LiveVoiceSystemAddendum
+                            ["text"] = instructionText
                         })
                 },
                 ["tools"] = BuildLiveToolsPayload(),
@@ -466,8 +493,8 @@ public sealed class GeminiShLiveSessionService : IShLiveSessionService
                             state.ClientNowIso = nowEl.GetString();
                         }
 
-                        // Defer sending clientContent while Gemini is speaking so we do not interrupt audio output.
-                        if (state.ModelSpeaking)
+                        // Defer sending clientContent while Gemini is speaking or awaiting a reply after a tool call/text turn.
+                        if (state.ModelSpeaking || state.AwaitingModelReply)
                         {
                             state.PendingContextRefresh = true;
                         }
@@ -507,6 +534,7 @@ public sealed class GeminiShLiveSessionService : IShLiveSessionService
                         }
 
                         state.LastUserUtterance = text;
+                        state.AwaitingModelReply = true;
                         await SendJsonSafeAsync(geminiSocket, geminiSendLock, new
                         {
                             clientContent = new
@@ -636,6 +664,7 @@ public sealed class GeminiShLiveSessionService : IShLiveSessionService
         if (serverContent.TryGetProperty("interrupted", out var intEl) && intEl.ValueKind == JsonValueKind.True)
         {
             state.ModelSpeaking = false;
+            state.AwaitingModelReply = false;
             await SendJsonSafeAsync(clientSocket, clientSendLock, new { type = "interrupted" }, ct);
         }
 
@@ -705,16 +734,67 @@ public sealed class GeminiShLiveSessionService : IShLiveSessionService
         if (serverContent.TryGetProperty("turnComplete", out var turnEl) && turnEl.ValueKind == JsonValueKind.True)
         {
             state.ModelSpeaking = false;
+            state.AwaitingModelReply = false;
             var finalUserText = state.UserBuffer.ToString().Trim();
+            var effectiveUserText = !string.IsNullOrWhiteSpace(finalUserText) ? finalUserText : state.LastUserUtterance;
             var finalAiText = GeminiShAgentService.SanitizeReplyText(state.AiBuffer.ToString().Trim());
             state.UserBuffer.Clear();
             state.AiBuffer.Clear();
+
+            // Safety net: if the native audio model answered verbally without invoking a tool for a clear action command,
+            // resolve and dispatch the validated action before committing turn_complete.
+            if (!state.ActionSentInTurn && !string.IsNullOrWhiteSpace(effectiveUserText))
+            {
+                try
+                {
+                    await using var scope = _scopeFactory.CreateAsyncScope();
+                    var dataService = scope.ServiceProvider.GetRequiredService<IShAgentDataService>();
+                    var (fallbackAction, fallbackChoices, invalidate) = await TryResolveMissedLiveActionAsync(
+                        dataService,
+                        currentUserId,
+                        effectiveUserText,
+                        state.PageContext,
+                        state.ClientNowIso,
+                        ct);
+
+                    if (fallbackAction is not null)
+                    {
+                        state.ActionSentInTurn = true;
+                        _logger.LogInformation(
+                            "Live safety-net dispatched missed action '{Intent}' -> '{Route}' for user utterance.",
+                            fallbackAction.Intent,
+                            fallbackAction.NavigatePath);
+                        await SendJsonSafeAsync(clientSocket, clientSendLock, new
+                        {
+                            type = "ui_action",
+                            action = fallbackAction,
+                            invalidateQueries = invalidate
+                        }, ct);
+                    }
+                    else if (fallbackChoices.Count > 0)
+                    {
+                        state.ActionSentInTurn = true;
+                        await SendJsonSafeAsync(clientSocket, clientSendLock, new
+                        {
+                            type = "choices",
+                            choices = fallbackChoices
+                        }, ct);
+                    }
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    _logger.LogWarning(ex, "Live missed-action safety net failed.");
+                }
+            }
+
+            state.LastUserUtterance = string.Empty;
             state.CompletedTodosInTurn = false;
+            state.ActionSentInTurn = false;
 
             await SendJsonSafeAsync(clientSocket, clientSendLock, new
             {
                 type = "turn_complete",
-                finalUserText,
+                finalUserText = effectiveUserText,
                 finalAiText
             }, ct);
 
@@ -761,6 +841,8 @@ public sealed class GeminiShLiveSessionService : IShLiveSessionService
             tools = toolNames
         }, ct);
 
+        _logger.LogInformation("Gemini Live tool call(s): {ToolNames}", string.Join(", ", toolNames));
+
         var responses = new List<object>();
 
         await using var scope = _scopeFactory.CreateAsyncScope();
@@ -789,6 +871,7 @@ public sealed class GeminiShLiveSessionService : IShLiveSessionService
 
                     if (compOutcome.Action is not null)
                     {
+                        state.ActionSentInTurn = true;
                         await SendJsonSafeAsync(clientSocket, clientSendLock, new
                         {
                             type = "ui_action",
@@ -811,22 +894,77 @@ public sealed class GeminiShLiveSessionService : IShLiveSessionService
 
                     if (prepOutcome.Action is not null)
                     {
+                        state.ActionSentInTurn = true;
                         await SendJsonSafeAsync(clientSocket, clientSendLock, new
                         {
                             type = "ui_action",
                             action = prepOutcome.Action,
                             invalidateQueries = prepOutcome.Action.Intent == "toggle_todo"
                         }, ct);
+                        result = prepOutcome.ToolPayload;
                     }
                     else if (prepOutcome.Choices.Count > 0)
                     {
+                        state.ActionSentInTurn = true;
                         await SendJsonSafeAsync(clientSocket, clientSendLock, new
                         {
                             type = "choices",
                             choices = prepOutcome.Choices
                         }, ct);
+                        result = prepOutcome.ToolPayload;
                     }
-                    result = prepOutcome.ToolPayload;
+                    else if (!string.IsNullOrWhiteSpace(state.LastUserUtterance))
+                    {
+                        var (enrichedAction, enrichedChoices, invalidate) = await TryResolveMissedLiveActionAsync(
+                            dataService,
+                            currentUserId,
+                            state.LastUserUtterance,
+                            state.PageContext,
+                            state.ClientNowIso,
+                            ct);
+
+                        if (enrichedAction is not null)
+                        {
+                            state.ActionSentInTurn = true;
+                            await SendJsonSafeAsync(clientSocket, clientSendLock, new
+                            {
+                                type = "ui_action",
+                                action = enrichedAction,
+                                invalidateQueries = invalidate
+                            }, ct);
+                            result = new
+                            {
+                                ok = true,
+                                actionType = enrichedAction.Type,
+                                intent = enrichedAction.Intent,
+                                targetLabel = enrichedAction.TargetLabel,
+                                missingFields = enrichedAction.MissingFields.Select(m => new { m.Field, m.Label, m.Required }).ToList()
+                            };
+                        }
+                        else if (enrichedChoices.Count > 0)
+                        {
+                            state.ActionSentInTurn = true;
+                            await SendJsonSafeAsync(clientSocket, clientSendLock, new
+                            {
+                                type = "choices",
+                                choices = enrichedChoices
+                            }, ct);
+                            result = new
+                            {
+                                ok = false,
+                                needsSelection = true,
+                                availableOptions = enrichedChoices.Select(c => c.Label).ToList()
+                            };
+                        }
+                        else
+                        {
+                            result = prepOutcome.ToolPayload;
+                        }
+                    }
+                    else
+                    {
+                        result = prepOutcome.ToolPayload;
+                    }
                 }
                 else
                 {
@@ -852,6 +990,7 @@ public sealed class GeminiShLiveSessionService : IShLiveSessionService
             });
         }
 
+        state.AwaitingModelReply = true;
         await SendJsonSafeAsync(geminiSocket, geminiSendLock, new
         {
             toolResponse = new
@@ -859,6 +998,95 @@ public sealed class GeminiShLiveSessionService : IShLiveSessionService
                 functionResponses = responses
             }
         }, ct);
+    }
+
+    public static async Task<(ShAgentUiAction? Action, List<ShAgentChoiceOption> Choices, bool InvalidateQueries)> TryResolveMissedLiveActionAsync(
+        IShAgentDataService dataService,
+        Guid currentUserId,
+        string userUtterance,
+        ShAgentPageContext? pageContext,
+        string? clientNowIso,
+        CancellationToken ct)
+    {
+        var message = (userUtterance ?? string.Empty).Trim();
+        if (string.IsNullOrWhiteSpace(message))
+            return (null, [], false);
+
+        if (GeminiShAgentService.IsCrossUserOrSecretProbe(message) ||
+            GeminiShAgentService.IsDisallowedDeleteCommand(message) ||
+            GeminiShAgentService.IsOffTopicRequest(message) ||
+            GeminiShAgentService.IsOfflineReadQuestion(message))
+        {
+            return (null, [], false);
+        }
+
+        var draftReq = await dataService.BuildScopedVoiceDraftContextAsync(
+            currentUserId,
+            message,
+            pageContext,
+            clientNowIso,
+            ct);
+
+        var parsed = VoiceDraftFallbackParser.Parse(draftReq);
+        if (parsed.Intent == "toggle_todo")
+        {
+            GeminiShAgentService.SanitizeDraftTextFields(parsed.Draft);
+            var (ids, titles) = GeminiShAgentService.ExtractTodoCompletionTargets(parsed.Draft);
+            var isCompleted = parsed.Draft.TodoCompleteAction ?? true;
+            var compRes = await dataService.SetTodosCompletionAsync(
+                currentUserId,
+                ids,
+                titles,
+                parsed.Draft.TargetId,
+                isCompleted,
+                pageContext,
+                ct);
+
+            if (compRes.UpdatedTodos.Count > 0)
+            {
+                var action = GeminiShAgentService.BuildTodoCompletionAction(compRes, isCompleted, parsed.Draft);
+                return (action, [], true);
+            }
+
+            return (null, [], false);
+        }
+
+        if (parsed.Intent == "unknown" ||
+            parsed.Intent == "unsupported" ||
+            !GeminiShAgentService.IsAllowedDraftIntent(parsed.Intent))
+        {
+            return (null, [], false);
+        }
+
+        GeminiShAgentService.SanitizeDraftTextFields(parsed.Draft);
+        var validation = await dataService.ValidateOwnedOrAccessibleTargetAsync(
+            currentUserId,
+            parsed.Intent,
+            parsed.Draft,
+            pageContext,
+            ct);
+
+        if (!validation.IsValid)
+        {
+            var choices = GeminiShAgentService.BuildFollowUpChoices(message, validation);
+            return (null, choices, false);
+        }
+
+        var route = GeminiShAgentService.ResolveSafeRoute(parsed.Intent, parsed.Draft);
+        if (string.IsNullOrWhiteSpace(route))
+            return (null, [], false);
+
+        var uiAction = new ShAgentUiAction
+        {
+            Type = GeminiShAgentService.ClassifyUiActionType(parsed.Intent),
+            Intent = parsed.Intent,
+            NavigatePath = route,
+            Draft = parsed.Draft,
+            MissingFields = parsed.MissingFields,
+            TargetLabel = validation.TargetLabel ?? parsed.Draft.TargetName
+        };
+
+        return (uiAction, [], false);
     }
 
     private async Task PushPageSnapshotToGeminiAsync(
@@ -883,7 +1111,7 @@ public sealed class GeminiShLiveSessionService : IShLiveSessionService
                 clientNowIso = effectiveNow,
                 inputMode = "voice_live",
                 currentPageSnapshot = snapshot
-            });
+            }, CamelJsonOptions);
 
             await SendJsonSafeAsync(geminiSocket, geminiSendLock, new
             {
@@ -941,7 +1169,7 @@ public sealed class GeminiShLiveSessionService : IShLiveSessionService
         if (socket.State != WebSocketState.Open)
             return;
 
-        var bytes = JsonSerializer.SerializeToUtf8Bytes(payload);
+        var bytes = JsonSerializer.SerializeToUtf8Bytes(payload, CamelJsonOptions);
         await sendLock.WaitAsync(ct);
         try
         {
@@ -998,6 +1226,8 @@ public sealed class GeminiShLiveSessionService : IShLiveSessionService
         public StringBuilder UserBuffer { get; } = new();
         public StringBuilder AiBuffer { get; } = new();
         public bool ModelSpeaking { get; set; }
+        public bool AwaitingModelReply { get; set; }
+        public bool ActionSentInTurn { get; set; }
         public bool PendingContextRefresh { get; set; }
         public bool CompletedTodosInTurn { get; set; }
     }

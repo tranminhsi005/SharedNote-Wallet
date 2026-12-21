@@ -556,7 +556,10 @@ public sealed class GeminiShAgentService : IShAgentService
         return (modelContent.Clone(), functionCalls, textParts);
     }
 
-    private static (List<Guid> Ids, List<string> Titles) ExtractTodoCompletionTargets(VoiceDraftPayload draft)
+    internal static bool IsAllowedDraftIntent(string intent) =>
+        !string.IsNullOrWhiteSpace(intent) && AllowedDraftIntents.Contains(intent);
+
+    internal static (List<Guid> Ids, List<string> Titles) ExtractTodoCompletionTargets(VoiceDraftPayload draft)
     {
         var ids = new List<Guid>();
         if (draft.TodoIds is { Count: > 0 })
@@ -587,7 +590,7 @@ public sealed class GeminiShAgentService : IShAgentService
         return (ids, titles);
     }
 
-    private static ShAgentUiAction BuildTodoCompletionAction(
+    internal static ShAgentUiAction BuildTodoCompletionAction(
         ShAgentTodoCompletionResult result,
         bool isCompleted,
         VoiceDraftPayload? existingDraft = null)
@@ -619,7 +622,7 @@ public sealed class GeminiShAgentService : IShAgentService
         };
     }
 
-    private static string ClassifyUiActionType(string intent) =>
+    internal static string ClassifyUiActionType(string intent) =>
         intent == "navigate"
             ? "navigate"
             : intent is "open_note" or "open_wallet" or "open_todo" or "find_transaction" or "pin_note" or "restore_note" or "toggle_todo" or "filter_todos" or "view_wallet_report"
@@ -773,7 +776,7 @@ public sealed class GeminiShAgentService : IShAgentService
         });
     }
 
-    private static string? ResolveSafeRoute(string intent, VoiceDraftPayload draft)
+    internal static string? ResolveSafeRoute(string intent, VoiceDraftPayload draft)
     {
         var targetId = intent == "create_transfer" ? (draft.FromWalletId ?? draft.TargetId) : draft.TargetId;
 
@@ -809,6 +812,36 @@ public sealed class GeminiShAgentService : IShAgentService
         return IsSafeInternalRoute(candidate) ? candidate : null;
     }
 
+    internal static bool IsOfflineReadQuestion(string message)
+    {
+        if (string.IsNullOrWhiteSpace(message)) return false;
+        var lower = message.ToLowerInvariant();
+        if (Regex.IsMatch(lower, @"(đang ở trang nào|trang hiện tại|ở đâu|current page)"))
+            return true;
+
+        var strippedLower = Regex.Replace(
+            lower,
+            @"^(?:(?:(?:agent|trợ\s*lý)(?:\s*ơi)?[,:\s]+)?(?:hãy|làm\s*ơn|vui\s*lòng|tôi\s*muốn|mình\s*muốn|em\s*muốn|muốn|cần|giúp\s*(?:tôi|mình)|cho\s*(?:tôi|mình)(?:\s+xem)?)\s+)+",
+            string.Empty).Trim();
+
+        var isTodoFilterCommand =
+            !Regex.IsMatch(lower, @"\b(báo\s*cáo|thống\s*kê)\b") &&
+            ((Regex.IsMatch(strippedLower, @"\b(lọc|filter|sắp\s*xếp|xóa\s*bộ\s*lọc|bỏ\s*lọc)\b") &&
+              Regex.IsMatch(lower, @"\b(lịch\s*công\s*việc|công\s*việc|todo|trạng\s*thái|ưu\s*tiên|mức\s*độ)\b")) ||
+             Regex.IsMatch(
+                 strippedLower,
+                 @"^(?:xem|tìm|hiển\s*thị)\s+(?:các\s+)?(?:công\s*việc|todo)\s+.*?\b(?:đã\s*hoàn\s*thành|đã\s*xong|chưa\s*hoàn\s*thành|chưa\s*xong|đang\s*làm|quá\s*hạn|trễ\s*hạn|ưu\s*tiên|mức\s*độ|khẩn\s*cấp)\b"));
+
+        if (isTodoFilterCommand)
+            return false;
+
+        return (Regex.IsMatch(lower, @"(báo\s*cáo|thống\s*kê)") &&
+                Regex.IsMatch(lower, @"(bao\s*nhiêu|tóm\s*tắt|số\s*liệu|tổng\s*hợp|thế\s*nào|chi\s*tiết|kết\s*quả|tỷ\s*lệ)") &&
+                !Regex.IsMatch(strippedLower, @"^(mở|vào|vô|đi\s*(?:tới|đến|sang|vào|về)|di\s*chuyển|quay\s*(?:về|lại)|trở\s*(?:về|lại)|chuyển|xuất|xem\s+biểu\s*đồ|dẫn|đưa)\b")) ||
+               (Regex.IsMatch(lower, @"(bao\s*nhiêu|còn\s*lại|số\s*dư|thống\s*kê|tổng\s*thu|tổng\s*chi|tìm|danh\s*sách|liệt\s*kê|có\s*(?:những|các|mấy|bao\s*nhiêu)|(?:ghi\s*chú|note|ví|quỹ|quý|wallet|công\s*việc|todo|giao\s*dịch|thông\s*báo)\s+nào|gồm\s*(?:những|các)|hồ\s*sơ\s*của\s*tôi|thông\s*báo|quá\s*hạn|thùng\s*rác|đang\s*ghim|hết\s*hạn)")
+                && !Regex.IsMatch(strippedLower, @"^(tạo|thêm|viết|sửa|chỉnh\s*sửa|cập\s*nhật|đổi|chia\s*sẻ|chuyển\s*tiền|mở|vào|vô|đi\s*(?:tới|đến|sang|vào|về)|di\s*chuyển|quay\s*(?:về|lại)|trở\s*(?:về|lại)|về\s+trang|dẫn|đưa|lọc|sắp\s*xếp|xóa\s*bộ\s*lọc|bỏ\s*lọc|xem\s+(?:chi\s*tiết|thông\s*tin|nội\s*dung|trang|mục|các\s+|tất\s*cả\s+)?(?:ghi\s*chú|khi\s*chú|note|ví|quỹ|quý|phí|wallet|công\s*việc|todo|báo\s*cáo)|báo\s+giao\s+dịch|điền)\b"));
+    }
+
     private async Task<ShAgentChatResponse> RunOfflineFallbackAsync(
         Guid currentUserId,
         ShAgentChatRequest request,
@@ -829,25 +862,7 @@ public sealed class GeminiShAgentService : IShAgentService
         }
 
         // Report/summary & listing read questions (keep explicit navigation/view/export commands routing to VoiceDraftFallbackParser)
-        var strippedLower = Regex.Replace(
-            lower,
-            @"^(?:(?:(?:agent|trợ\s*lý)(?:\s*ơi)?[,:\s]+)?(?:hãy|làm\s*ơn|vui\s*lòng|tôi\s*muốn|mình\s*muốn|em\s*muốn|muốn|cần|giúp\s*(?:tôi|mình)|cho\s*(?:tôi|mình)(?:\s+xem)?)\s+)+",
-            string.Empty).Trim();
-
-        var isTodoFilterCommand =
-            !Regex.IsMatch(lower, @"\b(báo\s*cáo|thống\s*kê)\b") &&
-            ((Regex.IsMatch(strippedLower, @"\b(lọc|filter|sắp\s*xếp|xóa\s*bộ\s*lọc|bỏ\s*lọc)\b") &&
-              Regex.IsMatch(lower, @"\b(lịch\s*công\s*việc|công\s*việc|todo|trạng\s*thái|ưu\s*tiên|mức\s*độ)\b")) ||
-             Regex.IsMatch(
-                 strippedLower,
-                 @"^(?:xem|tìm|hiển\s*thị)\s+(?:các\s+)?(?:công\s*việc|todo)\s+.*?\b(?:đã\s*hoàn\s*thành|đã\s*xong|chưa\s*hoàn\s*thành|chưa\s*xong|đang\s*làm|quá\s*hạn|trễ\s*hạn|ưu\s*tiên|mức\s*độ|khẩn\s*cấp)\b"));
-
-        if (!isTodoFilterCommand &&
-            ((Regex.IsMatch(lower, @"(báo\s*cáo|thống\s*kê)") &&
-              Regex.IsMatch(lower, @"(bao\s*nhiêu|tóm\s*tắt|số\s*liệu|tổng\s*hợp|thế\s*nào|chi\s*tiết|kết\s*quả|tỷ\s*lệ)") &&
-              !Regex.IsMatch(strippedLower, @"^(mở|vào|vô|đi\s*(?:tới|đến|sang|vào|về)|di\s*chuyển|quay\s*(?:về|lại)|trở\s*(?:về|lại)|chuyển|xuất|xem\s+biểu\s*đồ|dẫn|đưa)\b")) ||
-             (Regex.IsMatch(lower, @"(bao\s*nhiêu|còn\s*lại|số\s*dư|thống\s*kê|tổng\s*thu|tổng\s*chi|tìm|danh\s*sách|liệt\s*kê|có\s*(?:những|các|mấy|bao\s*nhiêu)|(?:ghi\s*chú|note|ví|quỹ|quý|wallet|công\s*việc|todo|giao\s*dịch|thông\s*báo)\s+nào|gồm\s*(?:những|các)|hồ\s*sơ\s*của\s*tôi|thông\s*báo|quá\s*hạn|thùng\s*rác|đang\s*ghim|hết\s*hạn)")
-              && !Regex.IsMatch(strippedLower, @"^(tạo|thêm|viết|sửa|chỉnh\s*sửa|cập\s*nhật|đổi|chia\s*sẻ|chuyển\s*tiền|mở|vào|vô|đi\s*(?:tới|đến|sang|vào|về)|di\s*chuyển|quay\s*(?:về|lại)|trở\s*(?:về|lại)|về\s+trang|dẫn|đưa|lọc|sắp\s*xếp|xóa\s*bộ\s*lọc|bỏ\s*lọc|xem\s+(?:chi\s*tiết|thông\s*tin|nội\s*dung|trang|mục|các\s+|tất\s*cả\s+)?(?:ghi\s*chú|khi\s*chú|note|ví|quỹ|quý|phí|wallet|công\s*việc|todo|báo\s*cáo)|báo\s+giao\s+dịch|điền)\b"))))
+        if (IsOfflineReadQuestion(message))
         {
             return await HandleOfflineReadQueryAsync(currentUserId, lower, request.PageContext, ct);
         }
@@ -971,7 +986,7 @@ public sealed class GeminiShAgentService : IShAgentService
         };
     }
 
-    private static List<ShAgentChoiceOption> BuildFollowUpChoices(
+    internal static List<ShAgentChoiceOption> BuildFollowUpChoices(
         string originalMessage,
         ShAgentTargetValidationResult validation)
     {
@@ -996,7 +1011,7 @@ public sealed class GeminiShAgentService : IShAgentService
             .ToList();
     }
 
-    private static void SanitizeDraftTextFields(VoiceDraftPayload draft)
+    internal static void SanitizeDraftTextFields(VoiceDraftPayload draft)
     {
         draft.NoteTitle = StripIfPresent(draft.NoteTitle);
         draft.NoteContent = StripIfPresent(draft.NoteContent);

@@ -2890,6 +2890,9 @@ button:disabled {
 .sh-live-action-toast {
   align-self: center;
   max-width: 100%;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   padding: 5px 12px;
   border-radius: 999px;
   background: #c6ff3d1f;
@@ -2901,6 +2904,23 @@ button:disabled {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.16s ease, border-color 0.16s ease;
+}
+
+.sh-live-action-toast:hover {
+  background: #c6ff3d33;
+  border-color: #c6ff3daa;
+}
+
+.sh-live-action-view {
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: #c6ff3d;
+  color: #0a0a0a;
+  font-size: 10.5px;
+  font-weight: 700;
+  flex: none;
 }
 
 .sh-live-center {

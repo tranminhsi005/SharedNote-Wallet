@@ -136,6 +136,123 @@ public sealed class ShLiveSessionTests
         Assert.Contains("không được phép", json.GetProperty("error").GetString(), StringComparison.OrdinalIgnoreCase);
     }
 
+    [Fact]
+    public void CamelJsonOptions_SerializesUiActionAndDraftInCamelCase()
+    {
+        var payload = new
+        {
+            type = "ui_action",
+            action = new ShAgentUiAction
+            {
+                Type = "draft",
+                Intent = "create_note",
+                NavigatePath = "/notes",
+                TargetLabel = "Ghi chú mới",
+                Draft = new VoiceDraftPayload
+                {
+                    NoteTitle = "đi hớt tóc",
+                    NoteExpiresAt = "2026-12-21T14:00:00"
+                }
+            },
+            invalidateQueries = false
+        };
+
+        var json = JsonSerializer.Serialize(payload, GeminiShLiveSessionService.CamelJsonOptions);
+        using var doc = JsonDocument.Parse(json);
+        var actionEl = doc.RootElement.GetProperty("action");
+
+        Assert.True(actionEl.TryGetProperty("navigatePath", out var navEl));
+        Assert.Equal("/notes", navEl.GetString());
+        Assert.True(actionEl.TryGetProperty("type", out var typeEl));
+        Assert.Equal("draft", typeEl.GetString());
+        Assert.True(actionEl.TryGetProperty("intent", out var intentEl));
+        Assert.Equal("create_note", intentEl.GetString());
+        Assert.True(actionEl.TryGetProperty("targetLabel", out var labelEl));
+        Assert.Equal("Ghi chú mới", labelEl.GetString());
+        Assert.False(actionEl.TryGetProperty("NavigatePath", out _));
+        Assert.False(actionEl.TryGetProperty("Type", out _));
+
+        var draftEl = actionEl.GetProperty("draft");
+        Assert.True(draftEl.TryGetProperty("noteTitle", out var titleEl));
+        Assert.Equal("đi hớt tóc", titleEl.GetString());
+        Assert.False(draftEl.TryGetProperty("NoteTitle", out _));
+    }
+
+    [Fact]
+    public void BuildSetupPayload_WithInitialContextEnvelope_EmbedsContextAndOmitsLanguageCode()
+    {
+        var envelope = "{\"clientNowIso\":\"2026-12-21T15:00:00+07:00\",\"page\":\"/notes\"}";
+        var payload = GeminiShLiveSessionService.BuildSetupPayload(
+            "gemini-2.5-flash-native-audio-preview-12-2025",
+            "Aoede",
+            envelope);
+
+        var setup = payload["setup"]!.AsObject();
+        var sysText = setup["systemInstruction"]!["parts"]![0]!["text"]!.GetValue<string>();
+        Assert.Contains("[NGỮ CẢNH HỆ THỐNG HIỆN TẠI]", sysText);
+        Assert.Contains(envelope, sysText);
+
+        var speechConfig = setup["generationConfig"]!["speechConfig"]!.AsObject();
+        Assert.False(speechConfig.ContainsKey("languageCode"));
+        Assert.False(speechConfig.ContainsKey("language_code"));
+    }
+
+    [Fact]
+    public async Task TryResolveMissedLiveActionAsync_ResolvesNavigateAndCreateNote()
+    {
+        var stubData = new StubShAgentDataService();
+        var userId = Guid.NewGuid();
+        var ctx = new ShAgentPageContext { CurrentPath = "/dashboard", PageTitle = "Tổng quan" };
+
+        var (navAction, navChoices, navInvalidate) = await GeminiShLiveSessionService.TryResolveMissedLiveActionAsync(
+            stubData,
+            userId,
+            "Mở trang ví cá nhân",
+            ctx,
+            "2026-12-21T10:00:00+07:00",
+            CancellationToken.None);
+
+        Assert.NotNull(navAction);
+        Assert.Equal("navigate", navAction!.Type);
+        Assert.Equal("/wallets", navAction.NavigatePath);
+        Assert.Empty(navChoices);
+        Assert.False(navInvalidate);
+
+        var (noteAction, noteChoices, noteInvalidate) = await GeminiShLiveSessionService.TryResolveMissedLiveActionAsync(
+            stubData,
+            userId,
+            "Tạo ghi chú 2 giờ chiều đi hớt tóc hôm nay",
+            ctx,
+            "2026-12-21T10:00:00+07:00",
+            CancellationToken.None);
+
+        Assert.NotNull(noteAction);
+        Assert.Equal("create_note", noteAction!.Intent);
+        Assert.Equal("/notes", noteAction.NavigatePath);
+        Assert.Equal("đi hớt tóc", noteAction.Draft?.NoteTitle);
+        Assert.Empty(noteChoices);
+        Assert.False(noteInvalidate);
+    }
+
+    [Theory]
+    [InlineData("Số dư ví của tôi là bao nhiêu?")]
+    [InlineData("Xóa ghi chú đi học")]
+    public async Task TryResolveMissedLiveActionAsync_IgnoresReadQuestionsAndRefusesDeletes(string utterance)
+    {
+        var stubData = new StubShAgentDataService();
+        var (action, choices, invalidate) = await GeminiShLiveSessionService.TryResolveMissedLiveActionAsync(
+            stubData,
+            Guid.NewGuid(),
+            utterance,
+            new ShAgentPageContext { CurrentPath = "/dashboard", PageTitle = "Tổng quan" },
+            "2026-12-21T10:00:00+07:00",
+            CancellationToken.None);
+
+        Assert.Null(action);
+        Assert.Empty(choices);
+        Assert.False(invalidate);
+    }
+
     private static void AssertAllSchemaTypesUppercase(JsonNode? node, HashSet<string> allowed)
     {
         if (node is JsonObject obj)
@@ -185,7 +302,7 @@ public sealed class ShLiveSessionTests
             => Task.FromResult<object>(new { });
 
         public Task<VoiceDraftRequest> BuildScopedVoiceDraftContextAsync(Guid currentUserId, string transcript, ShAgentPageContext? pageContext, string? clientNowIso, CancellationToken cancellationToken = default)
-            => Task.FromResult(new VoiceDraftRequest { Transcript = transcript });
+            => Task.FromResult(new VoiceDraftRequest { Transcript = transcript, CurrentPath = pageContext?.CurrentPath, ClientNowIso = clientNowIso });
 
         public Task<ShAgentTargetValidationResult> ValidateOwnedOrAccessibleTargetAsync(Guid currentUserId, string intent, VoiceDraftPayload draft, ShAgentPageContext? pageContext, CancellationToken cancellationToken = default)
             => Task.FromResult(new ShAgentTargetValidationResult { IsValid = true });
