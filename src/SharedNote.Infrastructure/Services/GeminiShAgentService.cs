@@ -139,7 +139,7 @@ public sealed class GeminiShAgentService : IShAgentService
         - `/notes`: Danh sách ghi chú (`create_note`, `pin_note`, `open_note` để tìm/lọc).
         - `/notes/{noteId}`: Chi tiết ghi chú (`open_note`, `update_note`, `share_note`, `add_comment`, `update_comment`, `create_todo`, `update_todo`, `open_todo`, `toggle_todo`).
         - `/notes/trash`: Thùng rác ghi chú (`restore_note` hoặc `navigate`).
-        - `/todos`: Lịch & tạo công việc (`create_todo` khi chưa chỉ định ghi chú, `open_todo`, `navigate`).
+        - `/todos`: Lịch & tạo công việc (`create_todo` khi chưa chỉ định ghi chú, `open_todo`, `filter_todos`, `navigate`).
         - `/wallets`: Danh sách ví (`create_wallet`, `navigate`).
         - `/wallets/{walletId}`: Chi tiết ví (`open_wallet`, `update_wallet`, `create_transaction`, `update_transaction`, `find_transaction`, `create_transfer`).
         - `/dashboard?tab=reports`: Báo cáo tổng quan 4 nhóm (ghi chú, công việc, ví, giao dịch) với biểu đồ cột/tròn & xuất CSV (`view_wallet_report` kèm `reportDomain` [`notes`|`todos`|`wallets`|`transactions`], `reportPeriod` [`week`|`month`|`year`|`custom`], `reportFromDate`, `reportToDate`, `targetId` ví nếu có; hoặc `navigate`).
@@ -643,6 +643,38 @@ public sealed class GeminiShAgentService : IShAgentService
         }
         SanitizeDraftTextFields(draft);
 
+        if (intent is "open_todo" or "navigate" &&
+            VoiceDraftFallbackParser.DetectIntent(userMessage, pageContext?.CurrentPath) == "filter_todos")
+        {
+            intent = "filter_todos";
+            if (!string.IsNullOrWhiteSpace(draft.SearchQuery) &&
+                VoiceDraftFallbackParser.NormalizeTodoFilterStatus(draft.SearchQuery) is not null)
+            {
+                draft.SearchQuery = null;
+            }
+        }
+
+        if (intent == "filter_todos")
+        {
+            draft.TodoFilterStatus = VoiceDraftFallbackParser.NormalizeTodoFilterStatus(draft.TodoFilterStatus);
+            var hasAnyFilter =
+                draft.TodoFilterStatus is not null ||
+                draft.TodoFilterPriority.HasValue ||
+                !string.IsNullOrWhiteSpace(draft.TodoSortBy) ||
+                !string.IsNullOrWhiteSpace(draft.TodoSortDirection) ||
+                !string.IsNullOrWhiteSpace(draft.SearchQuery) ||
+                draft.TargetId.HasValue;
+
+            if (!hasAnyFilter)
+            {
+                VoiceDraftFallbackParser.ExtractFilterTodos(
+                    userMessage,
+                    draft,
+                    new VoiceDraftRequest { Transcript = userMessage, CurrentPath = pageContext?.CurrentPath },
+                    []);
+            }
+        }
+
         if (intent == "toggle_todo" && !alreadyCompletedTodos)
         {
             var (ids, titles) = ExtractTodoCompletionTargets(draft);
@@ -784,11 +816,20 @@ public sealed class GeminiShAgentService : IShAgentService
             @"^(?:(?:(?:agent|trợ\s*lý)(?:\s*ơi)?[,:\s]+)?(?:hãy|làm\s*ơn|vui\s*lòng|tôi\s*muốn|mình\s*muốn|em\s*muốn|muốn|cần|giúp\s*(?:tôi|mình)|cho\s*(?:tôi|mình)(?:\s+xem)?)\s+)+",
             string.Empty).Trim();
 
-        if ((Regex.IsMatch(lower, @"(báo\s*cáo|thống\s*kê)") &&
-             Regex.IsMatch(lower, @"(bao\s*nhiêu|tóm\s*tắt|số\s*liệu|tổng\s*hợp|thế\s*nào|chi\s*tiết|kết\s*quả|tỷ\s*lệ)") &&
-             !Regex.IsMatch(strippedLower, @"^(mở|vào|vô|đi\s*(?:tới|đến|sang|vào|về)|di\s*chuyển|quay\s*(?:về|lại)|trở\s*(?:về|lại)|chuyển|xuất|xem\s+biểu\s*đồ|dẫn|đưa)\b")) ||
-            (Regex.IsMatch(lower, @"(bao\s*nhiêu|còn\s*lại|số\s*dư|thống\s*kê|tổng\s*thu|tổng\s*chi|tìm|danh\s*sách|liệt\s*kê|có\s*(?:những|các|mấy|bao\s*nhiêu)|(?:ghi\s*chú|note|ví|quỹ|quý|wallet|công\s*việc|todo|giao\s*dịch|thông\s*báo)\s+nào|gồm\s*(?:những|các)|hồ\s*sơ\s*của\s*tôi|thông\s*báo|quá\s*hạn|thùng\s*rác|đang\s*ghim|hết\s*hạn)")
-             && !Regex.IsMatch(strippedLower, @"^(tạo|thêm|viết|sửa|chỉnh\s*sửa|cập\s*nhật|đổi|chia\s*sẻ|chuyển\s*tiền|mở|vào|vô|đi\s*(?:tới|đến|sang|vào|về)|di\s*chuyển|quay\s*(?:về|lại)|trở\s*(?:về|lại)|về\s+trang|dẫn|đưa|lọc|sắp\s*xếp|xóa\s*bộ\s*lọc|bỏ\s*lọc|xem\s+(?:chi\s*tiết|thông\s*tin|nội\s*dung|trang|mục|các\s+|tất\s*cả\s+)?(?:ghi\s*chú|khi\s*chú|note|ví|quỹ|quý|phí|wallet|công\s*việc|todo|báo\s*cáo)|báo\s+giao\s+dịch|điền)\b")))
+        var isTodoFilterCommand =
+            !Regex.IsMatch(lower, @"\b(báo\s*cáo|thống\s*kê)\b") &&
+            ((Regex.IsMatch(strippedLower, @"\b(lọc|filter|sắp\s*xếp|xóa\s*bộ\s*lọc|bỏ\s*lọc)\b") &&
+              Regex.IsMatch(lower, @"\b(lịch\s*công\s*việc|công\s*việc|todo|trạng\s*thái|ưu\s*tiên|mức\s*độ)\b")) ||
+             Regex.IsMatch(
+                 strippedLower,
+                 @"^(?:xem|tìm|hiển\s*thị)\s+(?:các\s+)?(?:công\s*việc|todo)\s+.*?\b(?:đã\s*hoàn\s*thành|đã\s*xong|chưa\s*hoàn\s*thành|chưa\s*xong|đang\s*làm|quá\s*hạn|trễ\s*hạn|ưu\s*tiên|mức\s*độ|khẩn\s*cấp)\b"));
+
+        if (!isTodoFilterCommand &&
+            ((Regex.IsMatch(lower, @"(báo\s*cáo|thống\s*kê)") &&
+              Regex.IsMatch(lower, @"(bao\s*nhiêu|tóm\s*tắt|số\s*liệu|tổng\s*hợp|thế\s*nào|chi\s*tiết|kết\s*quả|tỷ\s*lệ)") &&
+              !Regex.IsMatch(strippedLower, @"^(mở|vào|vô|đi\s*(?:tới|đến|sang|vào|về)|di\s*chuyển|quay\s*(?:về|lại)|trở\s*(?:về|lại)|chuyển|xuất|xem\s+biểu\s*đồ|dẫn|đưa)\b")) ||
+             (Regex.IsMatch(lower, @"(bao\s*nhiêu|còn\s*lại|số\s*dư|thống\s*kê|tổng\s*thu|tổng\s*chi|tìm|danh\s*sách|liệt\s*kê|có\s*(?:những|các|mấy|bao\s*nhiêu)|(?:ghi\s*chú|note|ví|quỹ|quý|wallet|công\s*việc|todo|giao\s*dịch|thông\s*báo)\s+nào|gồm\s*(?:những|các)|hồ\s*sơ\s*của\s*tôi|thông\s*báo|quá\s*hạn|thùng\s*rác|đang\s*ghim|hết\s*hạn)")
+              && !Regex.IsMatch(strippedLower, @"^(tạo|thêm|viết|sửa|chỉnh\s*sửa|cập\s*nhật|đổi|chia\s*sẻ|chuyển\s*tiền|mở|vào|vô|đi\s*(?:tới|đến|sang|vào|về)|di\s*chuyển|quay\s*(?:về|lại)|trở\s*(?:về|lại)|về\s+trang|dẫn|đưa|lọc|sắp\s*xếp|xóa\s*bộ\s*lọc|bỏ\s*lọc|xem\s+(?:chi\s*tiết|thông\s*tin|nội\s*dung|trang|mục|các\s+|tất\s*cả\s+)?(?:ghi\s*chú|khi\s*chú|note|ví|quỹ|quý|phí|wallet|công\s*việc|todo|báo\s*cáo)|báo\s+giao\s+dịch|điền)\b"))))
         {
             return await HandleOfflineReadQueryAsync(currentUserId, lower, request.PageContext, ct);
         }

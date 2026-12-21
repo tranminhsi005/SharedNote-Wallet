@@ -103,7 +103,7 @@ public static class VoiceDraftFallbackParser
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
     private static readonly Regex PinNoteRegex = new(
-        @"\b(bỏ\s*ghim|hủy\s*ghim|huỷ\s*ghim|gỡ\s*ghim|unpin|ghim|pin)\s+(?:lại\s+)?(?:(?:cái|một|1)\s+)?(?:ghi\s*chú|note)\b",
+        @"\b(bỏ\s*ghim|hủy\s*ghim|huỷ\s*ghim|gỡ\s*ghim|unpin|ghim|pin|game)\s+(?:lại\s+)?(?:(?:cái|một|1)\s+)?(?:ghi\s*chú|khi\s*chú|note)\b",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
     private static readonly Regex ToggleTodoLeadRegex = new(
@@ -398,14 +398,21 @@ public static class VoiceDraftFallbackParser
         if (HasProfileUpdateCue(transcript, currentPath))
             return "update_profile";
 
-        if (!CreateOrEditLeadInRegex.IsMatch(stripped) &&
-            FilterTodosCueRegex.IsMatch(stripped) &&
-            (TodoWordRegex.IsMatch(transcript) ||
-             Regex.IsMatch(transcript, @"\b(lịch\s*công\s*việc|trạng\s*thái|mức\s*độ|ưu\s*tiên)\b", RegexOptions.IgnoreCase) ||
-             string.Equals(currentPath?.Trim(), "/todos", StringComparison.OrdinalIgnoreCase)))
-        {
+        var isFilterTodos =
+            !CreateOrEditLeadInRegex.IsMatch(stripped) &&
+            !WalletReportRegex.IsMatch(transcript) &&
+            !QuestionSentenceRegex.IsMatch(transcript) &&
+            ((FilterTodosCueRegex.IsMatch(stripped) &&
+              (TodoWordRegex.IsMatch(transcript) ||
+               Regex.IsMatch(transcript, @"\b(lịch\s*công\s*việc|trạng\s*thái|mức\s*độ|ưu\s*tiên)\b", RegexOptions.IgnoreCase) ||
+               string.Equals(currentPath?.Trim(), "/todos", StringComparison.OrdinalIgnoreCase))) ||
+             Regex.IsMatch(
+                 stripped,
+                 @"^(?:xem|tìm(?:\s*kiếm)?|hiển\s*thị|mở)\s+(?:(?:danh\s*sách|các|những|trang|mục)\s+)*(?:lịch\s*công\s*việc|công\s*việc|todo)\s+.*?\b(?:đã\s*hoàn\s*thành|đã\s*xong|chưa\s*hoàn\s*thành|chưa\s*xong|đang\s*làm|quá\s*hạn|trễ\s*hạn|trạng\s*thái|ưu\s*tiên|mức\s*độ|khẩn\s*cấp|sắp\s*xếp|tăng\s*dần|giảm\s*dần)\b",
+                 RegexOptions.IgnoreCase));
+
+        if (isFilterTodos)
             return "filter_todos";
-        }
 
         if (!Regex.IsMatch(stripped, @"^(?:tạo|thêm|viết|lưu|sửa|cập\s*nhật)\s+(?:ghi\s*chú|note|công\s*việc|todo|giao\s*dịch|ví|quỹ|wallet)\b", RegexOptions.IgnoreCase) &&
             WalletReportRegex.IsMatch(transcript))
@@ -1067,6 +1074,20 @@ public static class VoiceDraftFallbackParser
         ResolveTargetFromContext("note", draft, request.CurrentPath, request.Notes, warnings, requireManage: false);
     }
 
+    public static string? NormalizeTodoFilterStatus(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw)) return null;
+        var norm = RemoveDiacritics(raw).ToLowerInvariant().Trim();
+        return norm switch
+        {
+            "done" or "completed" or "da hoan thanh" or "da xong" or "hoan thanh" => "done",
+            "open" or "pending" or "incomplete" or "chua hoan thanh" or "chua xong" or "dang lam" or "dang mo" => "open",
+            "overdue" or "qua han" or "tre han" => "overdue",
+            "all" or "moi trang thai" or "tat ca" or "tat ca trang thai" => "all",
+            _ => null
+        };
+    }
+
     public static void ExtractFilterTodos(
         string text,
         VoiceDraftPayload draft,
@@ -1074,8 +1095,26 @@ public static class VoiceDraftFallbackParser
         List<string> warnings)
     {
         draft.NavigatePath = "/todos";
-        var lower = text.ToLowerInvariant();
-        var isReset = Regex.IsMatch(lower, @"\b(xóa\s*bộ\s*lọc|bỏ\s*lọc|đặt\s*lại\s*bộ\s*lọc)\b");
+        var working = text.Trim();
+
+        var noteMatch = Regex.Match(
+            working,
+            @"\b(?:trong|của|thuộc|ở|theo)\s+(?:ghi\s*chú|khi\s*chú|note)\s+(?<note>.+?)(?=\s*(?:,?\s*(?:là\b|đã\b|chưa\b|quá\s*hạn|trễ\s*hạn|trạng\s*thái|ưu\s*tiên|mức\s*độ|sắp\s*xếp|tăng\s*dần|giảm\s*dần|$)))",
+            RegexOptions.IgnoreCase);
+        if (noteMatch.Success)
+        {
+            var noteName = CleanPhrase(noteMatch.Groups["note"].Value);
+            if (!string.IsNullOrWhiteSpace(noteName))
+            {
+                draft.TargetType = "note";
+                draft.TargetName = noteName;
+                ResolveTargetFromContext("note", draft, null, request.Notes, warnings, requireManage: false, preferBestMatch: true);
+            }
+            working = (working[..noteMatch.Index] + " " + working[(noteMatch.Index + noteMatch.Length)..]).Trim();
+        }
+
+        var lower = working.ToLowerInvariant();
+        var isReset = Regex.IsMatch(lower, @"\b(xóa\s*bộ\s*lọc|xoá\s*bộ\s*lọc|bỏ\s*lọc|đặt\s*lại\s*bộ\s*lọc)\b");
 
         if (isReset)
         {
@@ -1087,7 +1126,7 @@ public static class VoiceDraftFallbackParser
         {
             if (Regex.IsMatch(lower, @"\b(mọi\s*trạng\s*thái|tất\s*cả\s*(?:các\s*)?trạng\s*thái)\b"))
                 draft.TodoFilterStatus = "all";
-            else if (Regex.IsMatch(lower, @"\b(chưa\s*(?:hoàn\s*thành|xong)|đang\s*mở|còn\s*lại)\b"))
+            else if (Regex.IsMatch(lower, @"\b(chưa\s*(?:hoàn\s*thành|xong|làm)|đang\s*(?:mở|làm)|còn\s*lại)\b"))
                 draft.TodoFilterStatus = "open";
             else if (Regex.IsMatch(lower, @"\b(quá\s*hạn|trễ\s*hạn)\b"))
                 draft.TodoFilterStatus = "overdue";
@@ -1100,10 +1139,28 @@ public static class VoiceDraftFallbackParser
             }
             else
             {
-                var body = text;
+                var body = working;
                 var prio = ExtractTodoPriority(ref body);
+                if (!prio.HasValue)
+                {
+                    if (Regex.IsMatch(lower, @"\b(khẩn\s*cấp|rất\s*cao|urgent)\b")) prio = 4;
+                    else if (Regex.IsMatch(lower, @"\b(cao|high)\b")) prio = 3;
+                    else if (Regex.IsMatch(lower, @"\b(trung\s*bình|vừa|medium)\b")) prio = 2;
+                    else if (Regex.IsMatch(lower, @"\b(thấp|low)\b")) prio = 1;
+                }
                 if (prio.HasValue)
                     draft.TodoFilterPriority = prio.Value;
+            }
+
+            var kwMatch = Regex.Match(
+                working,
+                @"(?:từ\s*khóa|theo\s*tên|có\s*tên|tên\s*(?:là|:)|chứa)\s*(?:là|:)?\s*(?<kw>.+?)(?=\s*(?:,?\s*(?:trạng\s*thái|ưu\s*tiên|mức\s*độ|sắp\s*xếp|$)))",
+                RegexOptions.IgnoreCase);
+            if (kwMatch.Success)
+            {
+                var kw = StripLeadingFieldFiller(CleanPhrase(kwMatch.Groups["kw"].Value));
+                if (!string.IsNullOrWhiteSpace(kw))
+                    draft.SearchQuery = kw;
             }
         }
 
@@ -1117,19 +1174,23 @@ public static class VoiceDraftFallbackParser
         else if (Regex.IsMatch(lower, @"\b(tăng\s*dần|sớm\s*nhất|cũ\s*nhất)\b"))
             draft.TodoSortDirection = "asc";
 
-        var noteMatch = Regex.Match(
-            text,
-            @"\b(?:trong|của|thuộc)\s+(?:ghi\s*chú|note)\s+(?<note>.+?)(?=\s*(?:trạng\s*thái|ưu\s*tiên|mức\s*độ|sắp\s*xếp|$))",
-            RegexOptions.IgnoreCase);
-        if (noteMatch.Success)
+        if (!isReset &&
+            draft.TodoFilterStatus is null &&
+            !draft.TodoFilterPriority.HasValue &&
+            string.IsNullOrWhiteSpace(draft.TodoSortBy) &&
+            string.IsNullOrWhiteSpace(draft.TodoSortDirection) &&
+            !draft.TargetId.HasValue &&
+            string.IsNullOrWhiteSpace(draft.SearchQuery))
         {
-            var noteName = CleanPhrase(noteMatch.Groups["note"].Value);
-            if (!string.IsNullOrWhiteSpace(noteName))
-            {
-                draft.TargetType = "note";
-                draft.TargetName = noteName;
-                ResolveTargetFromContext("note", draft, null, request.Notes, warnings, requireManage: false, preferBestMatch: true);
-            }
+            var leftover = LeadingPolitePrefixRegex.Replace(working, string.Empty).Trim();
+            leftover = Regex.Replace(
+                leftover,
+                @"^(?:lọc|filter|tìm(?:\s*kiếm)?|xem|hiển\s*thị)\s+(?:(?:lịch\s*công\s*việc|công\s*việc|todo|theo|có)\s+)*",
+                string.Empty,
+                RegexOptions.IgnoreCase).Trim();
+            leftover = CleanPhrase(leftover);
+            if (!string.IsNullOrWhiteSpace(leftover))
+                draft.SearchQuery = leftover;
         }
     }
 
@@ -2140,7 +2201,7 @@ public static class VoiceDraftFallbackParser
         {
             var match = Regex.Match(
                 text,
-                @"(?:bỏ\s*ghim|hủy\s*ghim|huỷ\s*ghim|gỡ\s*ghim|unpin|ghim|pin)\s+(?:lại\s+)?(?:(?:cái|một|1)\s+)?(?:(?:ghi\s*chú|note)\s+)?(?<name>.+)$",
+                @"(?:bỏ\s*ghim|hủy\s*ghim|huỷ\s*ghim|gỡ\s*ghim|unpin|ghim|pin|game)\s+(?:lại\s+)?(?:(?:cái|một|1)\s+)?(?:(?:ghi\s*chú|khi\s*chú|note)\s+)?(?<name>.+)$",
                 RegexOptions.IgnoreCase);
             if (match.Success)
             {

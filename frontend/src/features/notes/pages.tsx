@@ -124,6 +124,7 @@ export function NotesPage() {
     recurrenceInterval: '1',
     recurrenceAt: '',
   });
+  const locatedPinTargetRef = useRef<string | null>(null);
   const queryClient = useQueryClient();
 
   useEffect(() => {
@@ -140,17 +141,14 @@ export function NotesPage() {
     if (aiDraft.intent === 'pin_note') {
       const targetId = aiDraft.draft.targetId ?? null;
       const targetTitle = aiDraft.draft.targetName ?? aiDraft.draft.searchQuery ?? '';
-      if (targetTitle) {
-        setSearchInput(targetTitle);
-        setSearch(targetTitle.trim());
-        setPage(1);
-      }
+      // Keep all notes visible instead of filtering down to only the pinned note
+      setSearchInput('');
+      setSearch('');
+      setView('active');
+      locatedPinTargetRef.current = null;
       if (targetId) {
         setHighlightedNoteId(targetId);
         setPinHint({ noteId: targetId, title: targetTitle, isPin: aiDraft.draft.notePinAction !== false });
-        window.setTimeout(() => {
-          document.getElementById(`note-card-${targetId}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        }, 240);
       }
       navigate(location.pathname + location.search, { replace: true, state: null });
       return;
@@ -272,6 +270,52 @@ export function NotesPage() {
   };
 
   const pagination = query.data?.pagination;
+
+  useEffect(() => {
+    if (!highlightedNoteId || query.isLoading || query.isFetching || !query.data) return;
+
+    if (query.data.items.some((n: Note) => n.id === highlightedNoteId)) {
+      const timer = window.setTimeout(() => {
+        document.getElementById(`note-card-${highlightedNoteId}`)?.scrollIntoView({
+          behavior: 'smooth',
+          block: 'center',
+        });
+      }, 100);
+      return () => window.clearTimeout(timer);
+    }
+
+    if ((query.data.pagination?.totalPages ?? 1) <= 1 || locatedPinTargetRef.current === highlightedNoteId) {
+      return;
+    }
+
+    locatedPinTargetRef.current = highlightedNoteId;
+    let cancelled = false;
+    void api
+      .get<any>('/notes', {
+        params: {
+          page: 1,
+          pageSize: 100,
+          isExpired: view === 'expired',
+          sortBy: 'updatedAt',
+          sortDirection: 'desc',
+        },
+      })
+      .then(response => {
+        if (cancelled) return;
+        const items: Note[] = response.data?.items ?? response.data?.data ?? [];
+        const idx = items.findIndex(n => n.id === highlightedNoteId);
+        if (idx >= 0) {
+          setPage(Math.floor(idx / 9) + 1);
+        }
+      })
+      .catch(() => {
+        // Leave current page untouched if page-locator lookup fails
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [highlightedNoteId, query.data, query.isFetching, query.isLoading, view]);
 
   return (
     <div className="content notes-v1">

@@ -251,17 +251,152 @@ public sealed class AiBugFixTests
         Assert.Equal($"/wallets/{walletId}", walletOpen.Action.NavigatePath);
     }
 
-    private static GeminiShAgentService CreateShAgent(IShAgentDataService dataService)
+    [Fact]
+    public void PinNote_RecognizesGameSttHomophone()
+    {
+        var noteId = Guid.NewGuid();
+        var res = VoiceDraftFallbackParser.Parse(new VoiceDraftRequest
+        {
+            Transcript = "Tôi muốn game ghi chú chụp hình Tết",
+            Notes = [new VoiceDraftTargetItem { Id = noteId, Name = "chụp hình Tết", CanManage = true }]
+        });
+
+        Assert.Equal("pin_note", res.Intent);
+        Assert.True(res.Draft.NotePinAction);
+        Assert.Equal(noteId, res.Draft.TargetId);
+        Assert.Equal("/notes", res.Draft.NavigatePath);
+    }
+
+    [Theory]
+    [InlineData("Tôi muốn lọc ưu tiên của lịch công việc là cao", null, 3, null)]
+    [InlineData("lọc công việc khẩn cấp", null, 4, null)]
+    [InlineData("xem công việc đã hoàn thành", "done", null, null)]
+    [InlineData("tìm công việc chưa hoàn thành", "open", null, null)]
+    [InlineData("lọc công việc có tên mua sữa", null, null, "mua sữa")]
+    public void FilterTodos_HandlesPriorityStandaloneViewVerbsAndKeyword(
+        string transcript,
+        string? expectedStatus,
+        int? expectedPriority,
+        string? expectedSearch)
+    {
+        var res = VoiceDraftFallbackParser.Parse(new VoiceDraftRequest
+        {
+            Transcript = transcript,
+            CurrentPath = "/todos"
+        });
+
+        Assert.Equal("filter_todos", res.Intent);
+        Assert.Equal("/todos", res.Draft.NavigatePath);
+        Assert.Equal(expectedStatus, res.Draft.TodoFilterStatus);
+        Assert.Equal(expectedPriority, res.Draft.TodoFilterPriority);
+        Assert.Equal(expectedSearch, res.Draft.SearchQuery);
+    }
+
+    [Fact]
+    public void FilterTodos_WithNotePrepositionO_ExtractsNoteAndStatus()
+    {
+        var diHocId = Guid.NewGuid();
+        var res = VoiceDraftFallbackParser.Parse(new VoiceDraftRequest
+        {
+            Transcript = "lọc công việc ở ghi chú đi học đã hoàn thành",
+            Notes = [new VoiceDraftTargetItem { Id = diHocId, Name = "đi học", CanManage = true }]
+        });
+
+        Assert.Equal("filter_todos", res.Intent);
+        Assert.Equal("done", res.Draft.TodoFilterStatus);
+        Assert.Equal(diHocId, res.Draft.TargetId);
+    }
+
+    [Fact]
+    public async Task ChatAsync_OfflineAndOnlineFilterTodos_RoutesAndUpgradesCorrectly()
+    {
+        var stubData = new StubDataService();
+        var offlineService = CreateShAgent(stubData);
+
+        var overdueRes = await offlineService.ChatAsync(Guid.NewGuid(), new ShAgentChatRequest
+        {
+            Message = "ở lịch công việc lọc trạng thái quá hạn"
+        });
+        Assert.Equal("filter_todos", overdueRes.Action.Intent);
+        Assert.Equal("/todos", overdueRes.Action.NavigatePath);
+        Assert.Equal("overdue", overdueRes.Action.Draft?.TodoFilterStatus);
+
+        var round1 = JsonSerializer.Serialize(new
+        {
+            candidates = new[]
+            {
+                new
+                {
+                    content = new
+                    {
+                        role = "model",
+                        parts = new[]
+                        {
+                            new
+                            {
+                                functionCall = new
+                                {
+                                    name = "prepare_ui_action",
+                                    args = new
+                                    {
+                                        intent = "open_todo",
+                                        draft = new { searchQuery = "đã hoàn thành" }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        });
+        var round2 = JsonSerializer.Serialize(new
+        {
+            candidates = new[]
+            {
+                new { content = new { role = "model", parts = new[] { new { text = "Đã lọc công việc đã hoàn thành." } } } }
+            }
+        });
+        var onlineService = CreateShAgent(stubData, apiKey: "fake-key", handler: new QueuedHandler(round1, round2));
+        var upgraded = await onlineService.ChatAsync(Guid.NewGuid(), new ShAgentChatRequest
+        {
+            Message = "lọc công việc đã hoàn thành",
+            PageContext = new ShAgentPageContext { CurrentPath = "/todos" }
+        });
+
+        Assert.Equal("filter_todos", upgraded.Action.Intent);
+        Assert.Equal("/todos", upgraded.Action.NavigatePath);
+        Assert.Equal("done", upgraded.Action.Draft?.TodoFilterStatus);
+        Assert.Null(upgraded.Action.Draft?.SearchQuery);
+    }
+
+    private static GeminiShAgentService CreateShAgent(
+        IShAgentDataService dataService,
+        string apiKey = "SET_VIA_ENV",
+        HttpMessageHandler? handler = null)
     {
         var config = new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string, string?>
             {
-                ["AI:ApiKey"] = "SET_VIA_ENV",
+                ["AI:ApiKey"] = apiKey,
                 ["AI:Model"] = "gemini-2.5-flash"
             })
             .Build();
-        var http = new HttpClient(new NoOpHandler()) { BaseAddress = new Uri("https://generativelanguage.googleapis.com/") };
+        var http = new HttpClient(handler ?? new NoOpHandler()) { BaseAddress = new Uri("https://generativelanguage.googleapis.com/") };
         return new GeminiShAgentService(http, config, dataService, NullLogger<GeminiShAgentService>.Instance);
+    }
+
+    private sealed class QueuedHandler(params string[] jsonResponses) : HttpMessageHandler
+    {
+        private readonly Queue<string> _queue = new(jsonResponses);
+
+        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        {
+            var body = _queue.Count > 0 ? _queue.Dequeue() : "{}";
+            return Task.FromResult(new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent(body, System.Text.Encoding.UTF8, "application/json")
+            });
+        }
     }
 
     private sealed class NoOpHandler : HttpMessageHandler

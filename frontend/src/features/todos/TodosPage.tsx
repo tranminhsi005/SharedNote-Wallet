@@ -295,30 +295,63 @@ export function TodosPage() {
     const aiDraft = (location.state as { aiDraft?: AiDraftHandoffState } | null)?.aiDraft;
     if (!aiDraft) return;
 
-    if (aiDraft.intent === "filter_todos") {
-      const { todoFilterStatus, todoFilterPriority, todoSortBy, todoSortDirection, searchQuery, targetId } = aiDraft.draft;
-      if (todoFilterStatus === "all") setStatus("");
-      else if (todoFilterStatus === "open" || todoFilterStatus === "done" || todoFilterStatus === "overdue") {
-        setStatus(todoFilterStatus);
+    const normalizeStatus = (raw?: string | null): "" | "open" | "done" | "overdue" | "all" | undefined => {
+      if (raw === undefined || raw === null) return undefined;
+      const val = raw.trim().toLowerCase();
+      if (val === "all" || val === "") return "all";
+      if (val === "done" || val === "completed") return "done";
+      if (val === "open" || val === "pending" || val === "incomplete") return "open";
+      if (val === "overdue") return "overdue";
+      return undefined;
+    };
+
+    const applyTodoFilters = (draft: AiDraftHandoffState["draft"]) => {
+      const normalizedStatus = normalizeStatus(draft.todoFilterStatus);
+      const hasPriority = draft.todoFilterPriority !== undefined && draft.todoFilterPriority !== null;
+      const hasSearch = draft.searchQuery !== undefined && draft.searchQuery !== null;
+      const hasNote = Boolean(draft.targetId);
+      const hasFilterCriteria = normalizedStatus !== undefined || hasPriority || hasSearch || hasNote;
+
+      if (hasFilterCriteria) {
+        setStatus(normalizedStatus && normalizedStatus !== "all" ? normalizedStatus : "");
+        setCalendarPriority(
+          draft.todoFilterPriority && draft.todoFilterPriority >= 1 && draft.todoFilterPriority <= 4
+            ? String(draft.todoFilterPriority)
+            : "",
+        );
+        setCalendarSearch(draft.searchQuery ?? "");
+        setListNoteFilter(draft.targetId ?? "");
       }
-      if (todoFilterPriority === 0) setCalendarPriority("");
-      else if (todoFilterPriority && todoFilterPriority >= 1 && todoFilterPriority <= 4) {
-        setCalendarPriority(String(todoFilterPriority));
+
+      if (draft.todoSortBy === "dueDate" || draft.todoSortBy === "createdAt") setSortBy(draft.todoSortBy);
+      if (draft.todoSortDirection === "asc" || draft.todoSortDirection === "desc") {
+        setSortDirection(draft.todoSortDirection);
       }
-      if (todoSortBy === "dueDate" || todoSortBy === "createdAt") setSortBy(todoSortBy);
-      if (todoSortDirection === "asc" || todoSortDirection === "desc") setSortDirection(todoSortDirection);
-      if (searchQuery !== undefined && searchQuery !== null) setCalendarSearch(searchQuery);
-      if (targetId) setListNoteFilter(targetId);
       setSelectedDate(null);
+      setTodoPage(1);
       window.setTimeout(() => {
         document.getElementById("todo-filter-section")?.scrollIntoView({ behavior: "smooth", block: "center" });
       }, 160);
+    };
+
+    if (aiDraft.intent === "filter_todos") {
+      applyTodoFilters(aiDraft.draft);
       navigate(location.pathname + location.search, { replace: true, state: null });
       return;
     }
 
     if (aiDraft.intent === "open_todo") {
-      setCalendarSearch(aiDraft.draft.searchQuery ?? aiDraft.draft.todoTitle ?? "");
+      const hasFilterFields =
+        aiDraft.draft.todoFilterStatus !== undefined && aiDraft.draft.todoFilterStatus !== null ||
+        aiDraft.draft.todoFilterPriority !== undefined && aiDraft.draft.todoFilterPriority !== null ||
+        Boolean(aiDraft.draft.todoSortBy) ||
+        Boolean(aiDraft.draft.todoSortDirection);
+
+      if (hasFilterFields) {
+        applyTodoFilters(aiDraft.draft);
+      } else {
+        setCalendarSearch(aiDraft.draft.searchQuery ?? aiDraft.draft.todoTitle ?? "");
+      }
       if (aiDraft.draft.todoId) {
         setHighlightedTodoIds([aiDraft.draft.todoId]);
       }
