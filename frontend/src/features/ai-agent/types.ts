@@ -22,6 +22,7 @@ export type VoiceDraftIntent =
   | "view_wallet_report"
   | "update_comment"
   | "toggle_todo"
+  | "filter_todos"
   | "chat_answer"
   | "unsupported"
   | "unknown";
@@ -117,6 +118,11 @@ export type VoiceDraftPayload = {
   todoCompleteAction?: boolean | null;
   todoIds?: string[] | null;
   todoTitles?: string[] | null;
+
+  todoFilterStatus?: "open" | "done" | "overdue" | "all" | null;
+  todoFilterPriority?: number | null;
+  todoSortBy?: "dueDate" | "createdAt" | null;
+  todoSortDirection?: "asc" | "desc" | null;
 };
 
 export type VoiceDraftTodoDraftItem = {

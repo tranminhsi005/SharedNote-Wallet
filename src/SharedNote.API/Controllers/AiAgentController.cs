@@ -191,6 +191,22 @@ public sealed class AiAgentController : ControllerBase
                     })
                     .ToList();
 
+            var accessibleNoteIds = dbNotes.Select(n => n.Id).ToList();
+            var dbComments = accessibleNoteIds.Count == 0
+                ? []
+                : await _db.Comments.AsNoTracking()
+                    .Where(c => c.DeletedAt == null && c.UserId == userId &&
+                        accessibleNoteIds.Contains(c.NoteId))
+                    .OrderByDescending(c => c.CreatedAt)
+                    .Take(80)
+                    .Select(c => new VoiceDraftCommentItem
+                    {
+                        Id = c.Id,
+                        NoteId = c.NoteId,
+                        Content = c.Content
+                    })
+                    .ToListAsync(cancellationToken);
+
             return new VoiceDraftRequest
             {
                 Transcript = request.Transcript,
@@ -200,7 +216,8 @@ public sealed class AiAgentController : ControllerBase
                 TrashNotes = dbTrashNotes,
                 Wallets = dbWallets,
                 Todos = dbTodos,
-                Transactions = dbTransactions
+                Transactions = dbTransactions,
+                Comments = dbComments
             };
         }
         catch (Exception ex) when (ex is not OperationCanceledException)

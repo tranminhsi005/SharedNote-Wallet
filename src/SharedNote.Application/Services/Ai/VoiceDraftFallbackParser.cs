@@ -75,19 +75,19 @@ public static class VoiceDraftFallbackParser
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
     private static readonly Regex OpenVerbPrefixRegex = new(
-        @"^(?:(?:(?:agent|trợ\s*lý)(?:\s*ơi)?[,:\s]+)?(?:hãy|làm\s*ơn|vui\s*lòng|tôi\s*muốn|mình\s*muốn|giúp\s*(?:tôi|mình)|cho\s*(?:tôi|mình)(?:\s+xem)?)\s+)*(?:mở|vào|vô|đi\s*(?:tới|đến|sang|vào)|chuyển\s*(?:sang|tới|đến)|dẫn\s*(?:(?:tôi|mình|em|anh|chị)\s+)?(?:tới|đến|sang|vào)|đưa\s*(?:(?:tôi|mình|em|anh|chị)\s+)?(?:tới|đến|sang|vào)|tìm(?:\s*kiếm)?|xem|hiển\s*thị|truy\s*cập|kiểm\s*tra)\s+(?:(?:chi\s*tiết|thông\s*tin|nội\s*dung|trang|mục|phần|cái)\s+)*(?:của\s+)?",
+        @"^(?:(?:(?:agent|trợ\s*lý)(?:\s*ơi)?[,:\s]+)?(?:hãy|làm\s*ơn|vui\s*lòng|tôi\s*muốn|mình\s*muốn|em\s*muốn|muốn|cần|giúp\s*(?:tôi|mình)|cho\s*(?:tôi|mình)(?:\s+xem)?)\s+)*(?:mở|vào|vô|đi\s*(?:tới|đến|sang|vào|về)|di\s*chuyển\s*(?:tới|đến|sang|vào|về)?|chuyển\s*(?:sang|tới|đến|về)|quay\s*(?:về|lại)|trở\s*(?:về|lại)|về|qua|dẫn\s*(?:(?:tôi|mình|em|anh|chị)\s+)?(?:tới|đến|sang|vào|về)|đưa\s*(?:(?:tôi|mình|em|anh|chị)\s+)?(?:tới|đến|sang|vào|về)|tìm(?:\s*kiếm)?|xem|hiển\s*thị|truy\s*cập|kiểm\s*tra)\s+(?:(?:chi\s*tiết|thông\s*tin|nội\s*dung|trang|mục|phần|cái)\s+)*(?:của\s+)?",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
     private static readonly Regex NavigatePageRegex = new(
-        @"^(?:(?:(?:agent|trợ\s*lý)(?:\s*ơi)?[,:\s]+)?(?:hãy|làm\s*ơn|vui\s*lòng|tôi\s*muốn|mình\s*muốn|giúp\s*(?:tôi|mình)|cho\s*(?:tôi|mình)(?:\s+xem)?)\s+)*(?:mở|vào|vô|đi\s*(?:tới|đến|sang|vào)|chuyển\s*(?:sang|tới|đến)|dẫn\s*(?:(?:tôi|mình)\s+)?(?:tới|đến|sang|vào)|xem)\s+(?:(?:trang|mục|danh\s*sách|phần)\s+)?(?:tổng\s*quan|trang\s*chủ|dashboard|bảng\s*điều\s*khiển|thùng\s*rác|trash|thông\s*báo|notifications?|hồ\s*sơ|trang\s*cá\s*nhân|profile|tài\s*khoản)\s*$",
+        @"^(?:(?:(?:agent|trợ\s*lý)(?:\s*ơi)?[,:\s]+)?(?:hãy|làm\s*ơn|vui\s*lòng|tôi\s*muốn|mình\s*muốn|em\s*muốn|muốn|cần|giúp\s*(?:tôi|mình)|cho\s*(?:tôi|mình)(?:\s+xem)?)\s+)*(?:mở|vào|vô|đi\s*(?:tới|đến|sang|vào|về)|di\s*chuyển\s*(?:tới|đến|sang|vào|về)?|chuyển\s*(?:sang|tới|đến|về)|quay\s*(?:về|lại)|trở\s*(?:về|lại)|về|qua|dẫn\s*(?:(?:tôi|mình)\s+)?(?:tới|đến|sang|vào|về)|đưa\s*(?:(?:tôi|mình)\s+)?(?:tới|đến|sang|vào|về)|xem)\s+(?:(?:trang|mục|danh\s*sách|phần)\s+)?(?:tổng\s*quan|trang\s*chủ|dashboard|bảng\s*điều\s*khiển|thùng\s*rác|trash|thông\s*báo|notifications?|hồ\s*sơ|trang\s*cá\s*nhân|profile|tài\s*khoản)(?:\s+của\s+(?:tôi|mình))?\s*$",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
     private static readonly Regex NavigateNamedSectionRegex = new(
-        @"^(?:(?:(?:agent|trợ\s*lý)(?:\s*ơi)?[,:\s]+)?(?:hãy|làm\s*ơn|vui\s*lòng|tôi\s*muốn|mình\s*muốn|giúp\s*(?:tôi|mình)|cho\s*(?:tôi|mình)(?:\s+xem)?)\s+)*(?:mở|vào|vô|đi\s*(?:tới|đến|sang|vào)|chuyển\s*(?:sang|tới|đến)|dẫn\s*(?:(?:tôi|mình)\s+)?(?:tới|đến|sang|vào)|xem)\s+(?:(?:trang|mục|danh\s*sách|phần)\s+(?:ví|ví\s*cá\s*nhân|tất\s*cả\s*ví|ghi\s*chú|note|công\s*việc|todo|thông\s*báo|thùng\s*rác|hồ\s*sơ|tổng\s*quan|trang\s*chủ|dashboard)|(?:ví|ví\s*cá\s*nhân|ghi\s*chú|công\s*việc|todo))\s*$",
+        @"^(?:(?:(?:agent|trợ\s*lý)(?:\s*ơi)?[,:\s]+)?(?:hãy|làm\s*ơn|vui\s*lòng|tôi\s*muốn|mình\s*muốn|em\s*muốn|muốn|cần|giúp\s*(?:tôi|mình)|cho\s*(?:tôi|mình)(?:\s+xem)?)\s+)*(?:mở|vào|vô|đi\s*(?:tới|đến|sang|vào|về)|di\s*chuyển\s*(?:tới|đến|sang|vào|về)?|chuyển\s*(?:sang|tới|đến|về)|quay\s*(?:về|lại)|trở\s*(?:về|lại)|về|qua|dẫn\s*(?:(?:tôi|mình)\s+)?(?:tới|đến|sang|vào|về)|đưa\s*(?:(?:tôi|mình)\s+)?(?:tới|đến|sang|vào|về)|xem)\s+(?:(?:trang|mục|danh\s*sách|phần)\s+(?:ví|ví\s*cá\s*nhân|tất\s*cả\s*(?:các\s+)?ví|các\s+ví|trí|wallet|ghi\s*chú|khi\s*chú|note|(?:lịch\s*)?công\s*việc|todo|thông\s*báo|thùng\s*rác|hồ\s*sơ|tổng\s*quan|trang\s*chủ|dashboard)|(?:tất\s*cả\s+)?(?:các\s+)?(?:ví|quỹ|wallet)(?:\s*cá\s*nhân)?|(?:tất\s*cả\s+)?(?:các\s+)?(?:ghi\s*chú|note)|(?:lịch\s*công\s*việc|(?:tất\s*cả\s+)?(?:các\s+)?(?:công\s*việc|todo)))(?:\s+của\s+(?:tôi|mình))?\s*$",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
     private static readonly Regex NavigateWalletSettingsRegex = new(
-        @"^(?:(?:(?:agent|trợ\s*lý)(?:\s*ơi)?[,:\s]+)?(?:hãy|làm\s*ơn|vui\s*lòng|tôi\s*muốn|mình\s*muốn|giúp\s*(?:tôi|mình))\s+)*(?:mở|vào|vô|xem|đi\s*tới)\s+(?:cài\s*đặt|quản\s*lý|thành\s*viên)\s+(?:ví|quỹ|wallet)\b",
+        @"^(?:(?:(?:agent|trợ\s*lý)(?:\s*ơi)?[,:\s]+)?(?:hãy|làm\s*ơn|vui\s*lòng|tôi\s*muốn|mình\s*muốn|em\s*muốn|muốn|cần|giúp\s*(?:tôi|mình))\s+)*(?:mở|vào|vô|xem|đi\s*(?:tới|đến)|di\s*chuyển\s*(?:tới|đến)?)\s+(?:cài\s*đặt|quản\s*lý|thành\s*viên)\s+(?:ví|quỹ|wallet)\b",
         RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
     private static readonly Regex CreateNoteRegex = new(
@@ -154,10 +154,10 @@ public static class VoiceDraftFallbackParser
 
     private static readonly (Regex Regex, int Value)[] TodoPriorityPatterns =
     [
-        (new Regex(@",?\s*(?:độ\s*ưu\s*tiên|ưu\s*tiên|mức)\s*(?:là\s*)?(khẩn\s*cấp|rất\s*cao|urgent)", RegexOptions.IgnoreCase | RegexOptions.Compiled), 4),
-        (new Regex(@",?\s*(?:độ\s*ưu\s*tiên|ưu\s*tiên|mức)\s*(?:là\s*)?(cao|high)", RegexOptions.IgnoreCase | RegexOptions.Compiled), 3),
-        (new Regex(@",?\s*(?:độ\s*ưu\s*tiên|ưu\s*tiên|mức)\s*(?:là\s*)?(trung\s*bình|vừa|medium)", RegexOptions.IgnoreCase | RegexOptions.Compiled), 2),
-        (new Regex(@",?\s*(?:độ\s*ưu\s*tiên|ưu\s*tiên|mức)\s*(?:là\s*)?(thấp|low)", RegexOptions.IgnoreCase | RegexOptions.Compiled), 1),
+        (new Regex(@"(?:,?\s*(?:với\s+)?)?(?:mức\s*độ\s*ưu\s*tiên|độ\s*ưu\s*tiên|mức\s*độ|ưu\s*tiên|mức)\s*(?:(?:là|thành|sang|:)\s*)?(khẩn\s*cấp|rất\s*cao|urgent)", RegexOptions.IgnoreCase | RegexOptions.Compiled), 4),
+        (new Regex(@"(?:,?\s*(?:với\s+)?)?(?:mức\s*độ\s*ưu\s*tiên|độ\s*ưu\s*tiên|mức\s*độ|ưu\s*tiên|mức)\s*(?:(?:là|thành|sang|:)\s*)?(cao|high)", RegexOptions.IgnoreCase | RegexOptions.Compiled), 3),
+        (new Regex(@"(?:,?\s*(?:với\s+)?)?(?:mức\s*độ\s*ưu\s*tiên|độ\s*ưu\s*tiên|mức\s*độ|ưu\s*tiên|mức)\s*(?:(?:là|thành|sang|:)\s*)?(trung\s*bình|vừa|medium)", RegexOptions.IgnoreCase | RegexOptions.Compiled), 2),
+        (new Regex(@"(?:,?\s*(?:với\s+)?)?(?:mức\s*độ\s*ưu\s*tiên|độ\s*ưu\s*tiên|mức\s*độ|ưu\s*tiên|mức)\s*(?:(?:là|thành|sang|:)\s*)?(thấp|low)", RegexOptions.IgnoreCase | RegexOptions.Compiled), 1),
     ];
 
     private static readonly (string[] Keywords, string Path, string TargetName)[] StaticNavRoutes =
@@ -165,9 +165,42 @@ public static class VoiceDraftFallbackParser
         (["thung rac", "trash"], "/notes/trash", "Thùng rác"),
         (["thong bao", "notification"], "/notifications", "Thông báo"),
         (["ho so", "trang ca nhan", "profile", "tai khoan"], "/profile", "Hồ sơ cá nhân"),
-        (["cong viec", "todo"], "/todos", "Công việc"),
-        (["ghi chu", "note"], "/notes", "Ghi chú"),
+        (["lich cong viec", "cong viec", "todo"], "/todos", "Công việc"),
+        (["ghi chu", "khi chu", "note"], "/notes", "Ghi chú"),
     ];
+
+    private static readonly Regex FilterTodosCueRegex = new(
+        @"\b(lọc|filter|sắp\s*xếp|xóa\s*bộ\s*lọc|bỏ\s*lọc)\b",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+    private static readonly Regex StandalonePriorityRegex = new(
+        @"^(?:(?:mức\s*độ\s*ưu\s*tiên|độ\s*ưu\s*tiên|mức\s*độ|ưu\s*tiên|mức)\s*(?:là|:)?\s*)?(?<lvl>khẩn\s*cấp|rất\s*cao|urgent|cao|high|trung\s*bình|vừa|medium|thấp|low)$",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+    private static readonly Regex PerItemPriorityOverrideRegex = new(
+        @"(?:,?\s*|\s+)(?:riêng|còn)\s+(?<target>.+?)\s+(?:với\s+)?(?:mức\s*độ\s*ưu\s*tiên|độ\s*ưu\s*tiên|mức\s*độ|ưu\s*tiên|mức)\s*(?:(?:là|thành|sang|:)\s*)?(?<lvl>khẩn\s*cấp|rất\s*cao|urgent|cao|high|trung\s*bình|vừa|medium|thấp|low)\b",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+    private static readonly Regex ClockTimeRegex = new(
+        @"(?:(?:hết\s*hạn|thời\s*hạn|hạn|deadline)\s*(?:là|:)?\s*)?(?:(?:vào|từ)\s+)?(?:lúc\s+)?(?:(?<periodBefore>sáng|trưa|chiều|tối|đêm)\s+)?(?<h>\d{1,2})\s*(?:(?<sep>:|h|g|giờ)\s*(?<m>\d{1,2}|rưỡi)?)\s*(?<periodAfter>sáng|trưa|chiều|tối|đêm|am|pm)?(?=$|[\s,.;:!?)])",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+    private static readonly Regex RelativeDateRegex = new(
+        @"(?:(?:vào|trong)\s+)?(?:ngày\s+)?(?<rel>hôm\s*nay|ngày\s*mai|mai|hôm\s*sau|ngày\s*mốt|mốt|ngày\s*kia|(?<=sáng\s|trưa\s|chiều\s|tối\s|đêm\s)nay)(?=$|[\s,.;:!?)])",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+    private static readonly Regex DayMonthYearSpokenRegex = new(
+        @"(?:(?:vào|trong)\s+)?(?:ngày\s*)?(?<d>\d{1,2})\s+tháng\s+(?<m>\d{1,2})(?:\s+năm\s+(?<y>\d{4}))?",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+    private static readonly Regex DayMonthNumericRegex = new(
+        @"(?:(?:vào|trong)\s+)?(?:ngày\s+)?(?<d>\d{1,2})\s*[/-]\s*(?<m>\d{1,2})(?:\s*[/-]\s*(?<y>\d{4}))?(?=$|[\s,.;:!?)])",
+        RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
+    private static readonly HashSet<string> SplitStopwords = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "cua", "và", "va", "cho", "voi", "là", "la", "de", "các", "cac", "nhung", "một", "mot", "này", "nay", "đến", "den", "từ", "tu", "vào", "vao", "trong", "sau"
+    };
 
     public static VoiceDraftResponse Parse(VoiceDraftRequest request)
     {
@@ -180,7 +213,7 @@ public static class VoiceDraftFallbackParser
         switch (intent)
         {
             case "create_note":
-                ExtractCreateNote(transcript, draft);
+                ExtractCreateNote(transcript, draft, request.ClientNowIso);
                 break;
             case "update_note":
                 draft.TargetType = "note";
@@ -194,6 +227,10 @@ public static class VoiceDraftFallbackParser
                 draft.TargetType = "note";
                 ExtractAddComment(transcript, draft, request, warnings);
                 break;
+            case "update_comment":
+                draft.TargetType = "note";
+                ExtractUpdateComment(transcript, draft, request, warnings);
+                break;
             case "create_todo":
                 draft.TargetType = "note";
                 ExtractCreateTodo(transcript, draft, request, warnings);
@@ -201,6 +238,9 @@ public static class VoiceDraftFallbackParser
             case "update_todo":
                 draft.TargetType = "note";
                 ExtractUpdateTodo(transcript, draft, request, warnings);
+                break;
+            case "filter_todos":
+                ExtractFilterTodos(transcript, draft, request, warnings);
                 break;
             case "create_wallet":
                 ExtractCreateWallet(transcript, draft);
@@ -265,6 +305,11 @@ public static class VoiceDraftFallbackParser
             case "unsupported":
                 break;
             default:
+                if (TryInferOpenEntityIntent(transcript, request, draft, warnings, out var inferredIntent))
+                {
+                    intent = inferredIntent;
+                    break;
+                }
                 warnings.Add(
                     "Chưa nhận diện rõ thao tác. Hãy thử nói: Tạo/Sửa ghi chú, Thêm/Sửa công việc, Bình luận, Tạo/Sửa ví, Ghi thu/chi, Chuyển tiền, Chia sẻ hoặc Cập nhật hồ sơ.");
                 break;
@@ -290,6 +335,12 @@ public static class VoiceDraftFallbackParser
             return false;
 
         var stripped = LeadingPolitePrefixRegex.Replace(trimmed, string.Empty).Trim();
+        if (Regex.IsMatch(stripped, @"^(?:xóa|xoá)\s+bộ\s+lọc\b", RegexOptions.IgnoreCase) &&
+            !ExplicitDeleteTargetRegex.IsMatch(trimmed))
+        {
+            return false;
+        }
+
         if (LeadingDeleteRegex.IsMatch(stripped))
             return true;
 
@@ -338,7 +389,7 @@ public static class VoiceDraftFallbackParser
         var isUpdate = UpdateVerbRegex.IsMatch(transcript) ||
                        Regex.IsMatch(
                            transcript,
-                           @"\b(sửa|chỉnh\s*sửa|cập\s*nhật|đổi)\s+(?:(?:tiêu\s*đề|tên|nội\s*dung|mô\s*tả|loại|tiền\s*tệ)\s+(?:của\s+)?)?(?:ghi\s*chú|note|ví|quỹ|wallet|công\s*việc|todo|giao\s*dịch|hồ\s*sơ)",
+                           @"\b(sửa|chỉnh\s*sửa|cập\s*nhật|đổi)\s+(?:(?:tiêu\s*đề|tên|nội\s*dung|mô\s*tả|loại|tiền\s*tệ|mức\s*độ(?:\s*ưu\s*tiên)?|độ\s*ưu\s*tiên|ưu\s*tiên|hạn(?:\s*hoàn\s*thành)?)\s+(?:của\s+)?)?(?:ghi\s*chú|note|ví|quỹ|wallet|công\s*việc|todo|giao\s*dịch|bình\s*luận|comment|nhận\s*xét|hồ\s*sơ)",
                            RegexOptions.IgnoreCase);
         var hasShare = SharePhraseRegex.IsMatch(transcript);
         var hasWalletWord = WalletWordRegex.IsMatch(transcript);
@@ -346,6 +397,15 @@ public static class VoiceDraftFallbackParser
 
         if (HasProfileUpdateCue(transcript, currentPath))
             return "update_profile";
+
+        if (!CreateOrEditLeadInRegex.IsMatch(stripped) &&
+            FilterTodosCueRegex.IsMatch(stripped) &&
+            (TodoWordRegex.IsMatch(transcript) ||
+             Regex.IsMatch(transcript, @"\b(lịch\s*công\s*việc|trạng\s*thái|mức\s*độ|ưu\s*tiên)\b", RegexOptions.IgnoreCase) ||
+             string.Equals(currentPath?.Trim(), "/todos", StringComparison.OrdinalIgnoreCase)))
+        {
+            return "filter_todos";
+        }
 
         if (!Regex.IsMatch(stripped, @"^(?:tạo|thêm|viết|lưu|sửa|cập\s*nhật)\s+(?:ghi\s*chú|note|công\s*việc|todo|giao\s*dịch|ví|quỹ|wallet)\b", RegexOptions.IgnoreCase) &&
             WalletReportRegex.IsMatch(transcript))
@@ -371,11 +431,11 @@ public static class VoiceDraftFallbackParser
             if (Regex.IsMatch(afterOpen, @"^(?:công\s*việc|todo|việc\s*cần\s*làm|nhiệm\s*vụ)\s+\S+", RegexOptions.IgnoreCase))
                 return "open_todo";
             if (!CreateWalletRegex.IsMatch(transcript) &&
-                Regex.IsMatch(afterOpen, @"^(?:ví|quỹ|wallet)\s+\S+", RegexOptions.IgnoreCase))
+                Regex.IsMatch(afterOpen, @"^(?:ví|quỹ|quý|phí|wallet)\s+(?!của\s+(?:tôi|mình)\s*$)(?!cá\s*nhân\s*$)\S+", RegexOptions.IgnoreCase))
                 return "open_wallet";
             if (!Regex.IsMatch(stripped, @"^(?:tạo|thêm|viết|lưu)\b", RegexOptions.IgnoreCase) &&
-                !Regex.IsMatch(afterOpen, @"^(?:ghi\s*chú|note)\s+mới\b", RegexOptions.IgnoreCase) &&
-                Regex.IsMatch(afterOpen, @"^(?:ghi\s*chú|note)\s+\S+", RegexOptions.IgnoreCase))
+                !Regex.IsMatch(afterOpen, @"^(?:ghi\s*chú|khi\s*chú|note)\s+mới\b", RegexOptions.IgnoreCase) &&
+                Regex.IsMatch(afterOpen, @"^(?:ghi\s*chú|khi\s*chú|note)\s+(?!của\s+(?:tôi|mình)\s*$)\S+", RegexOptions.IgnoreCase))
                 return "open_note";
         }
 
@@ -402,7 +462,7 @@ public static class VoiceDraftFallbackParser
         }
 
         if (CommentPhraseRegex.IsMatch(transcript))
-            return "add_comment";
+            return isUpdate ? "update_comment" : "add_comment";
 
         if (TxPhraseRegex.IsMatch(transcript))
             return isUpdate ? "update_transaction" : "create_transaction";
@@ -425,15 +485,23 @@ public static class VoiceDraftFallbackParser
         return "unknown";
     }
 
-    private static void ExtractCreateNote(string text, VoiceDraftPayload draft)
+    private static void ExtractCreateNote(string text, VoiceDraftPayload draft, string? clientNowIso = null)
     {
+        var stripped = LeadingPolitePrefixRegex.Replace(text.Trim(), string.Empty).Trim();
         var body = Regex.Replace(
-            text,
-            @"^(?:hãy\s+|làm\s*ơn\s+|giúp\s+(?:tôi|mình)\s+)?(?:tạo|thêm|viết|lưu)\s+(?:cho\s+(?:tôi|mình|em|anh|chị)\s+)?(?:một\s+|1\s+)?(?:ghi chú|note)(?:\s+mới)?\s*",
+            stripped,
+            @"^(?:tạo|thêm|viết|lưu|soạn)\s+(?:cho\s+(?:tôi|mình|em|anh|chị)\s+)?(?:một\s+|1\s+)?(?:ghi\s*chú|note)(?:\s+mới)?\s*",
             string.Empty,
             RegexOptions.IgnoreCase).Trim();
+        body = StripLeadingFieldFiller(body);
 
         ExtractNoteColorAndRecurring(ref body, draft);
+
+        if (string.IsNullOrWhiteSpace(draft.NoteExpiresAt) &&
+            TryExtractVietnameseDateTime(ref body, clientNowIso, out var extractedIso))
+        {
+            draft.NoteExpiresAt = extractedIso;
+        }
 
         var splitMatch = Regex.Match(
             body,
@@ -558,6 +626,71 @@ public static class VoiceDraftFallbackParser
         ResolveTargetFromContext("note", draft, request.CurrentPath, request.Notes, warnings, requireManage: false);
     }
 
+    public static void ExtractUpdateComment(
+        string text,
+        VoiceDraftPayload draft,
+        VoiceDraftRequest request,
+        List<string> warnings)
+    {
+        var body = text.Trim();
+
+        var noteMatch = Regex.Match(
+            body,
+            @"\b(?:vào|trong|ở|của|trên)\s+(?:ghi\s*chú|note)\s+(?<target>.+?)(?=\s*(?:,?\s*(?:lại\s+thành|thành|sang|->|$)))",
+            RegexOptions.IgnoreCase);
+        if (noteMatch.Success)
+        {
+            var spokenNote = CleanPhrase(noteMatch.Groups["target"].Value);
+            if (string.IsNullOrWhiteSpace(draft.TargetName) &&
+                !Regex.IsMatch(spokenNote, @"^(này|hiện\s*tại)$", RegexOptions.IgnoreCase))
+            {
+                draft.TargetName = spokenNote;
+            }
+            body = (body[..noteMatch.Index] + " " + body[(noteMatch.Index + noteMatch.Length)..]).Trim();
+        }
+
+        var match = Regex.Match(
+            body,
+            @"(?:sửa|chỉnh\s*sửa|cập\s*nhật|đổi)\s+(?:nội\s*dung\s+)?(?:của\s+)?(?:bình\s*luận|comment|nhận\s*xét)\s*(?:(?<old>.+?)\s+)?(?:lại\s+thành|thành|sang|->)\s+(?<new>.+)$",
+            RegexOptions.IgnoreCase);
+        if (match.Success)
+        {
+            var oldText = CleanPhrase(match.Groups["old"].Value);
+            if (!string.IsNullOrWhiteSpace(oldText) &&
+                !Regex.IsMatch(oldText, @"^(này|của\s*tôi|vừa\s*rồi|mới\s*nhất)$", RegexOptions.IgnoreCase))
+            {
+                draft.SearchQuery = oldText;
+            }
+
+            var newText = StripLeadingFieldFiller(CleanPhrase(match.Groups["new"].Value));
+            if (!string.IsNullOrWhiteSpace(newText))
+                draft.CommentContent = newText;
+        }
+
+        ResolveTargetFromContext("note", draft, request.CurrentPath, request.Notes, warnings, requireManage: false);
+
+        if (request.Comments is { Count: > 0 } && !string.IsNullOrWhiteSpace(draft.SearchQuery))
+        {
+            var normQuery = NormalizeForMatch(draft.SearchQuery, stripEntityPrefix: false);
+            var pool = draft.TargetId.HasValue
+                ? request.Comments.OrderByDescending(c => c.NoteId == draft.TargetId.Value).ToList()
+                : request.Comments;
+
+            var hit = pool.FirstOrDefault(c => NormalizeForMatch(c.Content, stripEntityPrefix: false).Equals(normQuery, StringComparison.OrdinalIgnoreCase))
+                      ?? pool.FirstOrDefault(c => NormalizeForMatch(c.Content, stripEntityPrefix: false).Contains(normQuery, StringComparison.OrdinalIgnoreCase));
+
+            if (hit is not null)
+            {
+                draft.CommentId = hit.Id;
+                if (!draft.TargetId.HasValue)
+                {
+                    draft.TargetId = hit.NoteId;
+                    draft.TargetName = request.Notes?.FirstOrDefault(n => n.Id == hit.NoteId)?.Name;
+                }
+            }
+        }
+    }
+
     public static void ExtractCreateTodo(
         string text,
         VoiceDraftPayload draft,
@@ -565,12 +698,14 @@ public static class VoiceDraftFallbackParser
         List<string> warnings)
     {
         var body = text;
+        var priorityOverrides = ExtractPerItemPriorityOverrides(ref body);
+
         if (!draft.TodoPriority.HasValue)
             draft.TodoPriority = ExtractTodoPriority(ref body);
 
         var noteMatch = Regex.Match(
             body,
-            @"\b(?:mở|vào|trong|cho|của)\s+(?:ghi\s*chú|note)\s+(?<target>.+?)(?=\s*(?:,?\s*(?:và\s+(?:tạo|thêm|viết|nhắc)|rồi\s+(?:tạo|thêm|viết|nhắc)|là\b|tên(?:\s*là)?\b|nội\s*dung(?:\s*là)?\b|với\s+(?:tên|nội\s*dung)\b|:|ưu\s*tiên|mức|hạn|$)))",
+            @"\b(?:mở|vào|trong|cho|của)\s+(?:ghi\s*chú|note)\s+(?<target>.+?)(?=\s*(?:,?\s*(?:và\s+(?:tạo|thêm|viết|nhắc)|rồi\s+(?:tạo|thêm|viết|nhắc)|là\b|tên(?:\s*là)?\b|nội\s*dung(?:\s*là)?\b|với\s+(?:tên|nội\s*dung)\b|:|ưu\s*tiên|mức\s*độ|mức|hạn|$)))",
             RegexOptions.IgnoreCase);
         if (noteMatch.Success)
         {
@@ -586,26 +721,40 @@ public static class VoiceDraftFallbackParser
                 " ");
         }
 
-        var todoBody = string.Empty;
+        var isPluralCue = Regex.IsMatch(
+            text,
+            @"\b(các|những|nhiều|danh\s*sách|\d+)\s+(?:công\s*việc|todo|việc|nhiệm\s*vụ|đầu\s*việc)\b",
+            RegexOptions.IgnoreCase);
+
         if (draft.TodoItems is null || draft.TodoItems.Count <= 1)
         {
             var titleMatch = Regex.Match(
                 body,
-                @"(?:tạo|thêm|viết|nhắc)\s+(?:cho\s+(?:tôi|mình|em|anh|chị)\s+)?(?:một\s+|1\s+|các\s+|những\s+|danh\s+sách\s+|\d+\s+)?(?:công\s*việc|todo|việc\s*cần\s*làm|nhiệm\s*vụ|đầu\s*việc)(?:\s+mới)?(?:\s*(?:tên|nội\s*dung))?\s*(?:là|:)?\s*(?<title>.+)$",
+                @"(?:tạo|thêm|viết|nhắc)\s+(?:cho\s+(?:tôi|mình|em|anh|chị)\s+)?(?:một\s+|1\s+|các\s+|những\s+|danh\s+sách\s+|\d+\s+)?(?:công\s*việc|todo|việc\s*cần\s*làm|nhiệm\s*vụ|đầu\s*việc)(?:\s+(?:mới|sau(?:\s*đây)?|này))*(?:\s*(?:tên|nội\s*dung))?\s*(?:là|:)?\s*(?<title>.+)$",
                 RegexOptions.IgnoreCase);
-            todoBody = titleMatch.Success ? titleMatch.Groups["title"].Value.Trim() : body;
+            var todoBody = titleMatch.Success ? titleMatch.Groups["title"].Value.Trim() : body;
+            todoBody = Regex.Replace(todoBody, @"^sau\s+là\s+", string.Empty, RegexOptions.IgnoreCase).Trim();
 
-            var splitItems = SplitMultipleTodos(todoBody, draft.TodoPriority);
+            var splitItems = SplitMultipleTodos(todoBody, draft.TodoPriority, isPluralCue, priorityOverrides);
             if (splitItems.Count >= 2)
             {
                 draft.TodoItems = splitItems;
                 draft.TodoTitle = splitItems[0].Title;
             }
-            else if (string.IsNullOrWhiteSpace(draft.TodoTitle) && titleMatch.Success)
+            else
             {
-                var title = StripLeadingFieldFiller(CleanPhrase(todoBody));
-                if (!string.IsNullOrWhiteSpace(title))
-                    draft.TodoTitle = title;
+                if (string.IsNullOrWhiteSpace(draft.TodoDueDate) &&
+                    TryExtractVietnameseDateTime(ref todoBody, request.ClientNowIso, out var dueIso))
+                {
+                    draft.TodoDueDate = dueIso;
+                }
+
+                if (string.IsNullOrWhiteSpace(draft.TodoTitle) && titleMatch.Success)
+                {
+                    var title = StripLeadingFieldFiller(CleanPhrase(todoBody));
+                    if (!string.IsNullOrWhiteSpace(title))
+                        draft.TodoTitle = title;
+                }
             }
         }
 
@@ -617,7 +766,45 @@ public static class VoiceDraftFallbackParser
         ResolveTargetFromContext("note", draft, request.CurrentPath, request.Notes, warnings, requireManage: false);
     }
 
-    private static List<VoiceDraftTodoDraftItem> SplitMultipleTodos(string text, int? inheritedPriority)
+    private static List<(string Target, int Priority)> ExtractPerItemPriorityOverrides(ref string body)
+    {
+        var overrides = new List<(string Target, int Priority)>();
+        var matches = PerItemPriorityOverrideRegex.Matches(body);
+        if (matches.Count == 0)
+            return overrides;
+
+        for (var i = matches.Count - 1; i >= 0; i--)
+        {
+            var m = matches[i];
+            var target = CleanPhrase(m.Groups["target"].Value);
+            var prio = ParsePriorityKeyword(m.Groups["lvl"].Value);
+            if (!string.IsNullOrWhiteSpace(target) && prio.HasValue)
+            {
+                overrides.Insert(0, (target, prio.Value));
+                body = (body[..m.Index] + " " + body[(m.Index + m.Length)..]).Trim();
+            }
+        }
+
+        body = Regex.Replace(body, @"\s+", " ").Trim();
+        return overrides;
+    }
+
+    private static int? ParsePriorityKeyword(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw)) return null;
+        var norm = RemoveDiacritics(raw).ToLowerInvariant().Trim();
+        if (norm is "khan cap" or "rat cao" or "urgent") return 4;
+        if (norm is "cao" or "high") return 3;
+        if (norm is "trung binh" or "vua" or "medium") return 2;
+        if (norm is "thap" or "low") return 1;
+        return null;
+    }
+
+    private static List<VoiceDraftTodoDraftItem> SplitMultipleTodos(
+        string text,
+        int? inheritedPriority,
+        bool isPluralCue = false,
+        List<(string Target, int Priority)>? priorityOverrides = null)
     {
         var result = new List<VoiceDraftTodoDraftItem>();
         if (string.IsNullOrWhiteSpace(text))
@@ -636,7 +823,7 @@ public static class VoiceDraftFallbackParser
             }
 
             if (result.Count >= 2)
-                return result;
+                return ApplyPriorityOverrides(result, priorityOverrides);
 
             result.Clear();
         }
@@ -657,9 +844,128 @@ public static class VoiceDraftFallbackParser
                     RegexOptions.IgnoreCase);
                 AddSplitTodoItem(result, segment, inheritedPriority);
             }
+            if (result.Count >= 2)
+                return ApplyPriorityOverrides(result, priorityOverrides);
+            result.Clear();
         }
 
-        return result.Count >= 2 ? result : new List<VoiceDraftTodoDraftItem>();
+        var commaParts = text.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+        if (commaParts.Length >= 2)
+        {
+            for (var i = 0; i < commaParts.Length; i++)
+            {
+                var part = commaParts[i];
+                if (i == commaParts.Length - 1)
+                {
+                    var vaMatch = Regex.Match(part, @"^(?<a>.+?)\s+và\s+(?<b>.+)$", RegexOptions.IgnoreCase);
+                    if (vaMatch.Success)
+                    {
+                        AddSplitTodoItem(result, vaMatch.Groups["a"].Value, inheritedPriority);
+                        AddSplitTodoItem(result, vaMatch.Groups["b"].Value, inheritedPriority);
+                        continue;
+                    }
+                }
+                AddSplitTodoItem(result, part, inheritedPriority);
+            }
+            if (result.Count >= 2)
+                return ApplyPriorityOverrides(result, priorityOverrides);
+            result.Clear();
+        }
+
+        var repeatedTokenSplit = TrySplitByRepeatedLeadingToken(text);
+        if (repeatedTokenSplit.Count >= 2)
+        {
+            foreach (var segment in repeatedTokenSplit)
+                AddSplitTodoItem(result, segment, inheritedPriority);
+            if (result.Count >= 2)
+                return ApplyPriorityOverrides(result, priorityOverrides);
+            result.Clear();
+        }
+
+        if (isPluralCue)
+        {
+            var conjParts = Regex.Split(text, @"\s+và\s+", RegexOptions.IgnoreCase);
+            if (conjParts.Length >= 2)
+            {
+                foreach (var part in conjParts)
+                    AddSplitTodoItem(result, part, inheritedPriority);
+                if (result.Count >= 2)
+                    return ApplyPriorityOverrides(result, priorityOverrides);
+            }
+        }
+
+        return new List<VoiceDraftTodoDraftItem>();
+    }
+
+    private static List<string> TrySplitByRepeatedLeadingToken(string text)
+    {
+        var head = text.Trim();
+        string? tail = null;
+
+        var vaMatch = Regex.Match(head, @"^(?<head>.+)\s+và\s+(?<tail>.+)$", RegexOptions.IgnoreCase);
+        if (vaMatch.Success)
+        {
+            head = vaMatch.Groups["head"].Value.Trim();
+            tail = vaMatch.Groups["tail"].Value.Trim();
+        }
+
+        var firstWordMatch = Regex.Match(head, @"^(?<w>\p{L}{2,})\b");
+        if (!firstWordMatch.Success)
+            return [];
+
+        var firstToken = firstWordMatch.Groups["w"].Value;
+        if (SplitStopwords.Contains(firstToken) || SplitStopwords.Contains(RemoveDiacritics(firstToken)))
+            return [];
+
+        var occurrences = Regex.Matches(
+            head,
+            $@"(?<![\p{{L}}\d]){Regex.Escape(firstToken)}(?![\p{{L}}\d])",
+            RegexOptions.IgnoreCase);
+        if (occurrences.Count < 2)
+            return [];
+
+        var parts = new List<string>();
+        for (var i = 0; i < occurrences.Count; i++)
+        {
+            var start = occurrences[i].Index;
+            var end = i + 1 < occurrences.Count ? occurrences[i + 1].Index : head.Length;
+            var slice = head[start..end].Trim().Trim(',', ';', '.');
+            var wordCount = slice.Split(' ', StringSplitOptions.RemoveEmptyEntries).Length;
+            if (wordCount < 2)
+                return [];
+            parts.Add(slice);
+        }
+
+        if (!string.IsNullOrWhiteSpace(tail))
+            parts.Add(tail);
+
+        return parts;
+    }
+
+    private static List<VoiceDraftTodoDraftItem> ApplyPriorityOverrides(
+        List<VoiceDraftTodoDraftItem> items,
+        List<(string Target, int Priority)>? overrides)
+    {
+        if (overrides is null || overrides.Count == 0)
+            return items;
+
+        foreach (var (target, priority) in overrides)
+        {
+            var normTarget = RemoveDiacritics(target).ToLowerInvariant();
+            if (string.IsNullOrWhiteSpace(normTarget)) continue;
+
+            foreach (var item in items)
+            {
+                var normTitle = RemoveDiacritics(item.Title).ToLowerInvariant();
+                if (normTitle.Equals(normTarget, StringComparison.Ordinal) ||
+                    normTitle.Contains(normTarget, StringComparison.Ordinal))
+                {
+                    item.Priority = priority;
+                }
+            }
+        }
+
+        return items;
     }
 
     private static void AddSplitTodoItem(
@@ -683,30 +989,65 @@ public static class VoiceDraftFallbackParser
         });
     }
 
-    private static void ExtractUpdateTodo(
+    public static void ExtractUpdateTodo(
         string text,
         VoiceDraftPayload draft,
         VoiceDraftRequest request,
         List<string> warnings)
     {
-        var body = text;
-        draft.TodoPriority = ExtractTodoPriority(ref body);
+        var body = text.Trim();
+        var isPriorityFieldUpdate = Regex.IsMatch(
+            body,
+            @"(?:sửa|chỉnh\s*sửa|cập\s*nhật|đổi)\s+(?:mức\s*độ(?:\s*ưu\s*tiên)?|độ\s*ưu\s*tiên|ưu\s*tiên)\s+",
+            RegexOptions.IgnoreCase);
 
         var match = Regex.Match(
             body,
-            @"(?:sửa|cập\s*nhật|đổi)\s+(?:công\s*việc|todo|việc)\s+(?<target>.+?)(?:\s+(?:thành|tên\s*mới)\s+(?<newtitle>.+))?$",
+            @"(?:sửa|chỉnh\s*sửa|cập\s*nhật|đổi)\s+(?:(?:mức\s*độ(?:\s*ưu\s*tiên)?|độ\s*ưu\s*tiên|ưu\s*tiên|tên|tiêu\s*đề|hạn(?:\s*hoàn\s*thành)?)\s+(?:của\s+)?)?(?:công\s*việc|todo|việc)\s+(?<target>.+?)(?:\s+(?:lại\s+thành|thành|sang|tên\s*mới|là)\s+(?<newval>.+))?$",
             RegexOptions.IgnoreCase);
+
         if (match.Success)
         {
             var targetTodoName = CleanPhrase(match.Groups["target"].Value);
-            if (match.Groups["newtitle"].Success)
-                draft.TodoTitle = CleanPhrase(match.Groups["newtitle"].Value);
+            var newVal = match.Groups["newval"].Success ? CleanPhrase(match.Groups["newval"].Value) : string.Empty;
+
+            if (!string.IsNullOrWhiteSpace(newVal))
+            {
+                var prioMatch = StandalonePriorityRegex.Match(newVal);
+                if (prioMatch.Success)
+                {
+                    draft.TodoPriority = ParsePriorityKeyword(prioMatch.Groups["lvl"].Value);
+                }
+                else if (TryExtractVietnameseDateTime(ref newVal, request.ClientNowIso, out var dueIso) &&
+                         string.IsNullOrWhiteSpace(newVal))
+                {
+                    draft.TodoDueDate = dueIso;
+                }
+                else if (!isPriorityFieldUpdate)
+                {
+                    var extractedPrio = ExtractTodoPriority(ref newVal);
+                    if (extractedPrio.HasValue)
+                        draft.TodoPriority = extractedPrio;
+
+                    var cleanNewTitle = StripLeadingFieldFiller(CleanPhrase(newVal));
+                    if (!string.IsNullOrWhiteSpace(cleanNewTitle))
+                        draft.TodoTitle = cleanNewTitle;
+                }
+            }
+
+            if (!draft.TodoPriority.HasValue)
+                draft.TodoPriority = ExtractTodoPriority(ref targetTodoName);
+
+            if (!string.IsNullOrWhiteSpace(targetTodoName))
+                draft.SearchQuery = targetTodoName;
 
             if (request.Todos is { Count: > 0 } && !string.IsNullOrWhiteSpace(targetTodoName))
             {
                 var norm = RemoveDiacritics(targetTodoName);
                 var hit = request.Todos.FirstOrDefault(t =>
-                    RemoveDiacritics(t.Title).Contains(norm, StringComparison.OrdinalIgnoreCase));
+                              RemoveDiacritics(t.Title).Equals(norm, StringComparison.OrdinalIgnoreCase))
+                          ?? request.Todos.FirstOrDefault(t =>
+                              RemoveDiacritics(t.Title).Contains(norm, StringComparison.OrdinalIgnoreCase));
                 if (hit is not null)
                 {
                     draft.TodoId = hit.Id;
@@ -718,8 +1059,78 @@ public static class VoiceDraftFallbackParser
                 }
             }
         }
+        else if (!draft.TodoPriority.HasValue)
+        {
+            draft.TodoPriority = ExtractTodoPriority(ref body);
+        }
 
         ResolveTargetFromContext("note", draft, request.CurrentPath, request.Notes, warnings, requireManage: false);
+    }
+
+    public static void ExtractFilterTodos(
+        string text,
+        VoiceDraftPayload draft,
+        VoiceDraftRequest request,
+        List<string> warnings)
+    {
+        draft.NavigatePath = "/todos";
+        var lower = text.ToLowerInvariant();
+        var isReset = Regex.IsMatch(lower, @"\b(xóa\s*bộ\s*lọc|bỏ\s*lọc|đặt\s*lại\s*bộ\s*lọc)\b");
+
+        if (isReset)
+        {
+            draft.TodoFilterStatus = "all";
+            draft.TodoFilterPriority = 0;
+            draft.SearchQuery = "";
+        }
+        else
+        {
+            if (Regex.IsMatch(lower, @"\b(mọi\s*trạng\s*thái|tất\s*cả\s*(?:các\s*)?trạng\s*thái)\b"))
+                draft.TodoFilterStatus = "all";
+            else if (Regex.IsMatch(lower, @"\b(chưa\s*(?:hoàn\s*thành|xong)|đang\s*mở|còn\s*lại)\b"))
+                draft.TodoFilterStatus = "open";
+            else if (Regex.IsMatch(lower, @"\b(quá\s*hạn|trễ\s*hạn)\b"))
+                draft.TodoFilterStatus = "overdue";
+            else if (Regex.IsMatch(lower, @"\b(đã\s*(?:hoàn\s*thành|xong)|hoàn\s*thành)\b"))
+                draft.TodoFilterStatus = "done";
+
+            if (Regex.IsMatch(lower, @"\b(mọi\s*(?:mức\s*độ\s*)?ưu\s*tiên|tất\s*cả\s*(?:mức\s*độ\s*)?ưu\s*tiên)\b"))
+            {
+                draft.TodoFilterPriority = 0;
+            }
+            else
+            {
+                var body = text;
+                var prio = ExtractTodoPriority(ref body);
+                if (prio.HasValue)
+                    draft.TodoFilterPriority = prio.Value;
+            }
+        }
+
+        if (Regex.IsMatch(lower, @"\b(ngày\s*tạo)\b"))
+            draft.TodoSortBy = "createdAt";
+        else if (Regex.IsMatch(lower, @"\b(theo\s*hạn|hạn\s*hoàn\s*thành|deadline)\b"))
+            draft.TodoSortBy = "dueDate";
+
+        if (Regex.IsMatch(lower, @"\b(giảm\s*dần|mới\s*nhất)\b"))
+            draft.TodoSortDirection = "desc";
+        else if (Regex.IsMatch(lower, @"\b(tăng\s*dần|sớm\s*nhất|cũ\s*nhất)\b"))
+            draft.TodoSortDirection = "asc";
+
+        var noteMatch = Regex.Match(
+            text,
+            @"\b(?:trong|của|thuộc)\s+(?:ghi\s*chú|note)\s+(?<note>.+?)(?=\s*(?:trạng\s*thái|ưu\s*tiên|mức\s*độ|sắp\s*xếp|$))",
+            RegexOptions.IgnoreCase);
+        if (noteMatch.Success)
+        {
+            var noteName = CleanPhrase(noteMatch.Groups["note"].Value);
+            if (!string.IsNullOrWhiteSpace(noteName))
+            {
+                draft.TargetType = "note";
+                draft.TargetName = noteName;
+                ResolveTargetFromContext("note", draft, null, request.Notes, warnings, requireManage: false, preferBestMatch: true);
+            }
+        }
     }
 
     private static void ExtractCreateWallet(string text, VoiceDraftPayload draft)
@@ -1541,10 +1952,54 @@ public static class VoiceDraftFallbackParser
                 return (path, targetName);
         }
 
-        if (Regex.IsMatch(norm, @"\b(vi|vi ca nhan|tat ca vi|wallet)\b"))
+        if (Regex.IsMatch(norm, @"\b(vi|vi ca nhan|tat ca vi|cac vi|wallet|trang tri)\b"))
             return ("/wallets", "Ví cá nhân");
 
         return ("/dashboard", "Dashboard");
+    }
+
+    private static bool TryInferOpenEntityIntent(
+        string transcript,
+        VoiceDraftRequest request,
+        VoiceDraftPayload draft,
+        List<string> warnings,
+        out string inferredIntent)
+    {
+        inferredIntent = "unknown";
+        if (QuestionSentenceRegex.IsMatch(transcript) || !OpenVerbPrefixRegex.IsMatch(transcript))
+            return false;
+
+        var afterOpen = OpenVerbPrefixRegex.Replace(transcript.Trim(), string.Empty).Trim();
+        var candidate = Regex.Replace(afterOpen, @"^(?:ví|quỹ|quý|phí|wallet|ghi\s*chú|khi\s*chú|note|công\s*việc|todo)\s+", string.Empty, RegexOptions.IgnoreCase);
+        candidate = CleanPhrase(candidate);
+        if (candidate.Length < 2)
+            return false;
+
+        if (request.Wallets is { Count: > 0 } && FindMatchingTargets(request.Wallets, candidate).Count > 0)
+        {
+            inferredIntent = "open_wallet";
+            draft.TargetType = "wallet";
+            draft.TargetName = candidate;
+            draft.SearchQuery = candidate;
+            ResolveTargetFromContext("wallet", draft, null, request.Wallets, warnings, requireManage: false, preferBestMatch: true);
+            if (draft.TargetId.HasValue)
+                draft.NavigatePath = $"/wallets/{draft.TargetId.Value}";
+            return true;
+        }
+
+        if (request.Notes is { Count: > 0 } && FindMatchingTargets(request.Notes, candidate).Count > 0)
+        {
+            inferredIntent = "open_note";
+            draft.TargetType = "note";
+            draft.TargetName = candidate;
+            draft.SearchQuery = candidate;
+            ResolveTargetFromContext("note", draft, null, request.Notes, warnings, requireManage: false, preferBestMatch: true);
+            if (draft.TargetId.HasValue)
+                draft.NavigatePath = $"/notes/{draft.TargetId.Value}";
+            return true;
+        }
+
+        return false;
     }
 
     private static string ExtractOpenTargetName(string text, string entityPrefixPattern)
@@ -1561,7 +2016,7 @@ public static class VoiceDraftFallbackParser
         VoiceDraftRequest request,
         List<string> warnings)
     {
-        var name = ExtractOpenTargetName(text, @"^(?:ví|quỹ|wallet)\s*");
+        var name = ExtractOpenTargetName(text, @"^(?:ví|quỹ|quý|phí|wallet)\s*");
 
         if (!string.IsNullOrWhiteSpace(name))
         {
@@ -1580,7 +2035,7 @@ public static class VoiceDraftFallbackParser
         VoiceDraftRequest request,
         List<string> warnings)
     {
-        var name = ExtractOpenTargetName(text, @"^(?:ghi\s*chú|note)\s*");
+        var name = ExtractOpenTargetName(text, @"^(?:ghi\s*chú|khi\s*chú|note)\s*");
 
         if (!string.IsNullOrWhiteSpace(name))
         {
@@ -1967,6 +2422,15 @@ public static class VoiceDraftFallbackParser
                     list.Add(new("commentContent", "Nội dung bình luận", true, "Nhập nội dung bình luận."));
                 break;
 
+            case "update_comment":
+                if (!draft.TargetId.HasValue)
+                    list.Add(new("targetId", "Ghi chú chứa bình luận", true, "Chọn ghi chú chứa bình luận cần sửa."));
+                if (!draft.CommentId.HasValue)
+                    list.Add(new("commentId", "Bình luận cần sửa", true, "Chọn bình luận của bạn để chỉnh sửa."));
+                if (string.IsNullOrWhiteSpace(draft.CommentContent))
+                    list.Add(new("commentContent", "Nội dung bình luận mới", true, "Nhập nội dung mới cho bình luận."));
+                break;
+
             case "create_todo":
                 if (!draft.TargetId.HasValue)
                     list.Add(new("targetId", "Ghi chú gắn công việc", true, "Chọn ghi chú chứa công việc này."));
@@ -2068,6 +2532,8 @@ public static class VoiceDraftFallbackParser
         "update_note" => $"Mở form sửa ghi chú{(string.IsNullOrWhiteSpace(draft.TargetName) ? "" : $" \"{draft.TargetName}\"")}",
         "share_note" => $"Mở form chia sẻ ghi chú{(string.IsNullOrWhiteSpace(draft.TargetName) ? "" : $" \"{draft.TargetName}\"")}",
         "add_comment" => $"Nháp bình luận vào ghi chú{(string.IsNullOrWhiteSpace(draft.TargetName) ? "" : $" \"{draft.TargetName}\"")}",
+        "update_comment" => $"Mở sửa bình luận{(string.IsNullOrWhiteSpace(draft.TargetName) ? "" : $" trong ghi chú \"{draft.TargetName}\"")}",
+        "filter_todos" => BuildFilterTodosSummary(draft),
         "create_todo" => draft.TodoItems is { Count: > 1 }
             ? $"Bản nháp thêm {draft.TodoItems.Count} công việc: {string.Join(", ", draft.TodoItems.Select(x => $"\"{x.Title}\""))}"
             : $"Bản nháp thêm công việc{(string.IsNullOrWhiteSpace(draft.TodoTitle) ? "" : $": \"{draft.TodoTitle}\"")}",
@@ -2119,6 +2585,215 @@ public static class VoiceDraftFallbackParser
         string.IsNullOrWhiteSpace(query)
             ? emptyFallback
             : $"Không tìm thấy {noun} \"{query}\"{tail}.";
+
+    private static string BuildFilterTodosSummary(VoiceDraftPayload draft)
+    {
+        var parts = new List<string>();
+        if (!string.IsNullOrWhiteSpace(draft.TodoFilterStatus))
+        {
+            var statusLabel = draft.TodoFilterStatus switch
+            {
+                "done" => "Đã hoàn thành",
+                "open" => "Chưa hoàn thành",
+                "overdue" => "Quá hạn",
+                "all" => "Mọi trạng thái",
+                _ => draft.TodoFilterStatus
+            };
+            parts.Add($"trạng thái {statusLabel}");
+        }
+        if (draft.TodoFilterPriority.HasValue)
+        {
+            var prioLabel = draft.TodoFilterPriority.Value switch
+            {
+                4 => "Khẩn cấp",
+                3 => "Cao",
+                2 => "Trung bình",
+                1 => "Thấp",
+                0 => "Mọi ưu tiên",
+                _ => $"P{draft.TodoFilterPriority.Value}"
+            };
+            parts.Add($"ưu tiên {prioLabel}");
+        }
+        if (!string.IsNullOrWhiteSpace(draft.TodoSortBy))
+            parts.Add($"sắp xếp theo {(draft.TodoSortBy == "createdAt" ? "ngày tạo" : "hạn")}");
+        if (!string.IsNullOrWhiteSpace(draft.TodoSortDirection))
+            parts.Add(draft.TodoSortDirection == "desc" ? "giảm dần" : "tăng dần");
+        if (!string.IsNullOrWhiteSpace(draft.TargetName))
+            parts.Add($"ghi chú \"{draft.TargetName}\"");
+
+        return parts.Count > 0
+            ? $"Áp dụng bộ lọc trên trang Lịch công việc: {string.Join(", ", parts)}"
+            : "Mở bộ lọc trên trang Lịch công việc";
+    }
+
+    private static bool TryExtractVietnameseDateTime(
+        ref string body,
+        string? clientNowIso,
+        out string? isoDateTime)
+    {
+        isoDateTime = null;
+        if (string.IsNullOrWhiteSpace(body))
+            return false;
+
+        var vnOffset = TimeSpan.FromHours(7);
+        DateTimeOffset nowLocal;
+        if (!string.IsNullOrWhiteSpace(clientNowIso) &&
+            DateTimeOffset.TryParse(clientNowIso.Trim(), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var parsedNow))
+        {
+            nowLocal = clientNowIso.Trim().EndsWith("Z", StringComparison.OrdinalIgnoreCase)
+                ? parsedNow.ToOffset(vnOffset)
+                : parsedNow;
+        }
+        else
+        {
+            nowLocal = DateTimeOffset.UtcNow.ToOffset(vnOffset);
+        }
+
+        var working = body;
+        var hasTime = false;
+        var hour = 0;
+        var minute = 0;
+        string? period = null;
+
+        var timeMatch = ClockTimeRegex.Match(working);
+        if (timeMatch.Success)
+        {
+            var sep = timeMatch.Groups["sep"].Value;
+            if (!string.IsNullOrEmpty(sep) &&
+                int.TryParse(timeMatch.Groups["h"].Value, out var hVal) &&
+                hVal is >= 0 and <= 23)
+            {
+                var minRaw = timeMatch.Groups["m"].Value;
+                var mVal = 0;
+                var minOk = true;
+                if (string.Equals(minRaw, "rưỡi", StringComparison.OrdinalIgnoreCase))
+                {
+                    mVal = 30;
+                }
+                else if (!string.IsNullOrEmpty(minRaw))
+                {
+                    minOk = int.TryParse(minRaw, out mVal) && mVal is >= 0 and <= 59;
+                }
+
+                if (minOk)
+                {
+                    hasTime = true;
+                    hour = hVal;
+                    minute = mVal;
+                    period = !string.IsNullOrWhiteSpace(timeMatch.Groups["periodAfter"].Value)
+                        ? timeMatch.Groups["periodAfter"].Value.ToLowerInvariant()
+                        : !string.IsNullOrWhiteSpace(timeMatch.Groups["periodBefore"].Value)
+                            ? timeMatch.Groups["periodBefore"].Value.ToLowerInvariant()
+                            : null;
+
+                    if (period is "chiều" or "tối" or "đêm" or "pm" && hour < 12)
+                        hour += 12;
+                    else if (period == "trưa" && hour < 11)
+                        hour += 12;
+                    else if (period is "sáng" or "am" && hour == 12)
+                        hour = 0;
+
+                    working = (working[..timeMatch.Index] + " " + working[(timeMatch.Index + timeMatch.Length)..]).Trim();
+                }
+            }
+        }
+
+        var hasDate = false;
+        var targetDate = nowLocal.Date;
+
+        var spokenDate = DayMonthYearSpokenRegex.Match(working);
+        if (spokenDate.Success &&
+            int.TryParse(spokenDate.Groups["d"].Value, out var sd) &&
+            int.TryParse(spokenDate.Groups["m"].Value, out var sm))
+        {
+            var sy = spokenDate.Groups["y"].Success && int.TryParse(spokenDate.Groups["y"].Value, out var parsedSy)
+                ? parsedSy
+                : nowLocal.Year;
+            if (sm is >= 1 and <= 12 && sd >= 1 && sd <= DateTime.DaysInMonth(sy, sm))
+            {
+                hasDate = true;
+                targetDate = new DateTime(sy, sm, sd);
+                working = (working[..spokenDate.Index] + " " + working[(spokenDate.Index + spokenDate.Length)..]).Trim();
+            }
+        }
+
+        if (!hasDate)
+        {
+            var numDate = DayMonthNumericRegex.Match(working);
+            if (numDate.Success &&
+                int.TryParse(numDate.Groups["d"].Value, out var nd) &&
+                int.TryParse(numDate.Groups["m"].Value, out var nm))
+            {
+                var ny = numDate.Groups["y"].Success && int.TryParse(numDate.Groups["y"].Value, out var parsedNy)
+                    ? parsedNy
+                    : nowLocal.Year;
+                if (nm is >= 1 and <= 12 && nd >= 1 && nd <= DateTime.DaysInMonth(ny, nm))
+                {
+                    hasDate = true;
+                    targetDate = new DateTime(ny, nm, nd);
+                    working = (working[..numDate.Index] + " " + working[(numDate.Index + numDate.Length)..]).Trim();
+                }
+            }
+        }
+
+        if (!hasDate)
+        {
+            var relMatch = RelativeDateRegex.Match(working);
+            if (relMatch.Success)
+            {
+                var rel = relMatch.Groups["rel"].Value.ToLowerInvariant();
+                hasDate = true;
+                if (rel.Contains("mốt") || rel.Contains("kia"))
+                    targetDate = nowLocal.Date.AddDays(2);
+                else if (rel.Contains("mai") || rel.Contains("sau"))
+                    targetDate = nowLocal.Date.AddDays(1);
+                else
+                    targetDate = nowLocal.Date;
+
+                working = (working[..relMatch.Index] + " " + working[(relMatch.Index + relMatch.Length)..]).Trim();
+            }
+        }
+
+        if (!hasTime && !hasDate)
+            return false;
+
+        if (!hasTime)
+        {
+            hour = 9;
+            minute = 0;
+            if (targetDate == nowLocal.Date &&
+                new DateTimeOffset(targetDate.Year, targetDate.Month, targetDate.Day, hour, minute, 0, nowLocal.Offset) <= nowLocal)
+            {
+                hour = 23;
+                minute = 59;
+            }
+        }
+        else if (period is null && hour is >= 1 and <= 11)
+        {
+            var candidateAm = new DateTimeOffset(targetDate.Year, targetDate.Month, targetDate.Day, hour, minute, 0, nowLocal.Offset);
+            var candidatePm = new DateTimeOffset(targetDate.Year, targetDate.Month, targetDate.Day, hour + 12, minute, 0, nowLocal.Offset);
+            if (targetDate == nowLocal.Date && candidateAm <= nowLocal && candidatePm > nowLocal)
+            {
+                hour += 12;
+            }
+        }
+
+        if (hasTime && !hasDate)
+        {
+            var candidate = new DateTimeOffset(targetDate.Year, targetDate.Month, targetDate.Day, hour, minute, 0, nowLocal.Offset);
+            if (candidate <= nowLocal)
+                targetDate = targetDate.AddDays(1);
+        }
+
+        working = Regex.Replace(working, @"\b(?:vào\s+lúc|trong\s+ngày|vào\s+ngày|lúc|ngày)\s*$", string.Empty, RegexOptions.IgnoreCase);
+        working = Regex.Replace(working, @"^(?:vào\s+lúc|trong\s+ngày|vào\s+ngày|lúc)\s+", string.Empty, RegexOptions.IgnoreCase);
+        working = Regex.Replace(working, @"\s+", " ").Trim();
+
+        body = working;
+        isoDateTime = new DateTimeOffset(targetDate.Year, targetDate.Month, targetDate.Day, hour, minute, 0, nowLocal.Offset)
+            .ToString("yyyy-MM-ddTHH:mm:sszzz", CultureInfo.InvariantCulture);
+        return true;
+    }
 
     private static string BuildReportSummary(VoiceDraftPayload draft)
     {

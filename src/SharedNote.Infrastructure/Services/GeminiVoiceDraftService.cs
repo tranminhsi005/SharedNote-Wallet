@@ -247,7 +247,8 @@ public sealed class GeminiVoiceDraftService : IVoiceDraftService
             trashNotes = request.TrashNotes?.Select(x => new { x.Id, x.Name }),
             wallets = request.Wallets?.Select(x => new { x.Id, x.Name, x.CanManage }),
             todos = request.Todos?.Select(x => new { x.Id, x.NoteId, x.Title }),
-            transactions = request.Transactions?.Select(x => new { x.Id, x.WalletId, x.Description, x.Amount, x.Type, x.TransactionDate })
+            transactions = request.Transactions?.Select(x => new { x.Id, x.WalletId, x.Description, x.Amount, x.Type, x.TransactionDate }),
+            comments = request.Comments?.Select(x => new { x.Id, x.NoteId, x.Content })
         });
 
         return new
@@ -290,8 +291,17 @@ public sealed class GeminiVoiceDraftService : IVoiceDraftService
             case "update_wallet":
                 VoiceDraftFallbackParser.ExtractUpdateWallet(transcript, draft, request, warnings);
                 break;
+            case "update_comment":
+                VoiceDraftFallbackParser.ExtractUpdateComment(transcript, draft, request, warnings);
+                break;
             case "create_todo":
                 VoiceDraftFallbackParser.ExtractCreateTodo(transcript, draft, request, warnings);
+                break;
+            case "update_todo":
+                VoiceDraftFallbackParser.ExtractUpdateTodo(transcript, draft, request, warnings);
+                break;
+            case "filter_todos":
+                VoiceDraftFallbackParser.ExtractFilterTodos(transcript, draft, request, warnings);
                 break;
             case "create_transaction":
                 VoiceDraftFallbackParser.ExtractCreateTransaction(transcript, draft, request, warnings);
@@ -322,10 +332,14 @@ public sealed class GeminiVoiceDraftService : IVoiceDraftService
                 break;
             case "update_note":
             case "add_comment":
+            case "update_comment":
             case "create_todo":
             case "update_todo":
                 draft.TargetType = "note";
                 VoiceDraftFallbackParser.ResolveTargetFromContext("note", draft, request.CurrentPath, request.Notes, warnings, requireManage: false);
+                break;
+            case "filter_todos":
+                draft.NavigatePath = "/todos";
                 break;
             case "share_wallet":
             case "update_wallet":

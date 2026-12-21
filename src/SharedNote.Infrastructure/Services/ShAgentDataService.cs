@@ -192,6 +192,22 @@ public sealed class ShAgentDataService : IShAgentDataService
                 })
                 .ToList();
 
+        var accessibleNoteIds = notes.Select(n => n.Id).ToList();
+        var comments = accessibleNoteIds.Count == 0
+            ? []
+            : await _db.Comments.AsNoTracking()
+                .Where(c => c.DeletedAt == null && c.UserId == currentUserId &&
+                            accessibleNoteIds.Contains(c.NoteId))
+                .OrderByDescending(c => c.CreatedAt)
+                .Take(80)
+                .Select(c => new VoiceDraftCommentItem
+                {
+                    Id = c.Id,
+                    NoteId = c.NoteId,
+                    Content = c.Content
+                })
+                .ToListAsync(cancellationToken);
+
         return new VoiceDraftRequest
         {
             Transcript = transcript,
@@ -201,7 +217,8 @@ public sealed class ShAgentDataService : IShAgentDataService
             TrashNotes = trashNotes,
             Wallets = wallets,
             Todos = todos,
-            Transactions = transactions
+            Transactions = transactions,
+            Comments = comments
         };
     }
 
@@ -247,6 +264,21 @@ public sealed class ShAgentDataService : IShAgentDataService
             case "create_wallet":
             case "update_profile":
                 return new ShAgentTargetValidationResult { IsValid = true };
+
+            case "filter_todos":
+            {
+                if (draft.TargetId.HasValue || !string.IsNullOrWhiteSpace(draft.TargetName))
+                {
+                    var note = await FindAccessibleNoteAsync(currentUserId, draft.TargetId, draft.TargetName, includeTrash: false, cancellationToken);
+                    if (note is not null)
+                    {
+                        draft.TargetType = "note";
+                        draft.TargetId = note.Id;
+                        draft.TargetName = note.Title;
+                    }
+                }
+                return new ShAgentTargetValidationResult { IsValid = true, TargetLabel = "Lịch & Công việc" };
+            }
 
             case "navigate":
             {
@@ -405,6 +437,21 @@ public sealed class ShAgentDataService : IShAgentDataService
                 .AnyAsync(c => c.Id == commentId && c.NoteId == note.Id && c.UserId == currentUserId && c.DeletedAt == null, cancellationToken);
             if (!canEditComment)
                 return new ShAgentTargetValidationResult { IsValid = false, ErrorMessage = "Bạn chỉ có thể sửa bình luận của chính mình trong ghi chú này." };
+        }
+        else if (intent == "update_comment" && !draft.CommentId.HasValue && !string.IsNullOrWhiteSpace(draft.SearchQuery))
+        {
+            var myComments = await _db.Comments.AsNoTracking()
+                .Where(c => c.NoteId == note.Id && c.UserId == currentUserId && c.DeletedAt == null)
+                .OrderByDescending(c => c.CreatedAt)
+                .Take(50)
+                .Select(c => new { c.Id, c.Content })
+                .ToListAsync(cancellationToken);
+
+            var normQuery = FoldVietnamese(draft.SearchQuery);
+            var matched = myComments.FirstOrDefault(c => string.Equals(FoldVietnamese(c.Content), normQuery, StringComparison.Ordinal))
+                          ?? myComments.FirstOrDefault(c => FoldVietnamese(c.Content).Contains(normQuery, StringComparison.Ordinal));
+            if (matched is not null)
+                draft.CommentId = matched.Id;
         }
 
         draft.TargetType = "note";

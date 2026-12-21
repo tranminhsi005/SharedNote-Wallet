@@ -74,7 +74,7 @@ public sealed class GeminiShAgentService : IShAgentService
         "navigate",
         "create_note", "update_note", "open_note", "pin_note", "restore_note", "share_note",
         "add_comment", "update_comment",
-        "create_todo", "update_todo", "open_todo", "toggle_todo",
+        "create_todo", "update_todo", "open_todo", "toggle_todo", "filter_todos",
         "create_wallet", "update_wallet", "open_wallet", "share_wallet",
         "create_transaction", "update_transaction", "find_transaction",
         "create_transfer", "view_wallet_report",
@@ -614,7 +614,7 @@ public sealed class GeminiShAgentService : IShAgentService
     private static string ClassifyUiActionType(string intent) =>
         intent == "navigate"
             ? "navigate"
-            : intent is "open_note" or "open_wallet" or "open_todo" or "find_transaction" or "pin_note" or "restore_note" or "toggle_todo" or "view_wallet_report"
+            : intent is "open_note" or "open_wallet" or "open_todo" or "find_transaction" or "pin_note" or "restore_note" or "toggle_todo" or "filter_todos" or "view_wallet_report"
                 ? "highlight"
                 : "draft";
 
@@ -745,6 +745,7 @@ public sealed class GeminiShAgentService : IShAgentService
                 => targetId.HasValue ? $"/notes/{targetId.Value}" : null,
             "create_todo" => targetId.HasValue ? $"/notes/{targetId.Value}" : "/todos",
             "open_todo" => targetId.HasValue ? $"/notes/{targetId.Value}" : "/todos",
+            "filter_todos" => "/todos",
             "create_wallet" => "/wallets",
             "open_wallet" or "update_wallet" or "create_transaction" or "update_transaction" or "create_transfer"
                 => targetId.HasValue ? $"/wallets/{targetId.Value}" : null,
@@ -778,11 +779,16 @@ public sealed class GeminiShAgentService : IShAgentService
         }
 
         // Report/summary & listing read questions (keep explicit navigation/view/export commands routing to VoiceDraftFallbackParser)
+        var strippedLower = Regex.Replace(
+            lower,
+            @"^(?:(?:(?:agent|trợ\s*lý)(?:\s*ơi)?[,:\s]+)?(?:hãy|làm\s*ơn|vui\s*lòng|tôi\s*muốn|mình\s*muốn|em\s*muốn|muốn|cần|giúp\s*(?:tôi|mình)|cho\s*(?:tôi|mình)(?:\s+xem)?)\s+)+",
+            string.Empty).Trim();
+
         if ((Regex.IsMatch(lower, @"(báo\s*cáo|thống\s*kê)") &&
              Regex.IsMatch(lower, @"(bao\s*nhiêu|tóm\s*tắt|số\s*liệu|tổng\s*hợp|thế\s*nào|chi\s*tiết|kết\s*quả|tỷ\s*lệ)") &&
-             !Regex.IsMatch(lower, @"^(mở|vào|vô|đi\s*tới|chuyển|xuất|xem\s+biểu\s*đồ|dẫn|đưa)\b")) ||
+             !Regex.IsMatch(strippedLower, @"^(mở|vào|vô|đi\s*(?:tới|đến|sang|vào|về)|di\s*chuyển|quay\s*(?:về|lại)|trở\s*(?:về|lại)|chuyển|xuất|xem\s+biểu\s*đồ|dẫn|đưa)\b")) ||
             (Regex.IsMatch(lower, @"(bao\s*nhiêu|còn\s*lại|số\s*dư|thống\s*kê|tổng\s*thu|tổng\s*chi|tìm|danh\s*sách|liệt\s*kê|có\s*(?:những|các|mấy|bao\s*nhiêu)|(?:ghi\s*chú|note|ví|quỹ|quý|wallet|công\s*việc|todo|giao\s*dịch|thông\s*báo)\s+nào|gồm\s*(?:những|các)|hồ\s*sơ\s*của\s*tôi|thông\s*báo|quá\s*hạn|thùng\s*rác|đang\s*ghim|hết\s*hạn)")
-             && !Regex.IsMatch(lower, @"^(tạo|thêm|viết|sửa|chỉnh\s*sửa|cập\s*nhật|chia\s*sẻ|chuyển\s*tiền|mở|vào|vô|đi\s*(?:tới|đến|sang|vào)|dẫn|đưa|xem\s+(?:chi\s*tiết|thông\s*tin|nội\s*dung|trang|mục|ghi\s*chú|note|ví|quỹ|wallet|công\s*việc|todo|báo\s*cáo)|báo\s+giao\s+dịch|điền)\b")))
+             && !Regex.IsMatch(strippedLower, @"^(tạo|thêm|viết|sửa|chỉnh\s*sửa|cập\s*nhật|đổi|chia\s*sẻ|chuyển\s*tiền|mở|vào|vô|đi\s*(?:tới|đến|sang|vào|về)|di\s*chuyển|quay\s*(?:về|lại)|trở\s*(?:về|lại)|về\s+trang|dẫn|đưa|lọc|sắp\s*xếp|xóa\s*bộ\s*lọc|bỏ\s*lọc|xem\s+(?:chi\s*tiết|thông\s*tin|nội\s*dung|trang|mục|các\s+|tất\s*cả\s+)?(?:ghi\s*chú|khi\s*chú|note|ví|quỹ|quý|phí|wallet|công\s*việc|todo|báo\s*cáo)|báo\s+giao\s+dịch|điền)\b")))
         {
             return await HandleOfflineReadQueryAsync(currentUserId, lower, request.PageContext, ct);
         }
@@ -873,9 +879,11 @@ public sealed class GeminiShAgentService : IShAgentService
                 var cleanSummary = VoiceDraftFallbackParser.BuildSummary(parsed.Intent, parsed.Draft);
                 var replyMsg = parsed.Intent == "view_wallet_report"
                     ? $"{cleanSummary}. Mình đã mở {DescribeRouteLabel(route)} và áp sẵn bộ lọc cho bạn rồi nhé."
-                    : actionType is "navigate" or "highlight"
-                        ? $"Mình đã chuyển bạn sang {targetDesc} rồi nhé."
-                        : $"{cleanSummary}. Mình đã mở {targetDesc} và điền sẵn bản nháp để bạn kiểm tra rồi tự bấm lưu nhé.";
+                    : parsed.Intent == "filter_todos"
+                        ? $"{cleanSummary}."
+                        : actionType is "navigate" or "highlight"
+                            ? $"Mình đã chuyển bạn sang {targetDesc} rồi nhé."
+                            : $"{cleanSummary}. Mình đã mở {targetDesc} và điền sẵn bản nháp để bạn kiểm tra rồi tự bấm lưu nhé.";
 
                 return new ShAgentChatResponse
                 {
@@ -1580,7 +1588,7 @@ public sealed class GeminiShAgentService : IShAgentService
                 type = "object",
                 properties = new
                 {
-                    intent = StrProp("Một trong: navigate, create_note, update_note, open_note, pin_note, restore_note, share_note, add_comment, update_comment, create_todo, update_todo, open_todo, toggle_todo, create_wallet, update_wallet, open_wallet, share_wallet, create_transaction, update_transaction, find_transaction, create_transfer, view_wallet_report, update_profile"),
+                    intent = StrProp("Một trong: navigate, create_note, update_note, open_note, pin_note, restore_note, share_note, add_comment, update_comment, create_todo, update_todo, open_todo, toggle_todo, filter_todos, create_wallet, update_wallet, open_wallet, share_wallet, create_transaction, update_transaction, find_transaction, create_transfer, view_wallet_report, update_profile"),
                     navigatePath = StrProp("Đường dẫn nội bộ hợp lệ (ví dụ /dashboard, /dashboard?tab=reports, /notes, /notes/{id}, /notes/trash, /todos, /wallets, /wallets/{id}, /wallets/{id}/settings?tab=members|transfers|audit, /notifications, /profile)"),
                     targetLabel = StrProp("Tên đối tượng hiển thị ngắn gọn"),
                     draft = new
@@ -1654,7 +1662,11 @@ public sealed class GeminiShAgentService : IShAgentService
                             reportFromDate = StrProp("YYYY-MM-DD"),
                             reportToDate = StrProp("YYYY-MM-DD"),
                             reportDomain = StrProp("transactions | wallets | todos | notes"),
-                            reportPeriod = StrProp("week | month | year | custom")
+                            reportPeriod = StrProp("week | month | year | custom"),
+                            todoFilterStatus = StrProp("open | done | overdue | all"),
+                            todoFilterPriority = IntProp("0=Mọi ưu tiên, 1=Thấp, 2=Trung bình, 3=Cao, 4=Khẩn cấp"),
+                            todoSortBy = StrProp("dueDate | createdAt"),
+                            todoSortDirection = StrProp("asc | desc")
                         }
                     }
                 },

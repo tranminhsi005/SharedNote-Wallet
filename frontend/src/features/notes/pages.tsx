@@ -10,6 +10,23 @@ import { AssetIcon, Button, Card, Empty, ErrorBox, Loading, Modal, PageHeader, P
 import { VoiceEvidenceBanner, focusFirstMissingField } from '../ai-agent/VoiceEvidenceBanner';
 import type { AiDraftHandoffState, VoiceDraftMissingField } from '../ai-agent/types';
 
+function toLocalDateTimeInput(iso?: string | null): string {
+  if (!iso) return '';
+  const parsed = new Date(iso);
+  if (Number.isNaN(parsed.getTime())) return '';
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return `${parsed.getFullYear()}-${pad(parsed.getMonth() + 1)}-${pad(parsed.getDate())}T${pad(parsed.getHours())}:${pad(parsed.getMinutes())}`;
+}
+
+function foldVietnameseText(value: string): string {
+  return value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[đĐ]/g, 'd')
+    .toLowerCase()
+    .trim();
+}
+
 function NoteCard({
   note,
   onAction,
@@ -144,11 +161,11 @@ export function NotesPage() {
       title: aiDraft.draft.noteTitle ?? '',
       content: aiDraft.draft.noteContent ?? '',
       color: aiDraft.draft.noteColor ?? '',
-      expiresAt: aiDraft.draft.noteExpiresAt ? aiDraft.draft.noteExpiresAt.slice(0, 16) : '',
+      expiresAt: toLocalDateTimeInput(aiDraft.draft.noteExpiresAt),
       hasRecurringReminder: Boolean(aiDraft.draft.hasRecurringReminder),
       recurrenceUnit: aiDraft.draft.recurrenceUnit ?? 'day',
       recurrenceInterval: aiDraft.draft.recurrenceInterval ? String(aiDraft.draft.recurrenceInterval) : '1',
-      recurrenceAt: aiDraft.draft.recurrenceAt ? aiDraft.draft.recurrenceAt.slice(0, 16) : '',
+      recurrenceAt: toLocalDateTimeInput(aiDraft.draft.recurrenceAt),
     });
     setAiEvidence(aiDraft);
     setAiChecked(false);
@@ -798,7 +815,7 @@ export function NoteDetailPage() {
           draftItems.map(item => ({
             title: item.title ?? '',
             priority: item.priority ? String(item.priority) : '',
-            dueDate: item.dueDate ? item.dueDate.slice(0, 16) : '',
+            dueDate: toLocalDateTimeInput(item.dueDate),
           })),
         );
         setBulkTodoEvidence(pendingDraft);
@@ -811,7 +828,7 @@ export function NoteDetailPage() {
       setTodoForm({
         title: pendingDraft.draft.todoTitle ?? '',
         priority: pendingDraft.draft.todoPriority ? String(pendingDraft.draft.todoPriority) : '',
-        dueDate: pendingDraft.draft.todoDueDate ? pendingDraft.draft.todoDueDate.slice(0, 16) : '',
+        dueDate: toLocalDateTimeInput(pendingDraft.draft.todoDueDate),
       });
       setTodoEvidence(pendingDraft);
       setTodoChecked(false);
@@ -829,10 +846,8 @@ export function NoteDetailPage() {
             ? String(existing.priority)
             : '',
         dueDate: pendingDraft.draft.todoDueDate
-          ? pendingDraft.draft.todoDueDate.slice(0, 16)
-          : existing?.dueDate
-            ? existing.dueDate.slice(0, 16)
-            : '',
+          ? toLocalDateTimeInput(pendingDraft.draft.todoDueDate)
+          : toLocalDateTimeInput(existing?.dueDate),
       });
       setTodoEvidence(pendingDraft);
       setTodoChecked(false);
@@ -872,9 +887,17 @@ export function NoteDetailPage() {
     }
     if (pendingDraft.intent === 'update_comment' && !comments.isLoading) {
       const targetCommentId = pendingDraft.draft.commentId ?? null;
-      const matchedComment = (comments.data || []).find((c: Comment) =>
-        targetCommentId ? c.id === targetCommentId && c.canEdit : c.canEdit,
-      );
+      const editableComments = (comments.data || []).filter((c: Comment) => c.canEdit);
+      const foldedQuery = pendingDraft.draft.searchQuery?.trim()
+        ? foldVietnameseText(pendingDraft.draft.searchQuery)
+        : '';
+      const matchedComment =
+        (targetCommentId ? editableComments.find((c: Comment) => c.id === targetCommentId) : undefined) ??
+        (foldedQuery
+          ? editableComments.find((c: Comment) => foldVietnameseText(c.content) === foldedQuery) ??
+            editableComments.find((c: Comment) => foldVietnameseText(c.content).includes(foldedQuery))
+          : undefined) ??
+        editableComments[0];
       if (matchedComment) {
         setEditingComment({
           id: matchedComment.id,
@@ -968,7 +991,7 @@ export function NoteDetailPage() {
         ? {
             title: todo.title,
             priority: String(todo.priority),
-            dueDate: todo.dueDate ? todo.dueDate.slice(0, 16) : '',
+            dueDate: toLocalDateTimeInput(todo.dueDate),
           }
         : { title: '', priority: '2', dueDate: '' },
     );
@@ -1173,7 +1196,7 @@ export function NoteDetailPage() {
                 <input
                   className="input"
                   type="datetime-local"
-                  value={note.expiresAt ? note.expiresAt.slice(0, 16) : ''}
+                  value={toLocalDateTimeInput(note.expiresAt)}
                   onChange={event => setForm({ ...note, expiresAt: event.target.value || null })}
                 />
               </label>

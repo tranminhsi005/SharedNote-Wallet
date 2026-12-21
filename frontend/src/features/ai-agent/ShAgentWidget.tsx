@@ -213,8 +213,16 @@ function computePanelStyle(
   };
 }
 
+function formatLocalIso(date: Date): string {
+  const pad = (n: number) => String(Math.floor(Math.abs(n))).padStart(2, "0");
+  const offsetMinutes = -date.getTimezoneOffset();
+  const sign = offsetMinutes >= 0 ? "+" : "-";
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}:${pad(date.getSeconds())}${sign}${pad(offsetMinutes / 60)}:${pad(offsetMinutes % 60)}`;
+}
+
 function getActionBadgePrefix(action: ShAgentUiAction): string {
   if (action.intent === "toggle_todo") return "Đã đánh dấu";
+  if (action.intent === "filter_todos") return "Đã lọc";
   if (action.type === "draft") return "Đã điền nháp";
   if (action.type === "highlight") return "Đã định vị";
   return "Đã điều hướng";
@@ -400,7 +408,7 @@ export function ShAgentWidget({ currentUserKey }: Props) {
         const payload: ShAgentChatRequest = {
           message: text,
           inputMode,
-          clientNowIso: new Date().toISOString(),
+          clientNowIso: formatLocalIso(new Date()),
           pageContext,
           history: historyPayload,
         };

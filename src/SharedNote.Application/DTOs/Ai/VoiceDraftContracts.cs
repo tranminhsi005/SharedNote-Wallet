@@ -24,6 +24,13 @@ public sealed class VoiceDraftTransactionItem
     public DateTime? TransactionDate { get; init; }
 }
 
+public sealed class VoiceDraftCommentItem
+{
+    public Guid Id { get; init; }
+    public Guid NoteId { get; init; }
+    public string Content { get; init; } = string.Empty;
+}
+
 public sealed class VoiceDraftRequest
 {
     public string Transcript { get; init; } = string.Empty;
@@ -34,6 +41,7 @@ public sealed class VoiceDraftRequest
     public List<VoiceDraftTargetItem>? Wallets { get; init; }
     public List<VoiceDraftTodoItem>? Todos { get; init; }
     public List<VoiceDraftTransactionItem>? Transactions { get; init; }
+    public List<VoiceDraftCommentItem>? Comments { get; init; }
 }
 
 public sealed record VoiceDraftMissingField(
@@ -115,6 +123,12 @@ public sealed class VoiceDraftPayload
     public bool? TodoCompleteAction { get; set; }
     public List<Guid>? TodoIds { get; set; }
     public List<string>? TodoTitles { get; set; }
+
+    // Todo list/calendar filtering
+    public string? TodoFilterStatus { get; set; }
+    public int? TodoFilterPriority { get; set; }
+    public string? TodoSortBy { get; set; }
+    public string? TodoSortDirection { get; set; }
 }
 
 public class VoiceDraftTodoDraftItem

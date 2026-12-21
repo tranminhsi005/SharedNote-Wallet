@@ -295,6 +295,28 @@ export function TodosPage() {
     const aiDraft = (location.state as { aiDraft?: AiDraftHandoffState } | null)?.aiDraft;
     if (!aiDraft) return;
 
+    if (aiDraft.intent === "filter_todos") {
+      const { todoFilterStatus, todoFilterPriority, todoSortBy, todoSortDirection, searchQuery, targetId } = aiDraft.draft;
+      if (todoFilterStatus === "all") setStatus("");
+      else if (todoFilterStatus === "open" || todoFilterStatus === "done" || todoFilterStatus === "overdue") {
+        setStatus(todoFilterStatus);
+      }
+      if (todoFilterPriority === 0) setCalendarPriority("");
+      else if (todoFilterPriority && todoFilterPriority >= 1 && todoFilterPriority <= 4) {
+        setCalendarPriority(String(todoFilterPriority));
+      }
+      if (todoSortBy === "dueDate" || todoSortBy === "createdAt") setSortBy(todoSortBy);
+      if (todoSortDirection === "asc" || todoSortDirection === "desc") setSortDirection(todoSortDirection);
+      if (searchQuery !== undefined && searchQuery !== null) setCalendarSearch(searchQuery);
+      if (targetId) setListNoteFilter(targetId);
+      setSelectedDate(null);
+      window.setTimeout(() => {
+        document.getElementById("todo-filter-section")?.scrollIntoView({ behavior: "smooth", block: "center" });
+      }, 160);
+      navigate(location.pathname + location.search, { replace: true, state: null });
+      return;
+    }
+
     if (aiDraft.intent === "open_todo") {
       setCalendarSearch(aiDraft.draft.searchQuery ?? aiDraft.draft.todoTitle ?? "");
       if (aiDraft.draft.todoId) {
@@ -1045,7 +1067,7 @@ export function TodosPage() {
           </div>
         </div>
 
-        <div className="todo-filter-grid">
+        <div id="todo-filter-section" className="todo-filter-grid">
           <input
             className="input"
             placeholder="Tìm theo tên công việc hoặc ghi chú..."
