@@ -65,12 +65,11 @@ public sealed class ShAgentDataService : IShAgentDataService
         var trashNotes = await _db.Notes.AsNoTracking()
             .Where(n => n.DeletedAt != null && n.OwnerId == currentUserId)
             .OrderByDescending(n => n.DeletedAt)
-            .Take(20)
+            .Take(15)
             .Select(n => new
             {
                 n.Id,
-                Title = string.IsNullOrWhiteSpace(n.Title) ? "Ghi chú không tiêu đề" : n.Title,
-                n.DeletedAt
+                Title = string.IsNullOrWhiteSpace(n.Title) ? "Ghi chú không tiêu đề" : n.Title
             })
             .ToListAsync(cancellationToken);
 
@@ -110,7 +109,18 @@ public sealed class ShAgentDataService : IShAgentDataService
             activeEntity,
             notesDirectory = accessibleNotes,
             trashNotesDirectory = trashNotes,
-            walletsDirectory = accessibleWallets.Take(30).ToList()
+            walletsDirectory = accessibleWallets
+                .Take(30)
+                .Select(w => new
+                {
+                    w.Id,
+                    w.Name,
+                    w.Currency,
+                    w.CurrentBalance,
+                    Role = w.Role.ToString(),
+                    w.CanManage
+                })
+                .ToList()
         };
     }
 

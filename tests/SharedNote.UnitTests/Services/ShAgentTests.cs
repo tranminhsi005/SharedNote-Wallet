@@ -721,7 +721,7 @@ public sealed class ShAgentTests
             .AddInMemoryCollection(new Dictionary<string, string?>
             {
                 ["AI:ApiKey"] = "SET_VIA_ENV",
-                ["AI:Model"] = "gemini-2.5-flash"
+                ["AI:Model"] = "gemini-3.5-flash"
             })
             .Build();
 

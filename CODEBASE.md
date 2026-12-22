@@ -48,7 +48,7 @@ Chạy từ thư mục gốc `D:\Study\DACN\SharedNote` (Windows PowerShell 5.1 
   - `ConnectionStrings:DefaultConnection` (PostgreSQL)
   - `Jwt:Issuer` (`SharedNote.Api`), `Jwt:Audience` (`SharedNote.Client`), `Jwt:SecretKey`, `Jwt:AccessTokenExpirationMinutes` (`15`), `Jwt:RefreshTokenExpirationDays` (`7`)
   - `Email:Provider` (`Brevo`), `Email:ApiKey`, `Email:FromEmail`, `Email:FromName`
-  - `AI:Provider` (`Gemini`), `AI:ApiKey` (mặc định placeholder `SET_VIA_USER_SECRETS_OR_ENV`), `AI:Model` (`gemini-2.5-flash`)
+  - `AI:Provider` (`Gemini`), `AI:ApiKey` (mặc định placeholder `SET_VIA_USER_SECRETS_OR_ENV`), `AI:Model` (`gemini-3.5-flash`), `AI:ThinkingLevel` (`minimal`)
   - `Frontend:Origin`, `Database:ApplyMigrationsOnStartup` (`false`)
 - Frontend (`frontend/.env*`):
   - `VITE_API_BASE_URL` (mặc định `https://localhost:7264/api`)

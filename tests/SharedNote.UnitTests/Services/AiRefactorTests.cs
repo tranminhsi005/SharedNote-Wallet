@@ -138,6 +138,7 @@ public sealed class AiRefactorTests
         Assert.Equal("Mua sữa", response.Action.TargetLabel);
         Assert.Contains("set_todos_completion", response.ToolsUsed);
         Assert.Contains("Mua sữa", response.Reply);
+        Assert.Equal(1, handler.CallCount);
     }
 
     [Fact]
@@ -210,6 +211,200 @@ public sealed class AiRefactorTests
         Assert.Equal("toggle_todo", response.Action.Intent);
         Assert.Equal($"/notes/{noteId}", response.Action.NavigatePath);
         Assert.False(response.Action.Draft?.TodoCompleteAction);
+        Assert.Equal(1, handler.CallCount);
+    }
+
+    [Fact]
+    public async Task GeminiServices_DefaultModelAndThinkingLevel_UseGemini35FlashMinimal()
+    {
+        var handler = new QueuedHttpHandler(
+            JsonCandidate("{\"intent\":\"create_note\",\"summary\":\"Tạo ghi chú\",\"draft\":{\"noteTitle\":\"Test\"}}"),
+            JsonCandidate("Xin chào!"));
+        var voiceService = CreateVoiceDraftService(handler, apiKey: "fake-key", model: null);
+        await voiceService.ParseAsync(new VoiceDraftRequest { Transcript = "tạo ghi chú Test" });
+
+        var shService = CreateShAgentService(new StubShAgentDataService(), handler, apiKey: "fake-key", model: null);
+        await shService.ChatAsync(Guid.NewGuid(), new ShAgentChatRequest { Message = "xin chào" });
+
+        Assert.Equal(2, handler.Requests.Count);
+        foreach (var req in handler.Requests)
+        {
+            Assert.Contains("v1beta/models/gemini-3.5-flash:generateContent", req.Uri);
+            using var doc = JsonDocument.Parse(req.Body);
+            var thinkingConfig = doc.RootElement.GetProperty("generationConfig").GetProperty("thinkingConfig");
+            Assert.Equal("MINIMAL", thinkingConfig.GetProperty("thinkingLevel").GetString());
+            Assert.False(thinkingConfig.TryGetProperty("thinkingBudget", out _));
+        }
+    }
+
+    [Fact]
+    public async Task GeminiServices_ThinkingConfigAdaptsForGemini25AndGemini4()
+    {
+        var handler = new QueuedHttpHandler(
+            JsonCandidate("OK"),
+            JsonCandidate("OK"));
+
+        var g25 = CreateShAgentService(new StubShAgentDataService(), handler, apiKey: "fake-key", model: "gemini-2.5-flash", thinkingLevel: "minimal");
+        await g25.ChatAsync(Guid.NewGuid(), new ShAgentChatRequest { Message = "xin chào" });
+
+        var g4 = CreateShAgentService(new StubShAgentDataService(), handler, apiKey: "fake-key", model: "gemini-4-neon", thinkingLevel: "minimal");
+        await g4.ChatAsync(Guid.NewGuid(), new ShAgentChatRequest { Message = "xin chào" });
+
+        Assert.Equal(2, handler.Requests.Count);
+        using (var doc25 = JsonDocument.Parse(handler.Requests[0].Body))
+        {
+            var tc25 = doc25.RootElement.GetProperty("generationConfig").GetProperty("thinkingConfig");
+            Assert.Equal(0, tc25.GetProperty("thinkingBudget").GetInt32());
+            Assert.False(tc25.TryGetProperty("thinkingLevel", out _));
+        }
+        using (var doc4 = JsonDocument.Parse(handler.Requests[1].Body))
+        {
+            var tc4 = doc4.RootElement.GetProperty("generationConfig").GetProperty("thinkingConfig");
+            Assert.Equal("LOW", tc4.GetProperty("thinkingLevel").GetString());
+            Assert.False(tc4.TryGetProperty("thinkingBudget", out _));
+        }
+    }
+
+    [Fact]
+    public async Task ShAgent_ShortCircuitsActionAndChoices_ButLoopsForReadTools()
+    {
+        // 1. prepare_ui_action success -> 1 call
+        var navRound = JsonSerializer.Serialize(new
+        {
+            candidates = new[]
+            {
+                new
+                {
+                    content = new
+                    {
+                        role = "model",
+                        parts = new[]
+                        {
+                            new
+                            {
+                                functionCall = new
+                                {
+                                    name = "prepare_ui_action",
+                                    args = new { intent = "navigate", navigatePath = "/todos", targetLabel = "Công việc" }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        });
+        var navHandler = new QueuedHttpHandler((HttpStatusCode.OK, navRound), JsonCandidate("Unused"));
+        var navService = CreateShAgentService(new StubShAgentDataService(), navHandler, apiKey: "fake-key");
+        var navResp = await navService.ChatAsync(Guid.NewGuid(), new ShAgentChatRequest { Message = "mở trang công việc" });
+        Assert.Equal(1, navHandler.CallCount);
+        Assert.Equal("/todos", navResp.Action.NavigatePath);
+        Assert.Equal("gemini", navResp.Source);
+
+        // 2. prepare_ui_action NeedsSelection -> 1 call with choices
+        var w1 = Guid.NewGuid();
+        var txRound = JsonSerializer.Serialize(new
+        {
+            candidates = new[]
+            {
+                new
+                {
+                    content = new
+                    {
+                        role = "model",
+                        parts = new[]
+                        {
+                            new
+                            {
+                                functionCall = new
+                                {
+                                    name = "prepare_ui_action",
+                                    args = new { intent = "create_transaction", draft = new { transactionType = 2, transactionAmount = 50000 } }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        });
+        var choiceStub = new StubShAgentDataService
+        {
+            ValidationResult = new ShAgentTargetValidationResult
+            {
+                IsValid = false,
+                NeedsSelection = true,
+                MissingTargetKind = "wallet",
+                ErrorMessage = "Bạn muốn chọn ví nào cho giao dịch này?",
+                AvailableChoices = [new ShAgentChoiceOption { Id = w1.ToString(), Label = "Ví 7/12" }]
+            }
+        };
+        var choiceHandler = new QueuedHttpHandler((HttpStatusCode.OK, txRound), JsonCandidate("Unused"));
+        var choiceService = CreateShAgentService(choiceStub, choiceHandler, apiKey: "fake-key");
+        var choiceResp = await choiceService.ChatAsync(Guid.NewGuid(), new ShAgentChatRequest { Message = "chi 50k" });
+        Assert.Equal(1, choiceHandler.CallCount);
+        Assert.Single(choiceResp.Choices);
+        Assert.Equal("Bạn muốn chọn ví nào cho giao dịch này?", choiceResp.Reply);
+        Assert.Empty(choiceResp.Warnings);
+
+        // 3. read tool -> 2 calls
+        var readRound1 = JsonSerializer.Serialize(new
+        {
+            candidates = new[]
+            {
+                new
+                {
+                    content = new
+                    {
+                        role = "model",
+                        parts = new[]
+                        {
+                            new { functionCall = new { name = "get_wallet_statistics", args = new { } } }
+                        }
+                    }
+                }
+            }
+        });
+        var readHandler = new QueuedHttpHandler((HttpStatusCode.OK, readRound1), JsonCandidate("Tổng số dư là 100.000 VND."));
+        var readService = CreateShAgentService(new StubShAgentDataService(), readHandler, apiKey: "fake-key");
+        var readResp = await readService.ChatAsync(Guid.NewGuid(), new ShAgentChatRequest { Message = "tổng số dư ví" });
+        Assert.Equal(2, readHandler.CallCount);
+        Assert.Equal("Tổng số dư là 100.000 VND.", readResp.Reply);
+        Assert.Contains("get_wallet_statistics", readResp.ToolsUsed);
+    }
+
+    [Fact]
+    public async Task VoiceDraft_SkipsLeadingThoughtPart()
+    {
+        var walletId = Guid.NewGuid();
+        var body = JsonSerializer.Serialize(new
+        {
+            candidates = new[]
+            {
+                new
+                {
+                    content = new
+                    {
+                        role = "model",
+                        parts = new object[]
+                        {
+                            new { thought = true, text = "thinking about which wallet matches..." },
+                            new { text = "{\"intent\":\"open_wallet\",\"summary\":\"Mở ví\",\"draft\":{\"targetName\":\"7/12\"}}" }
+                        }
+                    }
+                }
+            }
+        });
+        var handler = new QueuedHttpHandler((HttpStatusCode.OK, body));
+        var service = CreateVoiceDraftService(handler, apiKey: "fake-key");
+
+        var result = await service.ParseAsync(new VoiceDraftRequest
+        {
+            Transcript = "mở ví 7/12",
+            Wallets = [new VoiceDraftTargetItem { Id = walletId, Name = "Ví 7/12", CanManage = true }]
+        });
+
+        Assert.Equal("open_wallet", result.Intent);
+        Assert.Equal("gemini", result.Source);
+        Assert.Equal(walletId, result.Draft.TargetId);
     }
 
     [Theory]
@@ -305,14 +500,17 @@ public sealed class AiRefactorTests
             }
         }));
 
-    private static GeminiVoiceDraftService CreateVoiceDraftService(HttpMessageHandler handler, string apiKey)
+    private static GeminiVoiceDraftService CreateVoiceDraftService(
+        HttpMessageHandler handler,
+        string apiKey,
+        string? model = "gemini-3.5-flash",
+        string? thinkingLevel = null)
     {
+        var values = new Dictionary<string, string?> { ["AI:ApiKey"] = apiKey };
+        if (model is not null) values["AI:Model"] = model;
+        if (thinkingLevel is not null) values["AI:ThinkingLevel"] = thinkingLevel;
         var config = new ConfigurationBuilder()
-            .AddInMemoryCollection(new Dictionary<string, string?>
-            {
-                ["AI:ApiKey"] = apiKey,
-                ["AI:Model"] = "gemini-2.5-flash"
-            })
+            .AddInMemoryCollection(values)
             .Build();
         var http = new HttpClient(handler) { BaseAddress = new Uri("https://generativelanguage.googleapis.com/") };
         return new GeminiVoiceDraftService(http, config, NullLogger<GeminiVoiceDraftService>.Instance);
@@ -321,14 +519,15 @@ public sealed class AiRefactorTests
     private static GeminiShAgentService CreateShAgentService(
         IShAgentDataService dataService,
         HttpMessageHandler handler,
-        string apiKey)
+        string apiKey,
+        string? model = "gemini-3.5-flash",
+        string? thinkingLevel = null)
     {
+        var values = new Dictionary<string, string?> { ["AI:ApiKey"] = apiKey };
+        if (model is not null) values["AI:Model"] = model;
+        if (thinkingLevel is not null) values["AI:ThinkingLevel"] = thinkingLevel;
         var config = new ConfigurationBuilder()
-            .AddInMemoryCollection(new Dictionary<string, string?>
-            {
-                ["AI:ApiKey"] = apiKey,
-                ["AI:Model"] = "gemini-2.5-flash"
-            })
+            .AddInMemoryCollection(values)
             .Build();
         var http = new HttpClient(handler) { BaseAddress = new Uri("https://generativelanguage.googleapis.com/") };
         return new GeminiShAgentService(http, config, dataService, NullLogger<GeminiShAgentService>.Instance);
@@ -338,18 +537,24 @@ public sealed class AiRefactorTests
     {
         private readonly Queue<(HttpStatusCode Status, string Body)> _queue = new(responses);
         public int CallCount { get; private set; }
+        public List<(string Uri, string Body)> Requests { get; } = [];
 
-        protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             CallCount++;
+            var reqBody = request.Content is not null
+                ? await request.Content.ReadAsStringAsync(cancellationToken)
+                : string.Empty;
+            Requests.Add((request.RequestUri?.ToString() ?? string.Empty, reqBody));
+
             var (status, body) = _queue.Count > 0
                 ? _queue.Dequeue()
                 : (HttpStatusCode.ServiceUnavailable, "{}");
 
-            return Task.FromResult(new HttpResponseMessage(status)
+            return new HttpResponseMessage(status)
             {
                 Content = new StringContent(body, Encoding.UTF8, "application/json")
-            });
+            };
         }
     }
 
@@ -359,6 +564,7 @@ public sealed class AiRefactorTests
         public IReadOnlyList<string>? LastTitles { get; private set; }
         public string? LastToolName { get; private set; }
         public ShAgentTodoCompletionResult CompletionResult { get; init; } = new();
+        public ShAgentTargetValidationResult ValidationResult { get; init; } = new() { IsValid = true };
         public Func<string, JsonElement, object>? ReadToolHandler { get; init; }
 
         public Task<object> GetPageSnapshotAsync(Guid currentUserId, ShAgentPageContext? pageContext, CancellationToken cancellationToken = default)
@@ -374,7 +580,7 @@ public sealed class AiRefactorTests
             => Task.FromResult(new VoiceDraftRequest { Transcript = transcript });
 
         public Task<ShAgentTargetValidationResult> ValidateOwnedOrAccessibleTargetAsync(Guid currentUserId, string intent, VoiceDraftPayload draft, ShAgentPageContext? pageContext, CancellationToken cancellationToken = default)
-            => Task.FromResult(new ShAgentTargetValidationResult { IsValid = true });
+            => Task.FromResult(ValidationResult);
 
         public Task<ShAgentTodoCompletionResult> SetTodosCompletionAsync(
             Guid currentUserId,

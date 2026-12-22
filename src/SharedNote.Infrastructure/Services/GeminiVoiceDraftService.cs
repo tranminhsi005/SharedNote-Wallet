@@ -142,13 +142,11 @@ public sealed class GeminiVoiceDraftService : IVoiceDraftService
             return VoiceDraftFallbackParser.Parse(request);
         }
 
-        var model = _configuration["AI:Model"];
-        if (string.IsNullOrWhiteSpace(model))
-            model = "gemini-2.5-flash";
+        var model = GeminiGenerationConfigBuilder.ResolveModel(_configuration);
 
         try
         {
-            var body = BuildRequestBody(request, transcript);
+            var body = BuildRequestBody(request, transcript, model, _configuration["AI:ThinkingLevel"]);
 
             var endpoint = $"v1beta/models/{Uri.EscapeDataString(model)}:generateContent?key={Uri.EscapeDataString(apiKey)}";
             using var response = await _httpClient.PostAsJsonAsync(endpoint, body, cancellationToken);
@@ -234,7 +232,11 @@ public sealed class GeminiVoiceDraftService : IVoiceDraftService
         Warnings = []
     };
 
-    private static object BuildRequestBody(VoiceDraftRequest request, string transcript)
+    private static object BuildRequestBody(
+        VoiceDraftRequest request,
+        string transcript,
+        string model,
+        string? thinkingLevel)
     {
         var contextPayload = JsonSerializer.Serialize(new
         {
@@ -265,11 +267,11 @@ public sealed class GeminiVoiceDraftService : IVoiceDraftService
                     parts = new[] { new { text = contextPayload } }
                 }
             },
-            generationConfig = new
-            {
-                temperature = 0.1,
-                responseMimeType = "application/json"
-            }
+            generationConfig = GeminiGenerationConfigBuilder.Build(
+                model,
+                thinkingLevel,
+                temperature: 0.1,
+                responseMimeType: "application/json")
         };
     }
 
@@ -427,7 +429,20 @@ public sealed class GeminiVoiceDraftService : IVoiceDraftService
             parts.GetArrayLength() == 0)
             return null;
 
-        return parts[0].TryGetProperty("text", out var text) ? text.GetString() : null;
+        foreach (var part in parts.EnumerateArray())
+        {
+            if (part.TryGetProperty("thought", out var thoughtEl) && thoughtEl.ValueKind == JsonValueKind.True)
+                continue;
+
+            if (part.TryGetProperty("text", out var text))
+            {
+                var value = text.GetString();
+                if (!string.IsNullOrWhiteSpace(value))
+                    return value;
+            }
+        }
+
+        return null;
     }
 
     private static string StripCodeFences(string text)

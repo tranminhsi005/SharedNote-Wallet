@@ -378,7 +378,7 @@ public sealed class AiBugFixTests
             .AddInMemoryCollection(new Dictionary<string, string?>
             {
                 ["AI:ApiKey"] = apiKey,
-                ["AI:Model"] = "gemini-2.5-flash"
+                ["AI:Model"] = "gemini-3.5-flash"
             })
             .Build();
         var http = new HttpClient(handler ?? new NoOpHandler()) { BaseAddress = new Uri("https://generativelanguage.googleapis.com/") };

@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Globalization;
 using System.Net.Http.Json;
 using System.Text;
@@ -19,7 +20,7 @@ namespace SharedNote.Infrastructure.Services;
 public sealed class GeminiShAgentService : IShAgentService
 {
     private const int MaxToolRounds = 5;
-    private const int MaxHistoryItems = 16;
+    private const int MaxHistoryItems = 10;
     private const int MaxMessageLength = 2000;
 
     private const string RefusalCrossUserOrSecret =
@@ -35,6 +36,11 @@ public sealed class GeminiShAgentService : IShAgentService
     {
         PropertyNameCaseInsensitive = true,
         NumberHandling = JsonNumberHandling.AllowReadingFromString
+    };
+
+    private static readonly JsonSerializerOptions CompactJsonOptions = new()
+    {
+        DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
     };
 
     private static readonly Regex SafeRouteRegex = new(
@@ -207,12 +213,12 @@ public sealed class GeminiShAgentService : IShAgentService
             return await RunOfflineFallbackAsync(currentUserId, request, message, cancellationToken);
         }
 
-        var model = _configuration["AI:Model"];
-        if (string.IsNullOrWhiteSpace(model))
-            model = "gemini-2.5-flash";
+        var model = GeminiGenerationConfigBuilder.ResolveModel(_configuration);
+        var thinkingLevel = _configuration["AI:ThinkingLevel"];
 
         try
         {
+            var stopwatch = Stopwatch.StartNew();
             var snapshot = await _dataService.GetPageSnapshotAsync(currentUserId, request.PageContext, cancellationToken);
             var clientNowIso = string.IsNullOrWhiteSpace(request.ClientNowIso)
                 ? DateTimeOffset.UtcNow.ToOffset(TimeSpan.FromHours(7)).ToString("O")
@@ -223,13 +229,18 @@ public sealed class GeminiShAgentService : IShAgentService
 
             var toolsUsed = new List<string>();
             ShAgentUiAction? preparedAction = null;
+            ShAgentTodoCompletionResult? latestCompletionResult = null;
             var pendingChoices = new List<ShAgentChoiceOption>();
+            string? choicePrompt = null;
             var warnings = new List<string>();
+            var hasReadToolCall = false;
+            var roundsExecuted = 0;
 
             var endpoint = $"v1beta/models/{Uri.EscapeDataString(model)}:generateContent?key={Uri.EscapeDataString(apiKey)}";
 
             for (var round = 0; round < MaxToolRounds; round++)
             {
+                roundsExecuted = round + 1;
                 var body = new
                 {
                     system_instruction = new
@@ -238,10 +249,10 @@ public sealed class GeminiShAgentService : IShAgentService
                     },
                     contents,
                     tools,
-                    generationConfig = new
-                    {
-                        temperature = 0.15
-                    }
+                    generationConfig = GeminiGenerationConfigBuilder.Build(
+                        model,
+                        thinkingLevel,
+                        temperature: 0.15)
                 };
 
                 using var response = await _httpClient.PostAsJsonAsync(endpoint, body, cancellationToken);
@@ -270,6 +281,14 @@ public sealed class GeminiShAgentService : IShAgentService
                     if (string.IsNullOrWhiteSpace(replyText))
                         replyText = "Mình đã kiểm tra dữ liệu và chuẩn bị xong cho bạn.";
 
+                    _logger.LogInformation(
+                        "Gemini SH chat completed using {Model} in {ElapsedMs} ms (rounds={Rounds}, tools={ToolCount}, shortCircuited={ShortCircuited}).",
+                        model,
+                        stopwatch.ElapsedMilliseconds,
+                        roundsExecuted,
+                        toolsUsed.Count,
+                        false);
+
                     return new ShAgentChatResponse
                     {
                         Reply = replyText,
@@ -296,7 +315,9 @@ public sealed class GeminiShAgentService : IShAgentService
                         if (compOutcome.Action is not null)
                         {
                             preparedAction = compOutcome.Action;
+                            latestCompletionResult = compOutcome.Result;
                             pendingChoices.Clear();
+                            choicePrompt = null;
                         }
                         toolResult = compOutcome.ToolPayload;
                     }
@@ -313,18 +334,23 @@ public sealed class GeminiShAgentService : IShAgentService
                         {
                             if (!(preparedAction?.Intent == "toggle_todo" && prepOutcome.Action.Intent == "toggle_todo"))
                                 preparedAction = prepOutcome.Action;
+                            if (prepOutcome.CompletionResult is not null)
+                                latestCompletionResult = prepOutcome.CompletionResult;
                             pendingChoices.Clear();
+                            choicePrompt = null;
                         }
                         else if (prepOutcome.Choices.Count > 0)
                         {
                             pendingChoices = prepOutcome.Choices;
+                            choicePrompt = prepOutcome.Warning;
                         }
-                        if (!string.IsNullOrWhiteSpace(prepOutcome.Warning))
+                        if (prepOutcome.Choices.Count == 0 && !string.IsNullOrWhiteSpace(prepOutcome.Warning))
                             warnings.Add(prepOutcome.Warning);
                         toolResult = prepOutcome.ToolPayload;
                     }
                     else
                     {
+                        hasReadToolCall = true;
                         toolsUsed.Add(fnName);
                         toolResult = await _dataService.ExecuteReadToolAsync(currentUserId, fnName, fnArgs, request.PageContext, cancellationToken);
                     }
@@ -342,6 +368,64 @@ public sealed class GeminiShAgentService : IShAgentService
                     });
                 }
 
+                if (!hasReadToolCall)
+                {
+                    if (preparedAction is not null)
+                    {
+                        var replyText = textParts.Count > 0
+                            ? SanitizeReplyText(string.Join("\n", textParts).Trim())
+                            : string.Empty;
+                        if (string.IsNullOrWhiteSpace(replyText))
+                            replyText = BuildTerminalActionReply(preparedAction, latestCompletionResult);
+
+                        _logger.LogInformation(
+                            "Gemini SH chat completed using {Model} in {ElapsedMs} ms (rounds={Rounds}, tools={ToolCount}, shortCircuited={ShortCircuited}).",
+                            model,
+                            stopwatch.ElapsedMilliseconds,
+                            roundsExecuted,
+                            toolsUsed.Count,
+                            true);
+
+                        return new ShAgentChatResponse
+                        {
+                            Reply = replyText,
+                            Source = "gemini",
+                            Action = preparedAction,
+                            Grounded = true,
+                            ToolsUsed = toolsUsed.Distinct(StringComparer.Ordinal).ToList(),
+                            Warnings = warnings
+                        };
+                    }
+
+                    if (pendingChoices.Count > 0)
+                    {
+                        var replyText = textParts.Count > 0
+                            ? SanitizeReplyText(string.Join("\n", textParts).Trim())
+                            : string.Empty;
+                        if (string.IsNullOrWhiteSpace(replyText))
+                            replyText = SanitizeReplyText(choicePrompt) is { Length: > 0 } prompt
+                                ? prompt
+                                : "Bạn muốn chọn mục nào cho thao tác này?";
+
+                        _logger.LogInformation(
+                            "Gemini SH chat completed using {Model} in {ElapsedMs} ms (rounds={Rounds}, tools={ToolCount}, shortCircuited={ShortCircuited}).",
+                            model,
+                            stopwatch.ElapsedMilliseconds,
+                            roundsExecuted,
+                            toolsUsed.Count,
+                            true);
+
+                        return new ShAgentChatResponse
+                        {
+                            Reply = replyText,
+                            Source = "gemini",
+                            Choices = pendingChoices,
+                            Grounded = true,
+                            ToolsUsed = toolsUsed.Distinct(StringComparer.Ordinal).ToList()
+                        };
+                    }
+                }
+
                 contents.Add(new
                 {
                     role = "user",
@@ -351,9 +435,17 @@ public sealed class GeminiShAgentService : IShAgentService
 
             if (preparedAction is not null)
             {
+                _logger.LogInformation(
+                    "Gemini SH chat completed using {Model} in {ElapsedMs} ms (rounds={Rounds}, tools={ToolCount}, shortCircuited={ShortCircuited}).",
+                    model,
+                    stopwatch.ElapsedMilliseconds,
+                    roundsExecuted,
+                    toolsUsed.Count,
+                    false);
+
                 return new ShAgentChatResponse
                 {
-                    Reply = $"Mình đã điều hướng và điền sẵn bản nháp cho bạn{(string.IsNullOrWhiteSpace(preparedAction.TargetLabel) ? "" : $" ({preparedAction.TargetLabel})")}. Bạn kiểm tra lại và tự bấm Lưu/Xác nhận nhé.",
+                    Reply = BuildTerminalActionReply(preparedAction, latestCompletionResult),
                     Source = "gemini",
                     Action = preparedAction,
                     Grounded = true,
@@ -364,9 +456,17 @@ public sealed class GeminiShAgentService : IShAgentService
 
             if (pendingChoices.Count > 0)
             {
+                _logger.LogInformation(
+                    "Gemini SH chat completed using {Model} in {ElapsedMs} ms (rounds={Rounds}, tools={ToolCount}, shortCircuited={ShortCircuited}).",
+                    model,
+                    stopwatch.ElapsedMilliseconds,
+                    roundsExecuted,
+                    toolsUsed.Count,
+                    false);
+
                 return new ShAgentChatResponse
                 {
-                    Reply = warnings.FirstOrDefault() ?? "Bạn muốn chọn mục nào cho thao tác này?",
+                    Reply = choicePrompt ?? warnings.FirstOrDefault() ?? "Bạn muốn chọn mục nào cho thao tác này?",
                     Source = "gemini",
                     Choices = pendingChoices,
                     Grounded = true,
@@ -430,7 +530,7 @@ public sealed class GeminiShAgentService : IShAgentService
         return cleaned.Trim();
     }
 
-    private async Task<(ShAgentUiAction? Action, object ToolPayload)> HandleSetTodosCompletionToolAsync(
+    private async Task<(ShAgentUiAction? Action, ShAgentTodoCompletionResult Result, object ToolPayload)> HandleSetTodosCompletionToolAsync(
         Guid currentUserId,
         JsonElement args,
         ShAgentPageContext? pageContext,
@@ -493,7 +593,7 @@ public sealed class GeminiShAgentService : IShAgentService
             ? BuildTodoCompletionAction(result, isCompleted)
             : null;
 
-        return (action, new
+        return (action, result, new
         {
             ok = result.UpdatedTodos.Count > 0,
             isCompleted = result.IsCompleted,
@@ -530,6 +630,9 @@ public sealed class GeminiShAgentService : IShAgentService
 
         foreach (var part in parts.EnumerateArray())
         {
+            if (part.TryGetProperty("thought", out var thoughtEl) && thoughtEl.ValueKind == JsonValueKind.True)
+                continue;
+
             if (part.TryGetProperty("functionCall", out var fc))
             {
                 var fnName = fc.TryGetProperty("name", out var nEl) ? nEl.GetString() ?? string.Empty : string.Empty;
@@ -618,7 +721,7 @@ public sealed class GeminiShAgentService : IShAgentService
                 ? "highlight"
                 : "draft";
 
-    private async Task<(ShAgentUiAction? Action, List<ShAgentChoiceOption> Choices, string? Warning, object ToolPayload)> HandlePrepareUiActionAsync(
+    private async Task<(ShAgentUiAction? Action, List<ShAgentChoiceOption> Choices, string? Warning, ShAgentTodoCompletionResult? CompletionResult, object ToolPayload)> HandlePrepareUiActionAsync(
         Guid currentUserId,
         JsonElement args,
         ShAgentPageContext? pageContext,
@@ -629,7 +732,7 @@ public sealed class GeminiShAgentService : IShAgentService
         var intent = (GetString(args, "intent") ?? string.Empty).Trim();
         if (!AllowedDraftIntents.Contains(intent))
         {
-            return (null, [], null, new
+            return (null, [], null, null, new
             {
                 ok = false,
                 error = $"Intent '{intent}' không được phép. SH không bao giờ thực hiện xóa hoặc ghi trực tiếp."
@@ -691,7 +794,7 @@ public sealed class GeminiShAgentService : IShAgentService
             if (compRes.UpdatedTodos.Count > 0)
             {
                 var actionResult = BuildTodoCompletionAction(compRes, isCompleted, draft);
-                return (actionResult, [], null, new
+                return (actionResult, [], null, compRes, new
                 {
                     ok = true,
                     actionType = "highlight",
@@ -711,7 +814,7 @@ public sealed class GeminiShAgentService : IShAgentService
         if (!validation.IsValid)
         {
             var choices = BuildFollowUpChoices(userMessage, validation);
-            return (null, choices, validation.ErrorMessage, new
+            return (null, choices, validation.ErrorMessage, null, new
             {
                 ok = false,
                 needsSelection = validation.NeedsSelection,
@@ -724,7 +827,7 @@ public sealed class GeminiShAgentService : IShAgentService
         var route = ResolveSafeRoute(intent, draft);
         if (string.IsNullOrWhiteSpace(route) || !IsSafeInternalRoute(route))
         {
-            return (null, [], "Không xác định được trang hợp lệ trong hệ thống.", new
+            return (null, [], "Không xác định được trang hợp lệ trong hệ thống.", null, new
             {
                 ok = false,
                 error = "Đích điều hướng không hợp lệ hoặc thiếu đối tượng (ghi chú/ví) thuộc quyền truy cập của bạn."
@@ -745,7 +848,7 @@ public sealed class GeminiShAgentService : IShAgentService
             TargetLabel = targetLabel ?? validation.TargetLabel ?? draft.TargetName
         };
 
-        return (action, [], warnings.FirstOrDefault(), new
+        return (action, [], warnings.FirstOrDefault(), null, new
         {
             ok = true,
             actionType,
@@ -999,6 +1102,40 @@ public sealed class GeminiShAgentService : IShAgentService
         string.IsNullOrWhiteSpace(value)
             ? value
             : VoiceDraftFallbackParser.StripLeadingFieldFiller(value);
+
+    private static string BuildTerminalActionReply(
+        ShAgentUiAction action,
+        ShAgentTodoCompletionResult? completionResult)
+    {
+        if (action.Intent == "toggle_todo" && completionResult is { UpdatedTodos.Count: > 0 })
+        {
+            var actionVerb = completionResult.IsCompleted ? "đánh dấu hoàn thành" : "bỏ đánh dấu hoàn thành";
+            var names = string.Join(", ", completionResult.UpdatedTodos.Select(u => $"**{u.Title}**"));
+            var sb = new StringBuilder($"Mình đã {actionVerb} cho {names} giúp bạn rồi nhé!");
+
+            if (completionResult.ReadOnlySkippedTitles.Count > 0)
+                sb.Append($" (Không thể chỉnh sửa: {string.Join(", ", completionResult.ReadOnlySkippedTitles)}.)");
+            if (completionResult.NotFoundQueries.Count > 0)
+                sb.Append($" (Chưa tìm thấy: {string.Join(", ", completionResult.NotFoundQueries)}.)");
+
+            return SanitizeReplyText(sb.ToString());
+        }
+
+        var route = action.NavigatePath ?? string.Empty;
+        var targetDesc = !string.IsNullOrWhiteSpace(action.TargetLabel)
+            ? action.TargetLabel
+            : DescribeRouteLabel(route);
+        var cleanSummary = VoiceDraftFallbackParser.BuildSummary(action.Intent, action.Draft ?? new VoiceDraftPayload());
+        var replyMsg = action.Intent == "view_wallet_report"
+            ? $"{cleanSummary}. Mình đã mở {DescribeRouteLabel(route)} và áp sẵn bộ lọc cho bạn rồi nhé."
+            : action.Intent == "filter_todos"
+                ? $"{cleanSummary}."
+                : action.Type is "navigate" or "highlight"
+                    ? $"Mình đã chuyển bạn sang {targetDesc} rồi nhé."
+                    : $"{cleanSummary}. Mình đã mở {targetDesc} và điền sẵn bản nháp để bạn kiểm tra rồi tự bấm lưu nhé.";
+
+        return SanitizeReplyText(replyMsg);
+    }
 
     private static string DescribeRouteLabel(string route) => route switch
     {
@@ -1400,7 +1537,7 @@ public sealed class GeminiShAgentService : IShAgentService
             clientNowIso,
             inputMode = request.InputMode,
             currentPageSnapshot = snapshot
-        });
+        }, CompactJsonOptions);
 
         contents.Add(new
         {
