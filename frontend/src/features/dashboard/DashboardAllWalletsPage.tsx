@@ -9,6 +9,7 @@ import { AssetIcon, Card, Empty, ErrorBox, Loading, PageHeader, Select, SlidingN
 import type { AiDraftHandoffState } from "../ai-agent/types";
 import { OverviewReportsSection } from "./OverviewReportsSection";
 import type { ReportDomain, ReportPeriod } from "./reportTypes";
+import { TodoProgressBar } from "../notes/TodoProgressBar";
 
 type NotesResult = { items: Note[]; totalItems: number };
 
@@ -297,6 +298,11 @@ export function DashboardAllWalletsPage() {
                           {note.title || "Không tiêu đề"}
                         </strong>
                         <small className="muted">Cập nhật {date(note.updatedAt)}</small>
+                        <TodoProgressBar
+                          completed={note.completedTodoCount ?? 0}
+                          total={note.totalTodoCount ?? 0}
+                          compact
+                        />
                       </div>
                       {note.isPinned && <span className="badge badge-accent">Đã ghim</span>}
                     </Link>

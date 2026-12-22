@@ -127,7 +127,9 @@ public sealed class NoteService : INoteService
             CanManage = item.Permission is null,
             CreatedAt = item.Note.CreatedAt,
             UpdatedAt = item.Note.UpdatedAt,
-            NextTodoDueDate = item.NextTodoDueDate
+            NextTodoDueDate = item.NextTodoDueDate,
+            TotalTodoCount = item.TotalTodoCount,
+            CompletedTodoCount = item.CompletedTodoCount
         }).ToList();
 
         var totalPages = (int)Math.Ceiling((double)result.TotalItems / pageSize);
@@ -269,7 +271,9 @@ public sealed class NoteService : INoteService
             HasRecurringReminder = note.HasRecurringReminder,
             RecurrenceUnit = note.RecurrenceUnit,
             RecurrenceInterval = note.RecurrenceInterval,
-            RecurrenceAt = note.RecurrenceAt
+            RecurrenceAt = note.RecurrenceAt,
+            TotalTodoCount = note.Todos.Count,
+            CompletedTodoCount = note.Todos.Count(todo => todo.IsCompleted)
         };
     }
 

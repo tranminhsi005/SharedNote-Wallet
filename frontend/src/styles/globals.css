@@ -3124,3 +3124,99 @@ button:disabled {
   outline: 2px solid #c6ff3d;
   outline-offset: 2px;
 }
+
+/* ── Todo progress bar on Notes overview, Dashboard & Note detail ── */
+.todo-progress {
+  flex: none;
+  display: grid;
+  gap: 6px;
+  margin: 10px 0 12px;
+}
+
+.todo-progress.is-compact {
+  gap: 4px;
+  margin: 6px 0 0;
+}
+
+.todo-progress-detail {
+  margin: 0 0 14px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #141414;
+  border: 1px solid #262626;
+}
+
+.todo-progress-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11.5px;
+  line-height: 1.3;
+}
+
+.todo-progress.is-compact .todo-progress-meta {
+  font-size: 11px;
+}
+
+.todo-progress-counts {
+  color: #a3a3a3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.todo-progress-done {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.todo-progress-sep {
+  color: #555;
+}
+
+.todo-progress-pending {
+  color: #d4d4d4;
+}
+
+.todo-progress-pct {
+  flex: none;
+  font-size: 11px;
+  font-weight: 700;
+  color: #e5e5e5;
+  font-variant-numeric: tabular-nums;
+}
+
+.todo-progress-pct.is-complete {
+  color: var(--accent);
+}
+
+.todo-progress-track {
+  width: 100%;
+  height: 6px;
+  border-radius: 999px;
+  background: #232323;
+  overflow: hidden;
+}
+
+.todo-progress.is-compact .todo-progress-track {
+  height: 4px;
+}
+
+.todo-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #8cc81d, #c6ff3d);
+  transition: width 0.3s ease;
+}
+
+.todo-progress-fill.is-complete {
+  background: var(--accent);
+  box-shadow: 0 0 10px rgba(198, 255, 61, 0.35);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .todo-progress-fill {
+    transition: none;
+  }
+}

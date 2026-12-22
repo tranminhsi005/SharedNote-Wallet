@@ -1,4 +1,4 @@
-﻿using SharedNote.Domain.Entities;
+using SharedNote.Domain.Entities;
 using SharedNote.Domain.Enums;
 
 namespace SharedNote.Application.Models.Notes;
@@ -14,4 +14,8 @@ public sealed class NoteListItemData
     public bool IsExpired { get; init; }
 
     public DateTime? NextTodoDueDate { get; init; }
+
+    public int TotalTodoCount { get; init; }
+
+    public int CompletedTodoCount { get; init; }
 }

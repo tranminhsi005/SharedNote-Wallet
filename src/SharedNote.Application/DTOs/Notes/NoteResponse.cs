@@ -1,4 +1,4 @@
-﻿namespace SharedNote.Application.DTOs.Notes;
+namespace SharedNote.Application.DTOs.Notes;
 
 using SharedNote.Domain.Enums;
 
@@ -37,4 +37,8 @@ public sealed class NoteResponse
     public string? RecurrenceUnit { get; init; }
     public int? RecurrenceInterval { get; init; }
     public DateTime? RecurrenceAt { get; init; }
+
+    public int TotalTodoCount { get; init; }
+
+    public int CompletedTodoCount { get; init; }
 }

@@ -35,4 +35,8 @@ public sealed class NoteListItemResponse
     public bool HasRecurringReminder { get; init; }
 
     public DateTime? NextTodoDueDate { get; init; }
+
+    public int TotalTodoCount { get; init; }
+
+    public int CompletedTodoCount { get; init; }
 }

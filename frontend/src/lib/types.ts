@@ -39,6 +39,8 @@ export type Note = {
   expiresAt?: string | null;
   isExpired?: boolean;
   nextTodoDueDate?: string | null;
+  totalTodoCount?: number;
+  completedTodoCount?: number;
   hasRecurringReminder?: boolean;
   recurrenceUnit?: string | null;
   recurrenceInterval?: number | null;

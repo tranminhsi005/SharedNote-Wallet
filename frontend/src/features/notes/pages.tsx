@@ -9,6 +9,7 @@ import { date, dateTime, extractApiError, priorityLabel, unwrapList } from '../.
 import { AssetIcon, Button, Card, Empty, ErrorBox, Loading, Modal, PageHeader, Pagination } from '../../components/ui';
 import { VoiceEvidenceBanner, focusFirstMissingField } from '../ai-agent/VoiceEvidenceBanner';
 import type { AiDraftHandoffState, VoiceDraftMissingField } from '../ai-agent/types';
+import { TodoProgressBar } from './TodoProgressBar';
 
 function toLocalDateTimeInput(iso?: string | null): string {
   if (!iso) return '';
@@ -62,6 +63,10 @@ function NoteCard({
       <p className="muted note-preview" style={{ fontSize: 13 }}>
         {note.content?.trim() || 'Chưa có nội dung'}
       </p>
+      <TodoProgressBar
+        completed={note.completedTodoCount ?? 0}
+        total={note.totalTodoCount ?? 0}
+      />
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
         <small className="muted">
           {dateTime(note.updatedAt)}
@@ -1076,14 +1081,34 @@ export function NoteDetailPage() {
       setTodoDialog({ open: false });
       setTodoEvidence(null);
       queryClient.invalidateQueries({ queryKey: ['todos'] });
+      queryClient.invalidateQueries({ queryKey: ['notes'] });
+      queryClient.invalidateQueries({ queryKey: ['note', noteId] });
     } catch (err: any) {
       setTodoError(extractApiError(err, 'Không thể lưu công việc.'));
     }
   };
 
   const toggleTodo = async (todo: Todo) => {
-    await api.patch(`/todos/${todo.id}/${todo.isCompleted ? 'uncomplete' : 'complete'}`);
-    queryClient.invalidateQueries({ queryKey: ['todos'] });
+    const previousTodos = queryClient.getQueryData<Todo[]>(['todos', noteId]);
+    const nextCompleted = !todo.isCompleted;
+    if (previousTodos) {
+      queryClient.setQueryData<Todo[]>(
+        ['todos', noteId],
+        previousTodos.map((item) =>
+          item.id === todo.id ? { ...item, isCompleted: nextCompleted } : item,
+        ),
+      );
+    }
+    try {
+      await api.patch(`/todos/${todo.id}/${todo.isCompleted ? 'uncomplete' : 'complete'}`);
+      queryClient.invalidateQueries({ queryKey: ['todos'] });
+      queryClient.invalidateQueries({ queryKey: ['notes'] });
+      queryClient.invalidateQueries({ queryKey: ['note', noteId] });
+    } catch {
+      if (previousTodos) {
+        queryClient.setQueryData(['todos', noteId], previousTodos);
+      }
+    }
   };
 
   const saveBulkTodos = async () => {
@@ -1111,6 +1136,8 @@ export function NoteDetailPage() {
         });
       }
       queryClient.invalidateQueries({ queryKey: ['todos'] });
+      queryClient.invalidateQueries({ queryKey: ['notes'] });
+      queryClient.invalidateQueries({ queryKey: ['note', noteId] });
       setBulkTodoOpen(false);
       setBulkTodoRows([]);
       setBulkTodoEvidence(null);
@@ -1126,6 +1153,8 @@ export function NoteDetailPage() {
     if (!window.confirm('Xóa công việc này?')) return;
     await api.delete(`/todos/${todo.id}`);
     queryClient.invalidateQueries({ queryKey: ['todos'] });
+    queryClient.invalidateQueries({ queryKey: ['notes'] });
+    queryClient.invalidateQueries({ queryKey: ['note', noteId] });
   };
 
   if (noteQuery.isLoading) return <div className="content"><Loading /></div>;
@@ -1133,6 +1162,11 @@ export function NoteDetailPage() {
 
   const note = form || noteQuery.data;
   const canEdit = noteQuery.data.canEdit === true || noteQuery.data.isOwner === true;
+  const todoList = todos.data;
+  const totalTodoCount = todoList ? todoList.length : (noteQuery.data?.totalTodoCount ?? 0);
+  const completedTodoCount = todoList
+    ? todoList.filter((item: Todo) => item.isCompleted).length
+    : (noteQuery.data?.completedTodoCount ?? 0);
 
   return (
     <div className="content note-detail-v1">
@@ -1343,6 +1377,11 @@ export function NoteDetailPage() {
               <AssetIcon name="add.png" size={17} />
             </button>
           </div>
+          <TodoProgressBar
+            completed={completedTodoCount}
+            total={totalTodoCount}
+            className="todo-progress-detail"
+          />
           {todoToggleHint && (
             <div className="ai-form-checkbar" style={{ marginBottom: 12 }}>
               <div className="ai-form-checkbar-row">

@@ -117,7 +117,9 @@ public sealed class NoteRepository : INoteRepository
                         .FirstOrDefault(),
                 ExpiresAt = x.ExpiresAt,
                 IsExpired = x.ExpiresAt.HasValue && x.ExpiresAt.Value <= DateTime.UtcNow,
-                NextTodoDueDate = x.Todos.Where(todo => todo.DueDate.HasValue && !todo.IsCompleted).Min(todo => (DateTime?)todo.DueDate)
+                NextTodoDueDate = x.Todos.Where(todo => todo.DueDate.HasValue && !todo.IsCompleted).Min(todo => (DateTime?)todo.DueDate),
+                TotalTodoCount = x.Todos.Count(),
+                CompletedTodoCount = x.Todos.Count(todo => todo.IsCompleted)
             })
         .ToListAsync(
             cancellationToken);
